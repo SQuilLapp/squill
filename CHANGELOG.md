@@ -8,6 +8,7 @@
 
 ### Added
 
+- Go to definition and find usages in the query tab, in both heads: `F12` / `Ctrl+click` (declaration, or the table in the explorer), `Ctrl+Shift+B` (table designer), `Shift+F12` / `Alt+F7` (usages highlighted and listed), `Esc` clears the highlights.
 - Password source in the connection editor: saved in the system keychain, asked at each connect (masked prompt, kept in memory only) or read from an external command (confirmation showing the exact command line, `Test command`), in both heads.
 - Proxy in the connection editor (`SSH` tab > `Proxy`): SOCKS5 or HTTP CONNECT with host, port, user and password (stored in the OS secret store), used by the connection test, by sessions and by the SSH tunnel.
 - TLS certificate files in the connection editor (`Advanced` > `Advanced TLS`): CA file, client certificate and key with `Browse...` buttons, server name and key passphrase (stored in the OS secret store), enabled per engine.

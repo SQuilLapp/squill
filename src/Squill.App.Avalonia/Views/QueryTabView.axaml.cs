@@ -51,6 +51,7 @@ public sealed partial class QueryTabView : UserControl
         ResultGrid.Dialogs = new AvaloniaDialogService();
         ResultGrid.Canvas.ColumnMenuRequested += OnColumnMenuRequested;
         ResultGrid.Canvas.ColumnSortRequested += (_, e) => _viewState?.ToggleSort(e.Column);
+        EditorHost.AddHandler(KeyDownEvent, OnEditorPreviewKeyDown, RoutingStrategies.Tunnel);
         ResultsPanel.KeyBindings.Add(new KeyBinding
         {
             Gesture = new KeyGesture(Key.S, KeyModifiers.Control),
@@ -61,6 +62,37 @@ public sealed partial class QueryTabView : UserControl
             Gesture = new KeyGesture(Key.F, KeyModifiers.Control),
             Command = new RelayCommand(FilterBar.FocusSearch),
         });
+    }
+
+    private AvaloniaSqlEditor? _clickEditor;
+
+    private void OnDefinitionRequested(object? sender, EventArgs e) => _tab?.GoToDefinitionCommand.Execute(null);
+
+    // Taken on the way down: the editor has its own bindings for some of these keys. Esc is not marked handled, the window still cancels the run and the editor closes its popups.
+    private void OnEditorPreviewKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (_tab is not { } tab)
+            return;
+        var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        var alt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
+        if (e.Key == Key.Escape)
+        {
+            tab.ClearHighlightsCommand.Execute(null);
+            return;
+        }
+
+        var command = e.Key switch
+        {
+            Key.F12 when !ctrl && !alt => shift ? tab.FindUsagesCommand : tab.GoToDefinitionCommand,
+            Key.F7 when alt && !ctrl && !shift => tab.FindUsagesCommand,
+            Key.B when ctrl && shift && !alt => tab.GoToDefinitionInDesignerCommand,
+            _ => null,
+        };
+        if (command is null)
+            return;
+        command.Execute(null);
+        e.Handled = true;
     }
 
     /// <summary>Gets the content of the open column menu, or <see langword="null"/> when none is open (for tests).</summary>
@@ -121,7 +153,12 @@ public sealed partial class QueryTabView : UserControl
 
         // A control has a single parent: release the previous editor before another tab shows its own.
         EditorHost.Child = null;
+        if (_clickEditor is not null)
+            _clickEditor.DefinitionRequested -= OnDefinitionRequested;
         _tab = DataContext as QueryTabViewModel;
+        _clickEditor = _tab?.Editor as AvaloniaSqlEditor;
+        if (_clickEditor is not null)
+            _clickEditor.DefinitionRequested += OnDefinitionRequested;
         IsVisible = _tab is not null;
         if (_tab is not null)
         {
