@@ -99,6 +99,7 @@ Results of a plain `SELECT` over one table can be edited in the grid: change cel
 
 - The cell editor follows the column type, with true / false / NULL and date pickers and a `DEFAULT` choice; a long or JSON value opens a preview pane on the right. The explorer shows only what you choose: a DataGrip-style popup, opened from the `n of m` badge on connection, database and schema rows, checks databases, schemas and tables and accepts wildcard patterns (saved per connection through `ITableFilterStore`).
 - Updates and deletes match the primary key only: if someone else changed other columns of the row meanwhile, your commit overwrites them (last write wins). A row deleted by someone else makes the commit fail and roll back.
+- Right-click in the grid for `Copy` (tab-separated) and `Copy as`: CSV, JSON, Markdown, SQL `INSERT` / `UPDATE` / `DELETE` (the last two need a result from one table with a primary key) and a SQL `IN` list; `Ctrl+Shift+C` repeats the last format. In the explorer, `Script as` on a table gives `CREATE TABLE`, `SELECT`, `INSERT`, `UPDATE` and `DELETE` templates in a new query tab.
 - The DML tests for PostgreSQL, MySQL / MariaDB and SQL Server need Docker and have never been run, and the edit flow was not driven by hand in either head.
 
 See [ADR 0005](docs/adr/0005-grid-editing.md) for the design and what is not covered.

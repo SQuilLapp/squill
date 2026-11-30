@@ -98,6 +98,7 @@ public sealed partial class QueryTabView : UserControl
     private ResultEditorViewModel? _editor;
     private QueryTabViewModel? _tab;
     private ResultViewModel? _result;
+    private RowTextFormat _lastCopyFormat = RowTextFormat.Csv;
     private ResultViewState? _viewState;
     private readonly ColumnMenu _columnMenu = new();
 
@@ -151,6 +152,8 @@ public sealed partial class QueryTabView : UserControl
         };
         results.KeyboardAccelerators.Add(find);
         _grid.Canvas.ColumnMenuRequested += OnColumnMenuRequested;
+        _grid.Canvas.BodyMenuRequested += OnBodyMenuRequested;
+        _grid.Canvas.CopyAgainRequested += (_, _) => _result?.CopyAsCommand.Execute(_lastCopyFormat);
         _grid.Canvas.ColumnSortRequested += (_, e) => _viewState?.ToggleSort(e.Column);
         Grid.SetRow(_filterBar, 1);
         Grid.SetRow(_editBar, 2);
@@ -774,7 +777,11 @@ public sealed partial class QueryTabView : UserControl
     private void ShowResult()
     {
         var result = _tab?.SelectedResult;
+        if (_result is not null)
+            _result.CopyRequested -= OnCopyRequested;
         _result = result;
+        if (result is not null)
+            result.CopyRequested += OnCopyRequested;
         ShowActiveTab();
         _exportButton.IsEnabled = result?.Kind == ResultKind.Grid;
         ShowGrid();
@@ -849,6 +856,50 @@ public sealed partial class QueryTabView : UserControl
         var hasFilter = _viewState.Filters.Any(c => c.Filter.Column == e.Column);
         _columnMenu.Show(_grid.Canvas, menu, hasFilter, e.Anchor);
     }
+
+    private void OnCopyRequested(CopyAsRequest request)
+    {
+        var package = new Windows.ApplicationModel.DataTransfer.DataPackage();
+        package.SetText(request.Text);
+        Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
+        if (request.Notice is not null)
+            _footerText.Text += "  -  " + request.Notice;
+    }
+
+    // Copy (TSV) and Copy as > formats; the SQL formats that key on a table are disabled with the reason in a tooltip.
+    private void OnBodyMenuRequested(object? sender, ColumnMenuRequestedEventArgs e)
+    {
+        if (_result is not { } result)
+            return;
+        MenuFlyoutItem Item(string text, RowTextFormat format, bool remember)
+        {
+            var item = new MenuFlyoutItem { Text = text, IsEnabled = result.CanCopyAs(format) };
+            item.Click += (_, _) =>
+            {
+                if (remember)
+                    _lastCopyFormat = format;
+                result.CopyAsCommand.Execute(format);
+            };
+            if (!item.IsEnabled)
+                ToolTipService.SetToolTip(item, UiText.Get("results.copyAs.noKey"));
+            return item;
+        }
+
+        var copyAs = new MenuFlyoutSubItem { Text = UiText.Get("results.copyAs") };
+        foreach (var (format, key) in CopyFormats)
+            copyAs.Items.Add(Item(UiText.Get(key), format, true));
+        var menu = new MenuFlyout();
+        menu.Items.Add(Item(UiText.Get("results.copy"), RowTextFormat.Tsv, false));
+        menu.Items.Add(copyAs);
+        menu.ShowAt(_grid.Canvas, new FlyoutShowOptions { Position = e.Anchor });
+    }
+
+    private static readonly (RowTextFormat Format, string Key)[] CopyFormats =
+    [
+        (RowTextFormat.Csv, "results.copyAs.csv"), (RowTextFormat.Json, "results.copyAs.json"), (RowTextFormat.Markdown, "results.copyAs.markdown"),
+        (RowTextFormat.Insert, "results.copyAs.insert"), (RowTextFormat.Update, "results.copyAs.update"), (RowTextFormat.Delete, "results.copyAs.delete"),
+        (RowTextFormat.SqlInList, "results.copyAs.inList"),
+    ];
 
     private void ShowEditBar()
     {

@@ -5,6 +5,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Avalonia.Controls.Documents;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -30,6 +31,7 @@ public sealed partial class QueryTabView : UserControl
 {
     private QueryTabViewModel? _tab;
     private ResultViewModel? _result;
+    private RowTextFormat _lastCopyFormat = RowTextFormat.Csv;
     private ResultEditorViewModel? _editor;
     private SessionTransaction? _transaction;
     private ResultViewState? _viewState;
@@ -50,6 +52,8 @@ public sealed partial class QueryTabView : UserControl
         Toolbar.SizeChanged += (_, _) => LayoutToolbar();
         ResultGrid.Dialogs = new AvaloniaDialogService();
         ResultGrid.Canvas.ColumnMenuRequested += OnColumnMenuRequested;
+        ResultGrid.Canvas.BodyMenuRequested += OnBodyMenuRequested;
+        ResultGrid.Canvas.CopyAgainRequested += (_, _) => _result?.CopyAsCommand.Execute(_lastCopyFormat);
         ResultGrid.Canvas.ColumnSortRequested += (_, e) => _viewState?.ToggleSort(e.Column);
         EditorHost.AddHandler(KeyDownEvent, OnEditorPreviewKeyDown, RoutingStrategies.Tunnel);
         ResultsPanel.KeyBindings.Add(new KeyBinding
@@ -307,10 +311,18 @@ public sealed partial class QueryTabView : UserControl
     {
         var result = _tab?.SelectedResult;
         if (_result is not null)
+        {
             _result.PropertyChanged -= OnResultPropertyChanged;
+            _result.CopyRequested -= OnCopyRequested;
+        }
+
         _result = result;
         if (result is not null)
+        {
             result.PropertyChanged += OnResultPropertyChanged;
+            result.CopyRequested += OnCopyRequested;
+        }
+
         ShowGrid();
         ShowFilterBar();
         ShowEditBar();
@@ -397,6 +409,53 @@ public sealed partial class QueryTabView : UserControl
         var hasFilter = _viewState.Filters.Any(c => c.Filter.Column == e.Column);
         _columnMenu.Show(ResultGrid, menu, hasFilter, e.Anchor);
     }
+
+    private async void OnCopyRequested(CopyAsRequest request)
+    {
+        if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+            await clipboard.SetTextAsync(request.Text);
+        if (request.Notice is not null)
+            FooterText.Text += "  -  " + request.Notice;
+    }
+
+    // Copy (TSV) and Copy as > formats; the SQL formats that key on a table are disabled with the reason in a tooltip.
+    private void OnBodyMenuRequested(object? sender, ColumnMenuRequestedEventArgs e)
+    {
+        if (_result is not { } result)
+            return;
+        MenuItem Item(string text, RowTextFormat format, bool remember)
+        {
+            var item = new MenuItem { Header = text, IsEnabled = result.CanCopyAs(format) };
+            item.Click += (_, _) =>
+            {
+                if (remember)
+                    _lastCopyFormat = format;
+                result.CopyAsCommand.Execute(format);
+            };
+            if (!item.IsEnabled)
+            {
+                ToolTip.SetTip(item, UiText.Get("results.copyAs.noKey"));
+                ToolTip.SetShowOnDisabled(item, true);
+            }
+
+            return item;
+        }
+
+        var copyAs = new MenuItem { Header = UiText.Get("results.copyAs") };
+        foreach (var (format, key) in CopyFormats)
+            copyAs.Items.Add(Item(UiText.Get(key), format, true));
+        var menu = new ContextMenu();
+        menu.Items.Add(Item(UiText.Get("results.copy"), RowTextFormat.Tsv, false));
+        menu.Items.Add(copyAs);
+        menu.Open(ResultGrid.Canvas);
+    }
+
+    private static readonly (RowTextFormat Format, string Key)[] CopyFormats =
+    [
+        (RowTextFormat.Csv, "results.copyAs.csv"), (RowTextFormat.Json, "results.copyAs.json"), (RowTextFormat.Markdown, "results.copyAs.markdown"),
+        (RowTextFormat.Insert, "results.copyAs.insert"), (RowTextFormat.Update, "results.copyAs.update"), (RowTextFormat.Delete, "results.copyAs.delete"),
+        (RowTextFormat.SqlInList, "results.copyAs.inList"),
+    ];
 
     private void ShowEditBar()
     {

@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Squill.Presentation.Explorer;
 using Squill.Presentation.Workspace;
 
@@ -11,7 +12,24 @@ namespace Squill.App.Avalonia.Views;
 public sealed partial class ObjectExplorerView : UserControl
 {
     /// <summary>Creates the view.</summary>
-    public ObjectExplorerView() => InitializeComponent();
+    public ObjectExplorerView()
+    {
+        InitializeComponent();
+        // Avalonia 12 raises Opening before the menu inherits the node (every entry stayed visible and its clicks found no node): hand it over first.
+        Tree.AddHandler(ContextRequestedEvent, OnContextRequested, RoutingStrategies.Tunnel);
+    }
+
+    private static void OnContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        for (var visual = e.Source as Visual; visual is not null; visual = visual.GetVisualParent())
+        {
+            if (visual is Control { ContextMenu: { } menu, DataContext: ExplorerNode node })
+            {
+                menu.DataContext = node;
+                return;
+            }
+        }
+    }
 
     /// <summary>Gets or sets the workspace whose connection commands the context menu runs.</summary>
     public WorkspaceViewModel? Workspace { get; set; }
@@ -200,6 +218,12 @@ public sealed partial class ObjectExplorerView : UserControl
     {
         if ((sender as Control)?.DataContext is ExplorerNode node)
             Explorer?.RenameCommand.Execute(node);
+    }
+
+    private void OnScriptAsClicked(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: ExplorerNode node, Tag: string kind } && Enum.TryParse<DmlTemplateKind>(kind, out var parsed))
+            Explorer?.ScriptAsCommand.Execute(new ScriptAsParameter(node, parsed));
     }
 
     private void OnScriptCreateClicked(object? sender, RoutedEventArgs e)

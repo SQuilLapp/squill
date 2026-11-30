@@ -307,8 +307,20 @@ public sealed partial class SidebarView : UserControl
             var single = explorer.SelectedTableCount <= 1;
             Add(UiText.Get("explorer.designTable"), () => explorer.DesignCommand.Execute(node));
             menu.Items[^1].IsEnabled = single;
-            Add(UiText.Get("explorer.scriptCreateTable"), () => explorer.ScriptCreateTableCommand.Execute(node));
-            menu.Items[^1].IsEnabled = single;
+            var scriptAs = new MenuFlyoutSubItem { Text = UiText.Get("explorer.scriptAs"), IsEnabled = single };
+            void AddScript(string text, Action action)
+            {
+                var item = new MenuFlyoutItem { Text = text };
+                item.Click += (_, _) => action();
+                scriptAs.Items.Add(item);
+            }
+
+            AddScript(UiText.Get("explorer.scriptCreateTable"), () => explorer.ScriptCreateTableCommand.Execute(node));
+            AddScript(UiText.Get("explorer.scriptAs.select"), () => explorer.ScriptAsCommand.Execute(new ScriptAsParameter(node, DmlTemplateKind.Select)));
+            AddScript(UiText.Get("explorer.scriptAs.insert"), () => explorer.ScriptAsCommand.Execute(new ScriptAsParameter(node, DmlTemplateKind.Insert)));
+            AddScript(UiText.Get("explorer.scriptAs.update"), () => explorer.ScriptAsCommand.Execute(new ScriptAsParameter(node, DmlTemplateKind.Update)));
+            AddScript(UiText.Get("explorer.scriptAs.delete"), () => explorer.ScriptAsCommand.Execute(new ScriptAsParameter(node, DmlTemplateKind.Delete)));
+            menu.Items.Add(scriptAs);
             Add(UiText.Get("rename.menu"), () => explorer.RenameCommand.Execute(node));
             menu.Items[^1].IsEnabled = single && ExplorerTreeViewModel.CanRename(node);
             Add(explorer.DropMenuText(node), () => explorer.DropCommand.Execute(node));

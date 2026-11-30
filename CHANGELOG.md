@@ -9,6 +9,7 @@
 ### Added
 
 - Files panel on the left rail, in both heads: script folders with favorites, a filter and a context menu (open, new, rename, delete to the recycle bin, reveal), and `F11` / `Shift+F11` editor line bookmarks drawn in the gutter.
+- `Copy as` in the grid context menu (CSV, JSON, Markdown, SQL `INSERT` / `UPDATE` / `DELETE`, SQL `IN` list; `Ctrl+Shift+C` repeats the last format) and `Script as` `SELECT` / `INSERT` / `UPDATE` / `DELETE` templates on explorer tables, in both heads.
 - Git for script folders, in both heads: status letters on Files panel rows, `Compare with HEAD` in a read-only diff tab and a `Commit...` dialog (needs `git` on `PATH`).
 - Script files: `Ctrl+O` opens a `.sql` file in a query tab, `Ctrl+S` / `Ctrl+Shift+S` save it, the tab shows a dirty dot, closing or quitting asks `Save` / `Don't save` / `Cancel`, a file changed on disk reloads or offers `Reload` / `Keep mine`, and the File menu lists the last 20 files.
 
@@ -27,6 +28,7 @@
 
 ### Fixed
 
+- Avalonia explorer context menu showed every entry for every node and its clicks found no node (the menu did not get the node as data context before opening).
 - Connecting to Informix no longer crashes the WinUI window on a machine whose locale uses a decimal comma: IBM's driver switched the whole process to the user locale while connecting, and the native tab control then failed to parse its own geometry. The "C" locale is restored right after the connect.
 - Pasting a very long text (100,000 characters or more) into a result grid, a cell editor or the value pane shows a `Pasting…` popup with a progress bar instead of freezing the window with no sign of life.
 

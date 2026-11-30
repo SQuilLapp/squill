@@ -38,7 +38,13 @@
                 <MenuItem Name="HideTableItem" Header="{loc:Text explorer.hideTable}" Click="OnHideTableClicked" />
                 <MenuItem Name="RefreshItem" Header="{loc:Text explorer.refresh}" Click="OnRefreshClicked" />
                 <MenuItem Name="DesignItem" Header="{loc:Text explorer.designTable}" Click="OnDesignClicked" />
-                <MenuItem Name="ScriptItem" Header="{loc:Text explorer.scriptCreateTable}" Click="OnScriptCreateClicked" />
+                <MenuItem Name="ScriptItem" Header="{loc:Text explorer.scriptAs}">
+                  <MenuItem Header="{loc:Text explorer.scriptCreateTable}" Click="OnScriptCreateClicked" />
+                  <MenuItem Header="{loc:Text explorer.scriptAs.select}" Tag="Select" Click="OnScriptAsClicked" />
+                  <MenuItem Header="{loc:Text explorer.scriptAs.insert}" Tag="Insert" Click="OnScriptAsClicked" />
+                  <MenuItem Header="{loc:Text explorer.scriptAs.update}" Tag="Update" Click="OnScriptAsClicked" />
+                  <MenuItem Header="{loc:Text explorer.scriptAs.delete}" Tag="Delete" Click="OnScriptAsClicked" />
+                </MenuItem>
                 <MenuItem Name="DefinitionItem" Header="{loc:Text explorer.openDefinition}" Click="OnDefinitionClicked" />
                 <MenuItem Name="RenameItem" Header="{loc:Text rename.menu}" Click="OnRenameClicked" />
                 <MenuItem Name="DropItem" Header="{loc:Text explorer.dropTable}" Click="OnDropClicked" />

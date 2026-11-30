@@ -86,6 +86,12 @@ public sealed class DataGridCanvas : Control
     /// <summary>Raised when the user asks for the menu of a column (chevron, right click on the header, or the menu key).</summary>
     public event EventHandler<ColumnMenuRequestedEventArgs>? ColumnMenuRequested;
 
+    /// <summary>Raised on a right click in the cells (<see cref="ColumnMenuRequestedEventArgs.Column"/> is -1) so that the host shows the copy menu.</summary>
+    public event EventHandler<ColumnMenuRequestedEventArgs>? BodyMenuRequested;
+
+    /// <summary>Raised by <c>Ctrl+Shift+C</c>: copy the selection in the last chosen format.</summary>
+    public event EventHandler? CopyAgainRequested;
+
     /// <summary>Raised when the user clicks the sort button of a column header; <see cref="ColumnMenuRequestedEventArgs.Anchor"/> is unused.</summary>
     public event EventHandler<ColumnMenuRequestedEventArgs>? ColumnSortRequested;
 
@@ -567,6 +573,14 @@ public sealed class DataGridCanvas : Control
         EditController?.Cancel();
         if (point.Y > _layout.HeaderHeight)
         {
+            if (e.GetCurrentPoint(this).Properties.IsRightButtonPressed)
+            {
+                SelectAt(point, false, true);
+                BodyMenuRequested?.Invoke(this, new ColumnMenuRequestedEventArgs(-1, point));
+                e.Handled = true;
+                return;
+            }
+
             SelectAt(point, shift);
             if (e.ClickCount == 2 && EditController is { } doubleClicked && doubleClicked.Begin())
             {
@@ -717,6 +731,13 @@ public sealed class DataGridCanvas : Control
             return;
         }
 
+        if (ctrl && e.Key == Key.C && e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+        {
+            CopyAgainRequested?.Invoke(this, EventArgs.Empty);
+            e.Handled = true;
+            return;
+        }
+
         if (ctrl && e.Key == Key.C)
         {
             _ = CopySelectionAsync(source);
@@ -855,7 +876,7 @@ public sealed class DataGridCanvas : Control
         return false;
     }
 
-    private void SelectAt(Point point, bool extend)
+    private void SelectAt(Point point, bool extend, bool keepSelection = false)
     {
         var source = _source;
         if (source is null || source.RowCount == 0 || source.Columns.Count == 0)
@@ -870,6 +891,11 @@ public sealed class DataGridCanvas : Control
         }
 
         var row = Math.Clamp((long)((point.Y - _layout.HeaderHeight + _scrollY) / _layout.RowHeight), 0, source.RowCount - 1);
+        if (keepSelection && Selection.Contains(row, column, source.RowCount))
+        {
+            return;
+        }
+
         Selection.SelectCell(row, column, extend);
         InvalidateVisual();
     }

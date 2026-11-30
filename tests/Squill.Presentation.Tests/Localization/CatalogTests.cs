@@ -98,6 +98,16 @@ public sealed partial class CatalogTests
         "about.channel.stable", // same word
         "about.channel.beta", // proper name
         "about.runtime", // .NET version, not translated
+        "explorer.scriptAs.select", // same word in both languages
+        "explorer.scriptAs.insert", // same word in both languages
+        "explorer.scriptAs.update", // same word in both languages
+        "explorer.scriptAs.delete", // same word in both languages
+        "results.copyAs.csv", // same word in both languages
+        "results.copyAs.json", // same word in both languages
+        "results.copyAs.markdown", // same word in both languages
+        "results.copyAs.insert", // same word in both languages
+        "results.copyAs.update", // same word in both languages
+        "results.copyAs.delete", // same word in both languages
         "about.runtime.jit", // .NET version, not translated
         "er.relationFrom", // only symbols and placeholders
         "plan.prop.workers", // engine term kept as is
