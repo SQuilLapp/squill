@@ -155,6 +155,27 @@ public sealed class WorkspaceViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task RestoreSqlFile_OpensTheFileWithTheAskPolicy()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"squill-restore-{Guid.NewGuid():N}.sql");
+        await File.WriteAllTextAsync(path, "select 1;", TestContext.Current.CancellationToken);
+        await ConnectAsync();
+        try
+        {
+            await Squill.Presentation.Restore.SqlFileRestore.OpenAsync(_workspace, path, TestContext.Current.CancellationToken);
+
+            var tab = _workspace.ActiveTab!;
+            Assert.Equal(path, tab.FilePath);
+            Assert.Equal(ScriptRunPolicy.Ask, tab.EffectiveScriptPolicy);
+            tab.ReleaseFile();
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public async Task Save_WritesTheTextKeepsTheLineEndingAndClearsTheDirtyMark()
     {
         var (tab, path, _) = await OpenScriptAsync("select 1;\r\n");

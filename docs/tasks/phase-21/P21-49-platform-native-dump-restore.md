@@ -1,6 +1,6 @@
 # P21-49 - Platform and Presentation: backup and restore with the engine's own tools, and restore of a SQL file
 
-Status: todo
+Status: done
 Depends on: P21-48, P21-30
 
 ## Goal
@@ -19,7 +19,7 @@ Exists today: `TerminalLauncher` / `TerminalCommandLine` find native clients and
 - UI (P21-50), scheduling backups.
 
 ## Tasks
-- [ ] Command-line building tests per engine; Docker-gated backup and restore round trip for PostgreSQL (tools from the container image run through `podman exec` are **not** used: skip when the tool is not on the host, and say so).
+- [x] Command-line building tests per engine; Docker-gated backup and restore round trip for PostgreSQL (tools from the container image run through `podman exec` are **not** used: skip when the tool is not on the host, and say so).
 
 ## Acceptance criteria
 - Recipe 2 common acceptance.
@@ -32,3 +32,8 @@ Exists today: `TerminalLauncher` / `TerminalCommandLine` find native clients and
 
 ## Suggested commit message
 Back up and restore with the engine tools when available, or restore a SQL file
+
+## Done notes
+- `NativeBackupTools` (`src/Squill.Platform/NativeTools/`): detection, per-engine command lines (`pg_dump -Fc|-Fp`, `pg_restore`, `psql` for plain PostgreSQL, `mysqldump`, `mysql` fed through stdin), `VACUUM INTO`, `BACKUP`/`RESTORE DATABASE` statements, version parsing and the `pg_dump` older-than-server check, and a cancellable runner (process tree killed). Passwords only in `PGPASSWORD` / `MYSQL_PWD`; tunnel port replaces host and port.
+- `BackupPlanner` and `SqlFileRestore` (`src/Squill.Presentation/Restore/`): chooses tool, statement or the generated dump (with the reason in `UiText`), and opens a `.sql` file in the script runner with policy `Ask`. No head touched (dialogs are P21-50).
+- The PostgreSQL `pg_dump`/`pg_restore` round trip (`NativeBackupRoundTripTests`) is written and compiles but was NOT run: no Docker on this machine (it also skips when the tools are not on the host). The SQLite `VACUUM INTO` test and all command-line tests ran green.
