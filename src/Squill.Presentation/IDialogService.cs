@@ -60,4 +60,9 @@ public interface IDialogService
     /// <param name="profileName">Name of the profile, shown in the prompt.</param>
     /// <returns>The entered password, or <see langword="null"/> when cancelled. The default implementation, kept until the heads draw the prompt, cancels.</returns>
     ValueTask<string?> PromptPasswordAsync(string profileName) => ValueTask.FromResult<string?>(null);
+
+    /// <summary>Shows the rename refactoring dialog (new name, scopes, preview) in a modal window and returns when it is closed.</summary>
+    /// <param name="rename">The view-model to draw. The default implementation, kept until the heads draw it, shows nothing.</param>
+    /// <returns>A task that completes when the dialog is closed.</returns>
+    ValueTask ShowRenameAsync(Refactoring.RenameRefactoringViewModel rename) => ValueTask.CompletedTask;
 }

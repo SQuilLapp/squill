@@ -17,6 +17,11 @@ namespace Squill.Presentation.Explorer;
 /// <param name="Table">The table or view.</param>
 public sealed record TableRequest(ConnectionSession Session, TableInfo Table);
 
+/// <summary>A request to rename a table or a column of a session.</summary>
+/// <param name="Session">The session the object lives in.</param>
+/// <param name="Target">The table or column.</param>
+public sealed record RenameRequest(ConnectionSession Session, Squill.Sql.Refactoring.RenameTarget Target);
+
 /// <summary>Several tables picked in the explorer, all of one session.</summary>
 /// <param name="Session">The session of the tables' connection.</param>
 /// <param name="Tables">The tables, in tree order.</param>
@@ -84,6 +89,9 @@ public sealed partial class ExplorerTreeViewModel : ViewModelBase
 
     /// <summary>Raised when the user asks to drop a table.</summary>
     public event EventHandler<TableRequest>? DropTableRequested;
+
+    /// <summary>Raised when the user asks to rename a table or a column.</summary>
+    public event EventHandler<RenameRequest>? RenameRequested;
 
     /// <summary>Raised when the user asks to drop the selected tables.</summary>
     public event EventHandler<TablesRequest>? DropTablesRequested;
@@ -314,6 +322,23 @@ public sealed partial class ExplorerTreeViewModel : ViewModelBase
     {
         if (node is { Kind: ExplorerNodeKind.Table, Table: { } table, Session: { } session })
             DesignTableRequested?.Invoke(this, new TableRequest(session, table));
+    }
+
+    /// <summary>Gets whether a node is a table or a column of a table that can be renamed.</summary>
+    /// <param name="node">The node.</param>
+    /// <returns><see langword="true"/> for the node of a table or one of its columns.</returns>
+    public static bool CanRename(ExplorerNode? node) =>
+        node is { Kind: ExplorerNodeKind.Table or ExplorerNodeKind.Column, Table.Kind: TableKind.Table, Session: not null };
+
+    [RelayCommand]
+    private void Rename(ExplorerNode? node)
+    {
+        if (!CanRename(node) || node!.Table is not { } table)
+            return;
+        var target = node.Kind == ExplorerNodeKind.Table
+            ? Squill.Sql.Refactoring.RenameTarget.ForTable(table.Schema, table.Name)
+            : Squill.Sql.Refactoring.RenameTarget.ForColumn(table.Schema, table.Name, node.Title);
+        RenameRequested?.Invoke(this, new RenameRequest(node.Session!, target));
     }
 
     [RelayCommand]
@@ -732,7 +757,7 @@ public sealed partial class ExplorerTreeViewModel : ViewModelBase
         foreach (var c in table.Columns)
         {
             var detail = c.DataType + (c.IsPrimaryKey ? " PK" : "") + (c.IsNullable ? " NULL" : "");
-            columns.Children.Add(Node(c.Name, ExplorerNodeKind.Column, session, detail));
+            columns.Children.Add(Node(c.Name, ExplorerNodeKind.Column, session, detail, table));
         }
         var indexes = Node(UiText.Get("explorer.indexes"), ExplorerNodeKind.Folder, session, count: table.Indexes.Count);
         foreach (var i in table.Indexes)

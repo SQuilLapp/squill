@@ -81,6 +81,7 @@ public sealed partial class ObjectExplorerView : UserControl
                 "HideTableItem" => listed,
                 "RefreshItem" => node is { Kind: ExplorerNodeKind.Database, Session: not null },
                 "DefinitionItem" => definition,
+                "RenameItem" => ExplorerTreeViewModel.CanRename(node),
                 _ => table,
             };
             if (item.Name == "SecurityItem" && item.IsVisible)
@@ -107,7 +108,7 @@ public sealed partial class ObjectExplorerView : UserControl
                 item.IsEnabled = Explorer?.CanDropMenu(node) ?? true;
             }
 
-            if (item.Name is "DesignItem" or "ScriptItem")
+            if (item.Name is "DesignItem" or "ScriptItem" or "RenameItem")
                 item.IsEnabled = Explorer?.SelectedTableCount is not > 1 || !Explorer.SelectedTables.Contains(node);
 
             shown += item.IsVisible ? 1 : 0;
@@ -193,6 +194,12 @@ public sealed partial class ObjectExplorerView : UserControl
     {
         if ((sender as Control)?.DataContext is ExplorerNode node)
             Explorer?.OpenDefinitionCommand.Execute(node);
+    }
+
+    private void OnRenameClicked(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is ExplorerNode node)
+            Explorer?.RenameCommand.Execute(node);
     }
 
     private void OnScriptCreateClicked(object? sender, RoutedEventArgs e)

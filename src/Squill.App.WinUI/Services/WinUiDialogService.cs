@@ -91,6 +91,16 @@ internal sealed class WinUiDialogService : IDialogService
     }
 
     /// <inheritdoc />
+    public async ValueTask ShowRenameAsync(Squill.Presentation.Refactoring.RenameRefactoringViewModel rename)
+    {
+        if (_window is null)
+            return;
+        var window = new Views.RenameWindow(_window, rename);
+        window.Activate();
+        await window.Closure;
+    }
+
+    /// <inheritdoc />
     public async ValueTask ShowErrorAsync(string title, string message) =>
         await ShowAsync(title, message, null, UiText.Get("dialog.ok"), null);
 

@@ -40,6 +40,8 @@ SQL completion (phase 14): after `JOIN` the popup offers each table with its ali
 
 Go to definition and find usages (query tab, both heads): `F12` (or `Ctrl+click`) moves the caret to the declaration of the alias, CTE or column under it, or selects the table in the explorer; `Ctrl+Shift+B` opens the table in the designer; `Shift+F12` or `Alt+F7` highlights every usage in the editor and lists them in a message result; `Esc` clears the highlights. The same actions are in the command palette.
 
+Rename a table or column (both heads): `Rename...` on a table or column in the explorer, `Shift+F6` in the query tab (name under the caret) or in the table designer (selected column). A dialog shows the DDL and, for each open query tab and saved snippet, the lines before and after; `Enter` in the name box only refreshes the preview, `Rename` applies it (production confirmation included) and the tabs are edited as one undo step.
+
 ## Execution plan
 
 `Expliquer` on the query toolbar opens a plan tab (`<name> · Plan`) for the statement under the caret with a tree, a graph and the raw text, relative cost, row estimates and, on SQL Server, the engine's own missing-index suggestion. `Expliquer` never runs the statement. `Analyser` runs it and shows real rows and timings, for read-only statements only (in a rolled-back transaction where the engine allows it); on a Production connection it asks first.

@@ -40,6 +40,7 @@
                 <MenuItem Name="DesignItem" Header="{loc:Text explorer.designTable}" Click="OnDesignClicked" />
                 <MenuItem Name="ScriptItem" Header="{loc:Text explorer.scriptCreateTable}" Click="OnScriptCreateClicked" />
                 <MenuItem Name="DefinitionItem" Header="{loc:Text explorer.openDefinition}" Click="OnDefinitionClicked" />
+                <MenuItem Name="RenameItem" Header="{loc:Text rename.menu}" Click="OnRenameClicked" />
                 <MenuItem Name="DropItem" Header="{loc:Text explorer.dropTable}" Click="OnDropClicked" />
               </ContextMenu>
             </Grid.ContextMenu>

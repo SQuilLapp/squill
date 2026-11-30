@@ -61,6 +61,13 @@ public sealed partial class TableDesignerView : UserControl
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
+        if (e is { Key: Key.F6, Handled: false } && e.KeyModifiers == KeyModifiers.Shift && _bound?.SelectedColumn is { } renamed)
+        {
+            _bound.RenameColumnCommand.Execute(renamed);
+            e.Handled = true;
+            return;
+        }
+
         if (e is { Key: Key.F2, Handled: false } && _bound?.SelectedColumn is { } selected
             && ColumnRows.ContainerFromItem(selected) is { } container
             && container.GetVisualDescendants().OfType<TextBox>().FirstOrDefault() is { } box)

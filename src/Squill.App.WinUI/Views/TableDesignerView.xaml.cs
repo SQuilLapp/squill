@@ -171,6 +171,9 @@ public sealed partial class TableDesignerView : UserControl
             case VirtualKey.Down when alt && vm.SelectedColumn is { } down:
                 vm.MoveColumnDownCommand.Execute(down);
                 break;
+            case VirtualKey.F6 when InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Shift).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down) && vm.SelectedColumn is { } renamed:
+                vm.RenameColumnCommand.Execute(renamed);
+                break;
             case VirtualKey.F2 when vm.SelectedColumn is { } selected && ColumnRows.ContainerFromItem(selected) is DependencyObject container:
                 if (FirstTextBox(container) is { } box)
                 {

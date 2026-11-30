@@ -106,10 +106,12 @@ public static class AppComposition
             platform.Dispatcher,
             settings);
         updates.ConfirmRestartAsync = workspace.ConfirmCloseAsync;
+        var snippetStore = new JsonSnippetStore(paths);
+        workspace.SnippetStore = snippetStore;
         return new AppServices(
             workspace,
             new HistoryViewModel(history, workspace, platform.Dialogs),
-            new SnippetsViewModel(new JsonSnippetStore(paths), workspace, platform.Dialogs),
+            new SnippetsViewModel(snippetStore, workspace, platform.Dialogs),
             new SettingsViewModel(settings),
             runKind,
             updates,

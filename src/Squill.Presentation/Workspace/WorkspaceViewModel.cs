@@ -20,6 +20,7 @@ using Squill.Presentation.Home;
 using Squill.Presentation.Import;
 using Squill.Presentation.Plans;
 using Squill.Presentation.Query;
+using Squill.Presentation.Refactoring;
 using Squill.Presentation.Safety;
 using Squill.Presentation.Security;
 using Squill.Presentation.Palette;
@@ -131,6 +132,7 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
             ActiveSession = r.Session;
             _ = ImportOnAsync(r.Session, r.Table);
         };
+        Explorer.RenameRequested += (_, r) => _ = RenameOnAsync(r.Session, r.Target);
         Explorer.OpenTableRequested += (_, r) => _ = OpenTableOnAsync(r.Session, r.Table);
         Explorer.DesignTableRequested += (_, r) => DesignTableOn(r.Session, r.Table);
         Explorer.DropTableRequested += (_, r) =>
@@ -228,6 +230,21 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
 
     /// <summary>Gets the open query tabs of all sessions.</summary>
     public ObservableCollection<QueryTabViewModel> Tabs { get; } = [];
+
+    /// <summary>Gets or sets the snippet store a rename also edits; <see langword="null"/> leaves the snippets alone.</summary>
+    public ISnippetStore? SnippetStore { get; set; }
+
+    /// <summary>Opens the rename dialog for a table or a column; the tabs of that session and the snippets are offered as scopes.</summary>
+    /// <param name="session">The session the object lives in.</param>
+    /// <param name="target">The table or column to rename.</param>
+    /// <returns>A task that completes when the dialog is closed.</returns>
+    public async Task RenameOnAsync(ConnectionSession session, Squill.Sql.Refactoring.RenameTarget target)
+    {
+        List<IRenameSource> sources = [new OpenTabsRenameSource([.. Tabs.Where(t => t.Session == session)])];
+        if (SnippetStore is { } store)
+            sources.Add(new SnippetsRenameSource(store));
+        await _dialogs.ShowRenameAsync(new RenameRefactoringViewModel(session, target, sources, _dialogs));
+    }
 
     /// <summary>Gets the open terminal tabs.</summary>
     public ObservableCollection<TerminalTabViewModel> Terminals { get; } = [];
@@ -721,6 +738,7 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
 
         var designer = new TableDesignerViewModel(session, table, _dialogs, _dispatcher);
         designer.ScriptRequested += script => AddTab(session, script);
+        designer.RenameRequested += target => _ = RenameOnAsync(session, target);
         Designers.Add(designer);
         ActiveDesigner = designer;
     }
@@ -999,6 +1017,7 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
         };
         tab.ScriptRequested += script => AddTab(session, script);
         tab.PlanReady += OpenPlan;
+        tab.RenameRequested += target => _ = RenameOnAsync(session, target);
         tab.TableDefinitionRequested += (table, inDesigner) =>
         {
             if (inDesigner)

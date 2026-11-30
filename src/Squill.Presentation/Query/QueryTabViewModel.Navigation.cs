@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using Squill.Core;
 using Squill.Presentation.Localization;
 using Squill.Sql.Analysis;
+using Squill.Sql.Refactoring;
 using Squill.Sql.Syntax;
 
 namespace Squill.Presentation.Query;
@@ -11,6 +12,9 @@ public sealed partial class QueryTabViewModel
 {
     /// <summary>Raised when a name under the caret is a table or view of the schema: the workspace selects it in the explorer, or opens it in the table designer when the flag is set.</summary>
     public event Action<TableInfo, bool>? TableDefinitionRequested;
+
+    /// <summary>Raised when the user asks to rename the table or column under the caret (<c>Shift+F6</c>); the workspace opens the rename dialog.</summary>
+    public event Action<RenameTarget>? RenameRequested;
 
     private (SqlScript Script, SqlSymbol? Symbol) SymbolUnderCaret()
     {
@@ -80,4 +84,23 @@ public sealed partial class QueryTabViewModel
     /// <summary>Removes the usage highlights (bound to Esc by the heads).</summary>
     [RelayCommand]
     private void ClearHighlights() => _editor.SetHighlights([]);
+
+    /// <summary>Asks to rename the table or column of the schema under the caret.</summary>
+    [RelayCommand]
+    private void Rename()
+    {
+        var (_, symbol) = SymbolUnderCaret();
+        var table = symbol is { DefinitionInSchema: true, Kind: SqlSymbolKind.Table or SqlSymbolKind.Column }
+            ? _session.Schema.FindTable(symbol.Schema, symbol.Kind == SqlSymbolKind.Column ? symbol.Table ?? "" : symbol.Name)
+            : null;
+        if (table is not { Kind: TableKind.Table } || symbol is null)
+        {
+            StatusText = UiText.Get("editor.rename.none");
+            return;
+        }
+
+        RenameRequested?.Invoke(symbol.Kind == SqlSymbolKind.Table
+            ? RenameTarget.ForTable(table.Schema, table.Name)
+            : RenameTarget.ForColumn(table.Schema, table.Name, symbol.Name));
+    }
 }

@@ -46,6 +46,13 @@ internal sealed class AvaloniaDialogService : IDialogService
         Owner is { } owner ? await Views.PasswordPromptWindow.ShowAsync(owner, profileName) : null;
 
     /// <inheritdoc />
+    public async ValueTask ShowRenameAsync(Squill.Presentation.Refactoring.RenameRefactoringViewModel rename)
+    {
+        if (Owner is { } owner)
+            await Views.RenameWindow.ShowAsync(owner, rename);
+    }
+
+    /// <inheritdoc />
     public async ValueTask<string?> PickSaveFileAsync(string suggestedName, string extension)
     {
         var storage = Owner?.StorageProvider;

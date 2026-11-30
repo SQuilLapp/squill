@@ -8,6 +8,7 @@
 
 ### Added
 
+- Rename a table or column with a preview, in both heads: `Rename...` in the explorer, `Shift+F6` in the query tab and the table designer; the dialog lists the DDL and the edited lines of the open query tabs and snippets before anything is changed.
 - Go to definition and find usages in the query tab, in both heads: `F12` / `Ctrl+click` (declaration, or the table in the explorer), `Ctrl+Shift+B` (table designer), `Shift+F12` / `Alt+F7` (usages highlighted and listed), `Esc` clears the highlights.
 - Password source in the connection editor: saved in the system keychain, asked at each connect (masked prompt, kept in memory only) or read from an external command (confirmation showing the exact command line, `Test command`), in both heads.
 - Proxy in the connection editor (`SSH` tab > `Proxy`): SOCKS5 or HTTP CONNECT with host, port, user and password (stored in the OS secret store), used by the connection test, by sessions and by the SSH tunnel.

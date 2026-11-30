@@ -304,9 +304,15 @@ public sealed partial class SidebarView : UserControl
             menu.Items[^1].IsEnabled = single;
             Add(UiText.Get("explorer.scriptCreateTable"), () => explorer.ScriptCreateTableCommand.Execute(node));
             menu.Items[^1].IsEnabled = single;
+            Add(UiText.Get("rename.menu"), () => explorer.RenameCommand.Execute(node));
+            menu.Items[^1].IsEnabled = single && ExplorerTreeViewModel.CanRename(node);
             Add(explorer.DropMenuText(node), () => explorer.DropCommand.Execute(node));
             menu.Items[^1].IsEnabled = explorer.CanDropMenu(node);
             Add(UiText.Get("explorer.hideTable"), () => explorer.HideTableCommand.Execute(node));
+        }
+        else if (node.Kind == ExplorerNodeKind.Column && ExplorerTreeViewModel.CanRename(node))
+        {
+            Add(UiText.Get("rename.menu"), () => explorer.RenameCommand.Execute(node));
         }
         else if (node.Kind is ExplorerNodeKind.View or ExplorerNodeKind.MaterializedView or ExplorerNodeKind.Function or ExplorerNodeKind.Procedure or ExplorerNodeKind.Trigger)
         {

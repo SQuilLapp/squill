@@ -202,4 +202,36 @@ public sealed class RenameRefactoringViewModelTests
         Assert.Equal("SELECT * FROM people", f.Store.Items[0].Sql);
         Assert.Equal("SELECT name FROM person;\nSELECT 'people';", f.Editor.Text);
     }
+
+    [Fact]
+    public async Task Preview_rows_flatten_to_header_statements_and_before_after_lines()
+    {
+        var f = new Fixture();
+        var vm = f.Make(RenameTarget.ForTable("public", "people"));
+        await vm.RefreshPreviewAsync(TestContext.Current.CancellationToken);
+
+        var rows = RenamePreviewRows.Flatten(vm.Preview);
+
+        Assert.Equal(RenamePreviewRowKind.Header, rows[0].Kind);
+        Assert.Contains(rows, r => r.Kind == RenamePreviewRowKind.Statement && r.Text.Contains("RENAME TO", StringComparison.Ordinal));
+        var before = rows.First(r => r.Kind == RenamePreviewRowKind.Before);
+        var after = rows[rows.ToList().IndexOf(before) + 1];
+        Assert.Equal(("SELECT name FROM people;", "SELECT name FROM person;"), (before.Text, after.Text));
+        Assert.Contains(rows, r => r.Kind == RenamePreviewRowKind.Header && r.Text.EndsWith(": Q1", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("people", false)]
+    [InlineData("name", true)]
+    public void Rename_command_of_the_tab_asks_for_the_table_or_column_under_the_caret(string word, bool column)
+    {
+        var f = new Fixture();
+        f.Editor.CaretOffset = TabText.IndexOf(word, StringComparison.Ordinal) + 1;
+        RenameTarget? asked = null;
+        f.Tab.RenameRequested += t => asked = t;
+
+        f.Tab.RenameCommand.Execute(null);
+
+        Assert.Equal(column ? RenameTarget.ForColumn("public", "people", "name") : RenameTarget.ForTable("public", "people"), asked);
+    }
 }

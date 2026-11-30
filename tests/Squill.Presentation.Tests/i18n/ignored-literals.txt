@@ -23,6 +23,8 @@ src/Squill.App.Avalonia/Views/ProductionConfirmWindow.cs|SquillFg3Brush|resource
 src/Squill.App.Avalonia/Views/ProductionConfirmWindow.cs|SquillFgBrush|resource key
 src/Squill.App.Avalonia/Views/QueryTabView.axaml|CSV|file format name
 src/Squill.App.Avalonia/Views/QueryTabView.axaml|JSON|file format name
+src/Squill.App.Avalonia/Views/RenameWindow.cs|SquillDangerBrush|resource key
+src/Squill.App.Avalonia/Views/RenameWindow.cs|SquillFgBrush|resource key
 src/Squill.App.Avalonia/Views/SecurityView.cs|SquillAccentBrush|resource key
 src/Squill.App.Avalonia/Views/SecurityView.cs|SquillAccentSoftBrush|resource key
 src/Squill.App.Avalonia/Views/SecurityView.cs|SquillAccentTextBrush|resource key
@@ -68,6 +70,7 @@ src/Squill.App.WinUI/Views/QueryTabView.cs|SquillFg2Brush|resource key
 src/Squill.App.WinUI/Views/QueryTabView.cs|SquillFg3Brush|resource key
 src/Squill.App.WinUI/Views/QueryTabView.cs|SquillFontMono|resource key
 src/Squill.App.WinUI/Views/QueryTabView.cs|SquillIconCollapse|resource key
+src/Squill.App.WinUI/Views/RenameWindow.xaml.cs|SquillFgBrush|resource key
 src/Squill.App.WinUI/Views/SchemaCompareView.cs|SquillFg2Brush|resource key
 src/Squill.App.WinUI/Views/SchemaCompareView.cs|SquillFgBrush|resource key
 src/Squill.App.WinUI/Views/SchemaCompareView.cs|SquillFontMono|resource key

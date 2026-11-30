@@ -282,6 +282,23 @@ public sealed partial class ExplorerTreeViewModelTests
         Assert.Equal(["users"], drop);
     }
 
+    [Fact]
+    public void RenameCommand_RaisesForATableAndItsColumnsButNotForAView()
+    {
+        var profile = Profile("p");
+        _list.Profiles.Add(profile);
+        var node = Connect(profile, Table("public", "users"), Table("public", "v", TableKind.View));
+        var raised = new List<Squill.Sql.Refactoring.RenameTarget>();
+        _tree.RenameRequested += (_, r) => raised.Add(r.Target);
+
+        foreach (var n in Descendants(node))
+            _tree.RenameCommand.Execute(n);
+
+        Assert.Contains(Squill.Sql.Refactoring.RenameTarget.ForTable("public", "users"), raised);
+        Assert.All(raised, t => Assert.NotEqual("v", t.Kind == Squill.Sql.Refactoring.RenameTargetKind.Table ? t.Name : t.Table));
+        Assert.Equal(raised.Count(t => t.Kind == Squill.Sql.Refactoring.RenameTargetKind.Column), Table("public", "users").Columns.Count);
+    }
+
     [Theory]
     [InlineData(UiLanguage.French, "Colonnes", "Index", "Clés", "Clés étrangères")]
     [InlineData(UiLanguage.English, "Columns", "Indexes", "Keys", "Foreign keys")]
