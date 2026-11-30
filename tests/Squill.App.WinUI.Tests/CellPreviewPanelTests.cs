@@ -25,4 +25,22 @@ public class CellPreviewPanelTests
         foreach (var needle in new[] { "IsTruncated", "CopyingToClipboard", "FullValue", "Notice", "FormatLabel", "Tokens.Brush(this, \"SquillFg3Brush\")" })
             Assert.Contains(needle, text);
     }
+
+    [Fact]
+    public void Pane_switches_between_text_and_tree()
+    {
+        var text = File.ReadAllText(Path.Combine("Xaml", "CellPreviewPanel.cs"));
+        foreach (var needle in new[] { "JsonViewMode.Text", "JsonViewMode.Tree", "IsTreeShown", "json.viewText", "json.viewTree", "_tree.Attach(" })
+            Assert.Contains(needle, text);
+    }
+
+    [Fact]
+    public void Tree_list_is_a_virtualized_list_of_flat_rows_not_a_tree_view()
+    {
+        var text = File.ReadAllText(Path.Combine("Xaml", "JsonTreeList.cs"));
+        Assert.DoesNotMatch("(?<![A-Za-z])TreeView(?![A-Za-z])|TreeViewNode", text);
+        foreach (var needle in new[] { "ListView", "ContainerContentChanging", "SearchAsync", "Reveal(", "CopyRequested", "CopyPathCommand", "ShowMore()", "MoreText", "SquillSynStringBrush", "Tokens.Brush(this, " })
+            Assert.Contains(needle, text);
+        Assert.DoesNotContain("Tokens.Brush(\"", text);
+    }
 }
