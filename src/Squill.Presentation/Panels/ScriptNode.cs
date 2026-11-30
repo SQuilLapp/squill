@@ -44,6 +44,10 @@ public sealed partial class ScriptNode : ObservableObject
     [ObservableProperty]
     public partial bool IsFavorite { get; internal set; }
 
+    /// <summary>Gets or sets the Git status letter (<c>M</c>, <c>A</c>, <c>D</c>, <c>?</c>) of a file; <see langword="null"/> when clean or outside a working tree.</summary>
+    [ObservableProperty]
+    public partial char? GitLetter { get; internal set; }
+
     /// <summary>Gets or sets a notice shown under the folder, such as the entry cap.</summary>
     [ObservableProperty]
     public partial string? Notice { get; internal set; }

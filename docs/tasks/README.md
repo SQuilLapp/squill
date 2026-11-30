@@ -473,7 +473,7 @@ Depends on: <card ids, ranges allowed>
 | [P21-34](phase-21/P21-34-presentation-files-panel-bookmarks.md) | Presentation: Files panel (script folders, favorites) and line bookmarks | P21-33, P21-27 | done |
 | [P21-35](phase-21/P21-35-winui-files-panel.md) | WinUI: the Files panel and bookmark gutter marks | P21-34 | done |
 | [P21-36](phase-21/P21-36-avalonia-files-panel.md) | Avalonia: the Files panel and bookmark gutter marks | P21-34, P21-35 | done |
-| [P21-37](phase-21/P21-37-git-status-diff-commit.md) | Platform and Presentation: small, optional Git support for script folders | P21-34 | todo |
+| [P21-37](phase-21/P21-37-git-status-diff-commit.md) | Platform and Presentation: small, optional Git support for script folders | P21-34 | done |
 | [P21-38](phase-21/P21-38-heads-git.md) | WinUI and Avalonia: Git status marks, diff tab and commit dialog | P21-37, P21-35, P21-36 | todo |
 | [P21-39](phase-21/P21-39-presentation-copy-as-and-script-as.md) | Presentation: copy rows as INSERT / UPDATE / DELETE / CSV / JSON / Markdown, and script a table as SELECT / INSERT / UPDATE / DELETE | none | todo |
 | [P21-40](phase-21/P21-40-heads-copy-as-menus.md) | WinUI and Avalonia: Copy as submenu in the grid and Script as items in the explorer | P21-39 | todo |

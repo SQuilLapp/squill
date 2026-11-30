@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Squill.Platform.Files;
+using Squill.Platform.Git;
 using Squill.Platform.Settings;
 using Squill.Presentation.Localization;
 using Squill.Presentation.Workspace;
@@ -14,7 +15,8 @@ namespace Squill.Presentation.Panels;
 /// <param name="workspace">Opens a script in a query tab and tells which files are open.</param>
 /// <param name="dialogs">Used for the name prompts and the delete confirmation.</param>
 /// <param name="defaultFolder">The folder created and added the first time the panel is used.</param>
-public sealed partial class FilesPanelViewModel(ISettingsStore settings, IFileShell shell, WorkspaceViewModel workspace, IDialogService dialogs, string defaultFolder) : ViewModelBase
+/// <param name="git">Git support for script folders inside a working tree; <see langword="null"/> or not installed hides it.</param>
+public sealed partial class FilesPanelViewModel(ISettingsStore settings, IFileShell shell, WorkspaceViewModel workspace, IDialogService dialogs, string defaultFolder, IGitClient? git = null) : ViewModelBase
 {
     private static readonly StringComparison PathComparison =
         OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
@@ -78,6 +80,7 @@ public sealed partial class FilesPanelViewModel(ISettingsStore settings, IFileSh
         foreach (var path in _favoritePaths.Where(p => File.Exists(p) || Directory.Exists(p)))
             Favorites.Add(new ScriptNode(path, Directory.Exists(path), null) { IsFavorite = true });
         RefreshMatches();
+        await RefreshGitAsync(ct);
     }
 
     /// <summary>Reads the children of a folder from disk the first time it is expanded.</summary>
@@ -96,7 +99,7 @@ public sealed partial class FilesPanelViewModel(ISettingsStore settings, IFileSh
         folder.Children.Clear();
         var entries = ScriptTree.List(folder.Path, out var truncated);
         foreach (var (path, isFolder) in entries)
-            folder.Children.Add(new ScriptNode(path, isFolder, folder) { IsFavorite = IsFavoritePath(path) });
+            folder.Children.Add(new ScriptNode(path, isFolder, folder) { IsFavorite = IsFavoritePath(path), GitLetter = isFolder ? null : Letter(path) });
         folder.Notice = truncated ? UiText.Format("files.tooMany", ScriptTree.MaxEntries) : null;
         folder.IsLoaded = true;
     }
@@ -110,7 +113,7 @@ public sealed partial class FilesPanelViewModel(ISettingsStore settings, IFileSh
             return;
         var term = Filter.Trim();
         foreach (var file in ScriptTree.AllFiles(Roots.Select(r => r.Path), ScriptTree.MaxEntries).Where(f => Path.GetFileName(f).Contains(term, StringComparison.OrdinalIgnoreCase)))
-            Matches.Add(new ScriptNode(file, false, null) { IsFavorite = IsFavoritePath(file) });
+            Matches.Add(new ScriptNode(file, false, null) { IsFavorite = IsFavoritePath(file), GitLetter = Letter(file) });
     }
 
     private async Task UpdateSettingsAsync(Func<AppSettings, AppSettings> change)

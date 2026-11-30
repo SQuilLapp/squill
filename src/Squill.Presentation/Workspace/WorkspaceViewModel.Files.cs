@@ -12,6 +12,9 @@ public sealed partial class WorkspaceViewModel
     private static readonly StringComparison PathComparison =
         OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
+    /// <summary>Gets the open diff tabs of script files against <c>HEAD</c>.</summary>
+    public ObservableCollection<Squill.Presentation.Panels.GitDiffViewModel> GitDiffs { get; } = [];
+
     /// <summary>Gets or sets the store of recent script files; <see langword="null"/> keeps no list.</summary>
     public IRecentFilesStore? RecentFilesStore { get; set; }
 
