@@ -479,7 +479,7 @@ Depends on: <card ids, ranges allowed>
 | [P21-40](phase-21/P21-40-heads-copy-as-menus.md) | WinUI and Avalonia: Copy as submenu in the grid and Script as items in the explorer | P21-39 | done |
 | [P21-41](phase-21/P21-41-presentation-foreign-key-navigation.md) | Presentation: follow a foreign key from a grid cell, and back to the referencing rows | none | done |
 | [P21-42](phase-21/P21-42-heads-foreign-key-navigation.md) | WinUI and Avalonia: foreign key navigation from the grid | P21-41, P21-40 | done |
-| [P21-43](phase-21/P21-43-core-data-comparer.md) | Core: row comparer for data compare (merge by primary key) | none | todo |
+| [P21-43](phase-21/P21-43-core-data-comparer.md) | Core: row comparer for data compare (merge by primary key) | none | done |
 | [P21-44](phase-21/P21-44-sql-data-sync-script.md) | Sql: data sync script from the row differences | P21-43 | todo |
 | [P21-45](phase-21/P21-45-presentation-data-compare-tab.md) | Presentation: the data compare tab | P21-43, P21-44 | todo |
 | [P21-46](phase-21/P21-46-winui-data-compare-view.md) | WinUI: the data compare view | P21-45 | todo |
