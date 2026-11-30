@@ -20,6 +20,7 @@ public sealed partial class SettingsWindow : Window
     {
         InitializeComponent();
         KeywordCaseBox.ItemsSource = Enum.GetValues<KeywordCase>();
+        ScriptPolicyBox.ItemsSource = Enum.GetValues<Squill.Platform.Settings.ScriptRunPolicy>();
     }
 
     /// <summary>Gets or sets the data directory shown on the Advanced page and opened by its button.</summary>

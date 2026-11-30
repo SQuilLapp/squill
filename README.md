@@ -44,6 +44,8 @@ Query parameters (both heads): `:name`, `@name` and `$name` are bound values, `$
 
 Rename a table or column (both heads): `Rename...` on a table or column in the explorer, `Shift+F6` in the query tab (name under the caret) or in the table designer (selected column). A dialog shows the DDL and, for each open query tab and saved snippet, the lines before and after; `Enter` in the name box only refreshes the preview, `Rename` applies it (production confirmation included) and the tabs are edited as one undo step.
 
+Running a script (both heads): `Ctrl+Shift+Enter` or the `Script` button runs every statement and shows a `Script report` result with one row per statement (status, line, first line, rows, time; a click selects the statement in the editor, failed rows are red with the error and its position). The chevron of the button sets what happens after a failed statement for this tab: `Stop`, `Continue` or `Ask` (`Enter` in the question stops); the default is in `Settings`.
+
 ## Execution plan
 
 `Expliquer` on the query toolbar opens a plan tab (`<name> · Plan`) for the statement under the caret with a tree, a graph and the raw text, relative cost, row estimates and, on SQL Server, the engine's own missing-index suggestion. `Expliquer` never runs the statement. `Analyser` runs it and shows real rows and timings, for read-only statements only (in a rolled-back transaction where the engine allows it); on a Production connection it asks first.

@@ -35,6 +35,10 @@ internal sealed class AvaloniaDialogService : IDialogService
         Owner is { } owner ? await Views.TransactionAskWindow.ShowAsync(owner, request) : Squill.Presentation.Safety.TransactionChoice.Cancel;
 
     /// <inheritdoc />
+    public async ValueTask<Squill.Presentation.Query.ScriptErrorChoice> AskScriptErrorAsync(string statement, string message) =>
+        Owner is { } owner ? await Views.ScriptErrorWindow.ShowAsync(owner, statement, message) : Squill.Presentation.Query.ScriptErrorChoice.Stop;
+
+    /// <inheritdoc />
     public async ValueTask<string?> PromptAsync(string title, string message, string? initial)
     {
         var box = new TextBox { Text = initial };

@@ -202,6 +202,15 @@
               </Grid>
             </StackPanel>
           </Border>
+          <Border Classes="card">
+            <Grid ColumnDefinitions="*,Auto" MinHeight="56" Margin="20,10" ColumnSpacing="16">
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Classes="rowTitle" Text="{loc:Text settings.scriptPolicyTitle}" />
+                <TextBlock Classes="rowDesc" Text="{loc:Text settings.scriptPolicyDesc}" />
+              </StackPanel>
+              <ComboBox Name="ScriptPolicyBox" Grid.Column="1" Width="230" VerticalAlignment="Center" SelectedItem="{Binding ScriptErrorPolicy, Mode=TwoWay}" />
+            </Grid>
+          </Border>
         </StackPanel>
 
         <StackPanel Name="PageGrid" Classes="page" IsVisible="False">

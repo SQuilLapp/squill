@@ -177,6 +177,8 @@ public sealed partial class QueryTabView : UserControl
         ShowPlanButtons();
         ShowAutoRefresh();
         ShowTransaction();
+        ScriptButton.Flyout = _tab is null ? null : ScriptPolicyMenu.Build(_tab);
+        _ = _tab?.LoadScriptPolicyAsync();
     }
 
     // Keeps what the user arranged in the grid across a refresh: the view-model swaps the results between these two events.
@@ -315,6 +317,8 @@ public sealed partial class QueryTabView : UserControl
         Message.IsVisible = result?.Kind is ResultKind.Message or ResultKind.Messages;
         Message.Classes.Set("mono", result?.Kind == ResultKind.Messages);
         Message.Text = result?.Text;
+        Report.IsVisible = result?.Kind == ResultKind.Script;
+        Report.Show(result?.Kind == ResultKind.Script ? result.Report : null);
         Empty.IsVisible = result is null;
         ExportButton.IsEnabled = result?.Kind == ResultKind.Grid;
         RefreshFooter();
