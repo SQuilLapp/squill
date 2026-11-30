@@ -248,6 +248,9 @@ public sealed partial class MainWindow : Window
         CompareArea.DataContext = compare;
         CompareArea.IsVisible = compare is not null;
         Status.ShowCompare(compare);
+        var dataCompare = source as DataCompareViewModel;
+        DataCompareArea.DataContext = dataCompare;
+        DataCompareArea.IsVisible = dataCompare is not null;
         var monitor = source as SessionsMonitorViewModel;
         MonitorArea.DataContext = monitor;
         MonitorArea.IsVisible = monitor is not null;

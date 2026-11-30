@@ -279,6 +279,7 @@
       <v:TableDesignerView Grid.Row="1" Name="DesignerArea" IsVisible="False" />
       <v:PlanTabView Grid.Row="1" Name="PlanArea" IsVisible="False" />
       <v:SchemaCompareView Grid.Row="1" Name="CompareArea" IsVisible="False" />
+      <v:DataCompareView Grid.Row="1" Name="DataCompareArea" IsVisible="False" />
       <v:SessionsMonitorView Grid.Row="1" Name="MonitorArea" IsVisible="False" />
       <v:SecurityView Grid.Row="1" Name="SecurityArea" IsVisible="False" />
       <v:GitDiffView Grid.Row="1" Name="GitDiffArea" IsVisible="False" />

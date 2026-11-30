@@ -115,7 +115,7 @@ When a script folder is inside a Git working tree and `git` is on `PATH`, rows s
 
 ## Home, compare, sessions, privileges and import
 
-A home page with the recent connections, a structure compare of two databases of the same dialect with an editable migration script, a sessions and locks monitor (PostgreSQL, MySQL, SQL Server), a roles and privileges matrix (PostgreSQL) and a CSV import wizard into an existing table. Every write goes through the statement runner and the production confirmation. Decisions, limits and what is not built: [ADR 0015](docs/adr/0015-remaining-mockups.md); owner checklist: [docs/verification/new-screens.md](docs/verification/new-screens.md).
+A home page with the recent connections, a structure compare of two databases of the same dialect with an editable migration script, a data compare of one table between two connections (differing rows side by side, a sync script you can save or run on the target), a sessions and locks monitor (PostgreSQL, MySQL, SQL Server), a roles and privileges matrix (PostgreSQL) and a CSV import wizard into an existing table. Every write goes through the statement runner and the production confirmation. Decisions, limits and what is not built: [ADR 0015](docs/adr/0015-remaining-mockups.md); owner checklist: [docs/verification/new-screens.md](docs/verification/new-screens.md).
 
 ## Build and test
 

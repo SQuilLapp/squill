@@ -12,6 +12,8 @@ src/Squill.App.Avalonia/Views/ConnectionEditorWindow.axaml|Oracle|product name, 
 src/Squill.App.Avalonia/Views/ConnectionEditorWindow.axaml|PostgreSQL|product name, not translated
 src/Squill.App.Avalonia/Views/ConnectionEditorWindow.axaml|SQL Server|product name, not translated
 src/Squill.App.Avalonia/Views/ConnectionEditorWindow.axaml|SQLite|product name, not translated
+src/Squill.App.Avalonia/Views/DataCompareView.cs|SquillFg2Brush|resource key
+src/Squill.App.Avalonia/Views/DataCompareView.cs|SquillFgBrush|resource key
 src/Squill.App.Avalonia/Views/DiagramTabView.axaml|Ctrl+0|keyboard accelerator text, not translated
 src/Squill.App.Avalonia/Views/FilterBar.axaml|Ctrl+F|keyboard accelerator text, not translated
 src/Squill.App.Avalonia/Views/HomePage.axaml|Ctrl+K|keyboard shortcut, not translated

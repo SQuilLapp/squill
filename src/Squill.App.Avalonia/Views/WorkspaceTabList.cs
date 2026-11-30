@@ -70,6 +70,7 @@ public sealed partial class WorkspaceTab : ObservableObject
             DiagramTabViewModel g => (g.Title, g.Session.Profile.Environment, false),
             PlanTabViewModel p => (p.Source.Title, p.Environment, false),
             SchemaCompareViewModel c => (c.Title, c.Environment, false),
+            DataCompareViewModel dc => (dc.Title, dc.Environment, false),
             SessionsMonitorViewModel m => (m.Title, m.Environment, false),
             SecurityViewModel s => (s.Title, s.Environment, false),
             GitDiffViewModel git => (git.Title, ConnectionEnvironment.None, false),
@@ -101,6 +102,7 @@ public sealed partial class WorkspaceTabList : ObservableObject
         workspace.Diagrams.CollectionChanged += OnSourcesChanged;
         workspace.Plans.CollectionChanged += OnSourcesChanged;
         workspace.Compares.CollectionChanged += OnSourcesChanged;
+        workspace.DataCompares.CollectionChanged += OnSourcesChanged;
         workspace.Monitors.CollectionChanged += OnSourcesChanged;
         workspace.SecurityTabs.CollectionChanged += OnSourcesChanged;
         workspace.GitDiffs.CollectionChanged += OnSourcesChanged;
@@ -130,6 +132,9 @@ public sealed partial class WorkspaceTabList : ObservableObject
                 break;
             case SchemaCompareViewModel compare:
                 _workspace.ActiveCompare = compare;
+                break;
+            case DataCompareViewModel dataCompare:
+                _workspace.ActiveDataCompare = dataCompare;
                 break;
             case SessionsMonitorViewModel monitor:
                 _workspace.ActiveMonitor = monitor;
@@ -170,6 +175,9 @@ public sealed partial class WorkspaceTabList : ObservableObject
             case SchemaCompareViewModel compare:
                 compare.CloseCommand.Execute(null);
                 break;
+            case DataCompareViewModel dataCompare:
+                dataCompare.CloseCommand.Execute(null);
+                break;
             case SessionsMonitorViewModel monitor:
                 monitor.CloseCommand.Execute(null);
                 break;
@@ -194,6 +202,7 @@ public sealed partial class WorkspaceTabList : ObservableObject
             nameof(WorkspaceViewModel.ActiveDiagram) => _workspace.ActiveDiagram,
             nameof(WorkspaceViewModel.ActivePlan) => _workspace.ActivePlan,
             nameof(WorkspaceViewModel.ActiveCompare) => _workspace.ActiveCompare,
+            nameof(WorkspaceViewModel.ActiveDataCompare) => _workspace.ActiveDataCompare,
             nameof(WorkspaceViewModel.ActiveMonitor) => _workspace.ActiveMonitor,
             nameof(WorkspaceViewModel.ActiveSecurity) => _workspace.ActiveSecurity,
             nameof(WorkspaceViewModel.ActiveGitDiff) => _workspace.ActiveGitDiff,
@@ -221,6 +230,7 @@ public sealed partial class WorkspaceTabList : ObservableObject
             .. _workspace.Diagrams,
             .. _workspace.Plans,
             .. _workspace.Compares,
+            .. _workspace.DataCompares,
             .. _workspace.Monitors,
             .. _workspace.SecurityTabs,
             .. _workspace.GitDiffs,
