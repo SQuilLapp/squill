@@ -29,7 +29,8 @@ public sealed partial class QueryTabView : UserControl
     private readonly ParametersPanel _parameters = new();
     private readonly Border _envStripe = new() { Width = 3, Visibility = Visibility.Collapsed };
     private readonly Button _run = new() { Style = Res("PrimaryButtonStyle"), Height = 28, MinHeight = 28 };
-    private readonly Button _script = new() { Height = 28, MinHeight = 28 };
+    private readonly SplitButton _script = new() { Height = 28, MinHeight = 28 };
+    private readonly ScriptReportView _report = new() { Visibility = Visibility.Collapsed };
     private readonly Button _explain = new() { Height = 28, MinHeight = 28 };
     private readonly Button _analyze = new() { Height = 28, MinHeight = 28 };
     private readonly Button _autoRefresh = new() { Style = Res("GhostButtonStyle"), Height = 28, MinHeight = 28, Padding = new Thickness(8, 0, 8, 0) };
@@ -162,7 +163,7 @@ public sealed partial class QueryTabView : UserControl
         var body = new Grid
         {
             ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(340), MaxWidth = 0 } },
-            Children = { _grid, _message, _empty },
+            Children = { _grid, _message, _report, _empty },
         };
         var previewSplitter = new Splitter(true) { ResizeBefore = false, Visibility = Visibility.Collapsed };
         Grid.SetColumn(previewSplitter, 1);
@@ -564,6 +565,8 @@ public sealed partial class QueryTabView : UserControl
         _parameters.Attach(tab);
         _run.Command = tab?.RunCommand;
         _script.Command = tab?.RunAllCommand;
+        _script.Flyout = tab is null ? null : ScriptPolicyMenu.Build(tab);
+        _ = tab?.LoadScriptPolicyAsync();
         _stop.Command = tab?.CancelCommand;
         _autoRefresh.Flyout = tab is null ? null : AutoRefreshMenu.Build(tab);
         _explain.Command = tab?.ExplainCommand;
@@ -770,6 +773,8 @@ public sealed partial class QueryTabView : UserControl
         _message.Visibility = isText ? Visibility.Visible : Visibility.Collapsed;
         _message.Style = result?.Kind == ResultKind.Messages ? Res("MonoTextBlockStyle") : null;
         _message.Text = result?.Text ?? "";
+        _report.Visibility = result?.Kind == ResultKind.Script ? Visibility.Visible : Visibility.Collapsed;
+        _report.Show(result?.Kind == ResultKind.Script ? result.Report : null);
         _empty.Visibility = result is null ? Visibility.Visible : Visibility.Collapsed;
         RefreshFooter();
     }

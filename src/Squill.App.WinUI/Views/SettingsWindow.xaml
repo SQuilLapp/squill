@@ -204,6 +204,15 @@
               </Grid>
             </StackPanel>
           </Border>
+          <Border Style="{StaticResource CardStyle}">
+            <Grid MinHeight="56" ColumnDefinitions="*,Auto" Margin="20,10" ColumnSpacing="16">
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Style="{StaticResource RowTitleStyle}" loc:Loc.Key="settings.scriptPolicyTitle" />
+                <TextBlock Style="{StaticResource RowDescStyle}" loc:Loc.Key="settings.scriptPolicyDesc" />
+              </StackPanel>
+              <ComboBox x:Name="ScriptPolicyBox" Grid.Column="1" Width="180" VerticalAlignment="Center" SelectionChanged="OnScriptPolicyChanged" />
+            </Grid>
+          </Border>
         </StackPanel>
 
         <StackPanel x:Name="PageGrid" Spacing="12" Visibility="Collapsed">

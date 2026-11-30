@@ -56,6 +56,10 @@ public sealed partial class SettingsViewModel(ISettingsStore store, string? curr
     [ObservableProperty]
     public partial KeywordCase FormatterKeywordCase { get; set; } = AppSettings.Default.FormatterKeywordCase;
 
+    /// <summary>Gets or sets what running a whole script does when a statement fails; the starting value of each query tab.</summary>
+    [ObservableProperty]
+    public partial ScriptRunPolicy ScriptErrorPolicy { get; set; } = AppSettings.Default.ScriptErrorPolicy;
+
     /// <summary>Gets or sets the requested display language; it applies after a restart.</summary>
     [ObservableProperty]
     public partial AppLanguage Language { get; set; } = AppSettings.Default.Language;
@@ -112,7 +116,8 @@ public sealed partial class SettingsViewModel(ISettingsStore store, string? curr
         FormatterKeywordCase,
         Language,
         _frequencyUnchosen ? UpdateCheckFrequency.NotAsked : UpdateFrequency,
-        UpdateChannel);
+        UpdateChannel,
+        ScriptErrorPolicy: ScriptErrorPolicy);
 
     [RelayCommand]
     private async Task LoadAsync(CancellationToken ct)
@@ -127,6 +132,7 @@ public sealed partial class SettingsViewModel(ISettingsStore store, string? curr
         _frequencyUnchosen = settings.UpdateFrequency == UpdateCheckFrequency.NotAsked;
         UpdateFrequency = _frequencyUnchosen ? UpdateCheckFrequency.Never : settings.UpdateFrequency;
         UpdateChannel = settings.UpdateChannel;
+        ScriptErrorPolicy = settings.ScriptErrorPolicy;
         _loaded = true;
         ThemeChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -157,6 +163,8 @@ public sealed partial class SettingsViewModel(ISettingsStore store, string? curr
     }
 
     partial void OnFormatterKeywordCaseChanged(KeywordCase value) => Save();
+
+    partial void OnScriptErrorPolicyChanged(ScriptRunPolicy value) => Save();
 
     partial void OnLanguageChanged(AppLanguage value)
     {

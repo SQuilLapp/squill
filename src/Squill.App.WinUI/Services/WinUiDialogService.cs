@@ -39,6 +39,12 @@ internal sealed class WinUiDialogService : IDialogService
             : Squill.Presentation.Safety.TransactionChoice.Cancel;
 
     /// <inheritdoc />
+    public async ValueTask<ScriptErrorChoice> AskScriptErrorAsync(string statement, string message) =>
+        _window?.Content is FrameworkElement { XamlRoot: not null } root
+            ? await Views.ScriptErrorDialog.ShowAsync(root, statement, message)
+            : ScriptErrorChoice.Stop;
+
+    /// <inheritdoc />
     public async ValueTask<string?> PromptAsync(string title, string message, string? initial)
     {
         var box = new TextBox { Text = initial ?? "" };

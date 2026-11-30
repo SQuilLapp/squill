@@ -95,6 +95,21 @@ public sealed partial class QueryTabViewModel
         return completed;
     }
 
+    private ScriptRunPolicy _defaultScriptPolicy;
+
+    /// <summary>Gets the policy the next script run follows: the one chosen for this tab, otherwise the saved default as last loaded by <see cref="LoadScriptPolicyAsync"/>.</summary>
+    public ScriptRunPolicy EffectiveScriptPolicy => ScriptPolicy ?? _defaultScriptPolicy;
+
+    /// <summary>Reads the saved default policy so <see cref="EffectiveScriptPolicy"/> shows it.</summary>
+    /// <param name="ct">Cancels the read.</param>
+    /// <returns>A task that completes when the default is loaded.</returns>
+    public async Task LoadScriptPolicyAsync(CancellationToken ct = default) => _defaultScriptPolicy = (await _settings.LoadAsync(ct)).ScriptErrorPolicy;
+
+    /// <summary>Chooses what running a whole script does when a statement fails, for this tab only.</summary>
+    /// <param name="policy">The policy.</param>
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void SetScriptPolicy(ScriptRunPolicy policy) => ScriptPolicy = policy;
+
     private static SqlDiagnostic ErrorDiagnostic(DatabaseDialect dialect, TextRange span, string statement, string text, string message)
     {
         var offset = Math.Min(ErrorPositionParser.Parse(dialect, statement, message), span.Length);

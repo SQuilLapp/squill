@@ -43,6 +43,8 @@ public sealed partial class SettingsWindow : Window
         Root.ActualThemeChanged += (_, _) => BuildNav();
         foreach (var value in Enum.GetValues<KeywordCase>())
             KeywordCaseBox.Items.Add(value);
+        foreach (var value in Enum.GetValues<Squill.Platform.Settings.ScriptRunPolicy>())
+            ScriptPolicyBox.Items.Add(UiText.Get(PolicyKeys[(int)value]));
         foreach (var option in settings.LanguageOptions)
             LanguageBox.Items.Add(option.Label);
         foreach (var option in settings.FrequencyOptions)
@@ -54,6 +56,7 @@ public sealed partial class SettingsWindow : Window
         FontSizeBox.Value = settings.EditorFontSize;
         MaxRowsBox.Value = settings.MaxGridRows;
         KeywordCaseBox.SelectedItem = settings.FormatterKeywordCase;
+        ScriptPolicyBox.SelectedIndex = (int)settings.ScriptErrorPolicy;
         LanguageBox.SelectedIndex = IndexOf(settings.Language);
         RestartNote.Visibility = Show(settings.RestartRequired);
         FrequencyBox.SelectedIndex = settings.FrequencyOptions.ToList().FindIndex(o => o.Value == settings.UpdateFrequency);
@@ -163,6 +166,14 @@ public sealed partial class SettingsWindow : Window
     {
         if (!_loading && KeywordCaseBox.SelectedItem is KeywordCase chosen)
             _settings.FormatterKeywordCase = chosen;
+    }
+
+    private static readonly string[] PolicyKeys = ["script.policy.stop", "script.policy.continue", "script.policy.ask"];
+
+    private void OnScriptPolicyChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_loading && ScriptPolicyBox.SelectedIndex >= 0)
+            _settings.ScriptErrorPolicy = (Squill.Platform.Settings.ScriptRunPolicy)ScriptPolicyBox.SelectedIndex;
     }
 
     private void OnLanguageChanged(object sender, SelectionChangedEventArgs e)
