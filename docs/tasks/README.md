@@ -471,7 +471,7 @@ Depends on: <card ids, ranges allowed>
 | [P21-32](phase-21/P21-32-avalonia-script-run-report.md) | Avalonia: the script report result and the error policy menu | P21-30, P21-31 | done |
 | [P21-33](phase-21/P21-33-script-files.md) | Platform and Presentation: open and save .sql script files, tabs bound to files, recent files | none | done |
 | [P21-34](phase-21/P21-34-presentation-files-panel-bookmarks.md) | Presentation: Files panel (script folders, favorites) and line bookmarks | P21-33, P21-27 | done |
-| [P21-35](phase-21/P21-35-winui-files-panel.md) | WinUI: the Files panel and bookmark gutter marks | P21-34 | todo |
+| [P21-35](phase-21/P21-35-winui-files-panel.md) | WinUI: the Files panel and bookmark gutter marks | P21-34 | done |
 | [P21-36](phase-21/P21-36-avalonia-files-panel.md) | Avalonia: the Files panel and bookmark gutter marks | P21-34, P21-35 | todo |
 | [P21-37](phase-21/P21-37-git-status-diff-commit.md) | Platform and Presentation: small, optional Git support for script folders | P21-34 | todo |
 | [P21-38](phase-21/P21-38-heads-git.md) | WinUI and Avalonia: Git status marks, diff tab and commit dialog | P21-37, P21-35, P21-36 | todo |

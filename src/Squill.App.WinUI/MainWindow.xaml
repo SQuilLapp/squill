@@ -78,6 +78,10 @@
             <Rectangle x:Name="BarSnippets" Width="3" Height="24" HorizontalAlignment="Left" RadiusX="1.5" RadiusY="1.5" />
             <Button x:Name="RailSnippets" Style="{StaticResource RailButtonStyle}" HorizontalAlignment="Center" />
           </Grid>
+          <Grid>
+            <Rectangle x:Name="BarFiles" Width="3" Height="24" HorizontalAlignment="Left" RadiusX="1.5" RadiusY="1.5" />
+            <Button x:Name="RailFiles" Style="{StaticResource RailButtonStyle}" HorizontalAlignment="Center" />
+          </Grid>
           <Button x:Name="RailDiagram" Style="{StaticResource RailButtonStyle}" HorizontalAlignment="Center" Click="OnDiagramClicked" />
         </StackPanel>
         <Button x:Name="RailSettings" Style="{StaticResource RailButtonStyle}" HorizontalAlignment="Center" VerticalAlignment="Bottom"

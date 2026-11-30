@@ -37,11 +37,13 @@ public sealed partial class SidebarView : UserControl
     /// <param name="workspace">The workspace view-model.</param>
     /// <param name="history">The history view-model.</param>
     /// <param name="snippets">The snippets view-model.</param>
-    public void Attach(WorkspaceViewModel workspace, HistoryViewModel history, SnippetsViewModel snippets)
+    /// <param name="files">The Files panel view-model.</param>
+    public void Attach(WorkspaceViewModel workspace, HistoryViewModel history, SnippetsViewModel snippets, FilesPanelViewModel files)
     {
         _workspace = workspace;
         HistoryPanel.Attach(history);
         SnippetsPanel.Attach(snippets);
+        FilesPanel.Attach(files);
         workspace.ConnectionList.Profiles.CollectionChanged += OnProfilesChanged;
         Tree.ItemsSource = workspace.Explorer.Roots;
         workspace.Explorer.PropertyChanged += OnExplorerPropertyChanged;
@@ -67,10 +69,13 @@ public sealed partial class SidebarView : UserControl
         ExplorerPanel.Visibility = ExplorerGlyphs.Show(panel == SidebarPanel.Explorer);
         HistoryPanel.Visibility = ExplorerGlyphs.Show(panel == SidebarPanel.History);
         SnippetsPanel.Visibility = ExplorerGlyphs.Show(panel == SidebarPanel.Snippets);
+        FilesPanel.Visibility = ExplorerGlyphs.Show(panel == SidebarPanel.Files);
         if (panel == SidebarPanel.History)
             HistoryPanel.Reload();
         else if (panel == SidebarPanel.Snippets)
             SnippetsPanel.Reload();
+        else if (panel == SidebarPanel.Files)
+            FilesPanel.Reload();
     }
 
     private ExplorerNode? _lastSelected;

@@ -11,4 +11,7 @@ public enum SidebarPanel
 
     /// <summary>The saved snippets.</summary>
     Snippets,
+
+    /// <summary>The script folders and favorites.</summary>
+    Files,
 }

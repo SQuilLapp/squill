@@ -32,6 +32,8 @@
     <Content Include="..\..\src\Squill.App.WinUI\Views\AutoRefreshMenu.cs" Link="Xaml\AutoRefreshMenu.cs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\Squill.App.WinUI\Views\ScriptPolicyMenu.cs" Link="Xaml\ScriptPolicyMenu.cs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\Squill.App.WinUI\Views\ScriptReportView.cs" Link="Xaml\ScriptReportView.cs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\Squill.App.WinUI\Views\FilesView.xaml.cs" Link="Xaml\FilesView.xaml.cs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\Squill.App.WinUI\Views\FilesView.xaml" Link="Xaml\FilesView.xaml" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\Squill.App.WinUI\Views\ScriptErrorDialog.cs" Link="Xaml\ScriptErrorDialog.cs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\Squill.App.WinUI\Views\QueryTabView.cs" Link="Xaml\QueryTabView.cs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\Squill.App.WinUI\Editors\LoomSqlEditor.cs" Link="Xaml\LoomSqlEditor.cs" CopyToOutputDirectory="PreserveNewest" />

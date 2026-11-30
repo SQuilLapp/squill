@@ -90,7 +90,7 @@ public sealed partial class MainWindow : Window
         services.Workspace.PropertyChanged += OnWorkspaceChanged;
         AttachDiagrams(services.Workspace);
         AttachTerminals(services.Workspace);
-        Sidebar.Attach(services.Workspace, services.History, services.Snippets);
+        Sidebar.Attach(services.Workspace, services.History, services.Snippets, services.Files);
         ActiveTabView.AttachPanels(services.History, services.Snippets);
         ActiveTabView.SetEnvironment(services.Workspace.ActiveEnvironment);
         Sidebar.SelectedNodeChanged += (_, node) => Properties.Show(node, services.Workspace);

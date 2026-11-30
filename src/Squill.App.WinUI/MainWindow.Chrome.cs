@@ -366,6 +366,7 @@ public sealed partial class MainWindow
         AddRail(RailExplorer, BarExplorer, "SquillIconExplorer", SidebarPanel.Explorer, "rail.explorer");
         AddRail(RailHistory, BarHistory, "SquillIconHistory", SidebarPanel.History, "editor.history");
         AddRail(RailSnippets, BarSnippets, "SquillIconSnippets", SidebarPanel.Snippets, "editor.snippets");
+        AddRail(RailFiles, BarFiles, "SquillIconFolder", SidebarPanel.Files, "files.title");
         _railDiagram = Icons.Create("SquillIconDiagram", 20, Tokens.Brush(Root, "SquillFg2Brush"));
         _railSettings = Icons.Create("SquillIconSettings", 20, Tokens.Brush(Root, "SquillFg2Brush"));
         RailDiagram.Content = _railDiagram;
