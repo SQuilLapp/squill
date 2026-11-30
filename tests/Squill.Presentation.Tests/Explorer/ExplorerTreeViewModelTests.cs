@@ -639,4 +639,29 @@ public sealed partial class ExplorerTreeViewModelTests
         _tree.ScriptCreateTableCommand.Execute(Descendants(connection).First(n => n.Kind == ExplorerNodeKind.Table));
         Assert.Contains("CREATE TABLE", text);
     }
+
+    [Fact]
+    public void ScriptAs_Table_RaisesOneTemplatePerKind()
+    {
+        var connection = ConnectWithObjects(Profile("c"));
+        var scripts = new List<string>();
+        _tree.ScriptRequested += (_, r) => scripts.Add(r.Text);
+        var table = Descendants(connection).First(n => n.Kind == ExplorerNodeKind.Table);
+        foreach (var kind in Enum.GetValues<DmlTemplateKind>())
+            _tree.ScriptAsCommand.Execute(new ScriptAsParameter(table, kind));
+        Assert.Collection(scripts,
+            s => Assert.StartsWith("SELECT ", s),
+            s => Assert.StartsWith("INSERT INTO \"public\".\"person\"", s),
+            s => Assert.StartsWith("UPDATE \"public\".\"person\"", s),
+            s => Assert.StartsWith("DELETE FROM \"public\".\"person\"", s));
+    }
+
+    [Fact]
+    public void ScriptAs_View_OnlySelect()
+    {
+        var connection = ConnectWithObjects(Profile("c"));
+        var view = Descendants(connection).First(n => n.Kind == ExplorerNodeKind.View);
+        Assert.True(ExplorerTreeViewModel.CanScriptAs(view, DmlTemplateKind.Select));
+        Assert.False(ExplorerTreeViewModel.CanScriptAs(view, DmlTemplateKind.Insert));
+    }
 }

@@ -49,7 +49,7 @@ public sealed class JsonResultExporter : IResultExporter
         }
     }
 
-    private static string[] UniqueNames(IReadOnlyList<ColumnInfo> columns)
+    internal static string[] UniqueNames(IReadOnlyList<ColumnInfo> columns)
     {
         var used = new HashSet<string>(StringComparer.Ordinal);
         var result = new string[columns.Count];
@@ -64,7 +64,7 @@ public sealed class JsonResultExporter : IResultExporter
         return result;
     }
 
-    private static void WriteValue(Utf8JsonWriter writer, object? value, ColumnInfo column)
+    internal static void WriteValue(Utf8JsonWriter writer, object? value, ColumnInfo column)
     {
         switch (value)
         {

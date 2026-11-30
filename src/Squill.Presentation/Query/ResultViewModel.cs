@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Squill.Core;
 using Squill.Presentation.Editing;
 using Squill.Presentation.Localization;
 using Squill.Presentation.Results;
@@ -146,6 +147,36 @@ public sealed partial class ResultViewModel : ViewModelBase
     public ScriptReportViewModel? Report { get; private init; }
 
     internal static ResultViewModel ForMessages(string title, string text, IDialogService dialogs) => new(ResultKind.Messages, title, null, text, dialogs);
+
+    /// <summary>Raised by <see cref="CopyAsCommand"/>; the head puts the text on the clipboard and shows the notice, if any.</summary>
+    public event Action<CopyAsRequest>? CopyRequested;
+
+    internal DatabaseDialect Dialect { get; set; }
+
+    /// <summary>Gets whether the selected rows can be copied in a format: there is a selection, and the SQL formats that key on the table have one.</summary>
+    /// <param name="format">The format.</param>
+    /// <returns><see langword="true"/> when <see cref="CopyAsCommand"/> would copy.</returns>
+    public bool CanCopyAs(RowTextFormat format) =>
+        Selection is { HasSelection: true } && DisplayGrid is not null && RowTextFormats.IsAvailable(format, Editor?.Target);
+
+    /// <summary>Copies the selected rows to the clipboard in a format (formatted off the UI thread above 1,000 rows).</summary>
+    /// <param name="format">The <see cref="RowTextFormat"/>.</param>
+    /// <returns>A task finishing when <see cref="CopyRequested"/> has been raised.</returns>
+    [RelayCommand]
+    private async Task CopyAsAsync(RowTextFormat format)
+    {
+        if (!CanCopyAs(format) || Selection is not { } selection || DisplayGrid is not { } grid)
+            return;
+        var dialect = Dialect;
+        var target = Editor?.Target;
+        var rows = selection.LastRow(grid.RowCount) - selection.FirstRow(grid.RowCount) + 1;
+        var result = rows > 1000
+            ? await Task.Run(() => RowTextFormats.Format(format, selection, grid, dialect, target))
+            : RowTextFormats.Format(format, selection, grid, dialect, target);
+        if (result.Text.Length == 0)
+            return;
+        CopyRequested?.Invoke(new CopyAsRequest(result.Text, result.Capped ? UiText.Format("results.copyAs.capped", RowTextFormats.MaxRows) : null));
+    }
 
     [RelayCommand]
     private async Task ExportAsync(IResultExporter exporter)

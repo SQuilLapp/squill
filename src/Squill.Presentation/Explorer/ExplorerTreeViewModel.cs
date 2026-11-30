@@ -32,6 +32,11 @@ public sealed record TablesRequest(ConnectionSession Session, IReadOnlyList<Tabl
 /// <param name="Text">The SQL text; it is only opened, never run.</param>
 public sealed record ScriptRequest(ConnectionSession Session, string Text);
 
+/// <summary>The parameter of <see cref="ExplorerTreeViewModel.ScriptAsCommand"/>.</summary>
+/// <param name="Node">The table or view node.</param>
+/// <param name="Kind">The statement to script.</param>
+public sealed record ScriptAsParameter(ExplorerNode? Node, DmlTemplateKind Kind);
+
 /// <summary>
 /// The explorer as one filterable tree: saved connections (grouped by folder) at the top, and under each connected one
 /// its database, schemas, tables, views and columns.
@@ -315,6 +320,21 @@ public sealed partial class ExplorerTreeViewModel : ViewModelBase
     {
         if (node is { Kind: ExplorerNodeKind.Table, Table: { } table, Session: { } session } && Squill.Sql.Ddl.DdlGenerators.CanDesign(session.Profile.Dialect))
             ScriptRequested?.Invoke(this, new ScriptRequest(session, DefinitionScript.CreateTable(session.Profile.Dialect, table)));
+    }
+
+    /// <summary>Gets whether a node can be scripted as a statement template: a table, or a view for <see cref="DmlTemplateKind.Select"/>.</summary>
+    /// <param name="node">The node.</param>
+    /// <param name="kind">The statement.</param>
+    /// <returns><see langword="true"/> when <see cref="ScriptAsCommand"/> would script it.</returns>
+    public static bool CanScriptAs(ExplorerNode? node, DmlTemplateKind kind) =>
+        node is { Table: { } table, Session: not null, Kind: ExplorerNodeKind.Table or ExplorerNodeKind.View or ExplorerNodeKind.MaterializedView }
+        && (kind == DmlTemplateKind.Select || table.Kind == TableKind.Table);
+
+    [RelayCommand]
+    private void ScriptAs(ScriptAsParameter? parameter)
+    {
+        if (parameter is { Node: { Table: { } table, Session: { } session } node, Kind: var kind } && CanScriptAs(node, kind))
+            ScriptRequested?.Invoke(this, new ScriptRequest(session, DmlTemplateScript.Build(kind, session.Profile.Dialect, table)));
     }
 
     [RelayCommand]

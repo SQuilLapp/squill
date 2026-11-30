@@ -580,6 +580,7 @@ public sealed partial class QueryTabViewModel : ViewModelBase
                             continue;
                         var grid = new StreamingGridDataSource(reader, maxRows, _dispatcher, disposeReader: false);
                         var result = ResultViewModel.ForGrid(title, grid, _dialogs, _dispatcher);
+                        result.Dialect = _session.Profile.Dialect;
                         AddResult(result);
                         if (_scriptGrids >= 0)
                             _scriptGrids++;

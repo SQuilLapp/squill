@@ -327,6 +327,7 @@ internal static class UiTextCatalogEn
         ("preview.invalidJson", "Invalid JSON: {0}"),
         ("preview.truncated", "Only the start of this value is shown ({0:N0} of {1:N0} characters). Show all loads it whole and may take a while; copying all the text copies the whole value."),
         ("preview.showAll", "Show all"),
+        ("results.copyAs.capped", "Copied the first {0} rows only."),
         ("results.exportLoading", "The result is still loading and cannot be exported."),
         ("results.invalidValue", "\"{0}\" is not a valid {1} value"),
         ("results.invalidInteger", "\"{0}\" is not a valid integer value"),

@@ -1,6 +1,6 @@
 # P21-39 - Presentation: copy rows as INSERT / UPDATE / DELETE / CSV / JSON / Markdown, and script a table as SELECT / INSERT / UPDATE / DELETE
 
-Status: todo
+Status: done
 Depends on: none
 
 ## Goal
@@ -19,7 +19,7 @@ Exists today: grid copy as tab-separated text (`GridSelection.ToTsv`), file expo
 - Head menus (P21-40), user-defined extractors (DataGrip's Groovy scripts are not reproduced).
 
 ## Tasks
-- [ ] Golden tests per format and dialect (quoting, NULL, dates, binary, Markdown escaping), cap, disabled rules; explorer template tests.
+- [x] Golden tests per format and dialect (quoting, NULL, dates, binary, Markdown escaping), cap, disabled rules; explorer template tests.
 
 ## Acceptance criteria
 - Recipe 2 common acceptance.
@@ -32,3 +32,8 @@ Exists today: grid copy as tab-separated text (`GridSelection.ToTsv`), file expo
 
 ## Suggested commit message
 Copy grid rows as SQL, CSV, JSON or Markdown and script tables as DML templates
+
+## Done notes
+- `DmlGenerator` only produces parameterized statements and has no literal rules, so the SQL literals are written by `RowTextFormats.Literal` (NULL, invariant numbers, TRUE/FALSE or 1/0, hex binary per dialect, `N'..'` on SQL Server, MySQL backslash doubling, Oracle `DATE`/`TIMESTAMP` prefixes).
+- `ResultViewModel.CopyAsCommand(RowTextFormat)` raises `CopyRequested(CopyAsRequest)` (text plus cap notice); `CanCopyAs` disables Update/Delete without a keyed source table. Explorer: `ScriptAsCommand(ScriptAsParameter)` and `CanScriptAs`. Heads are P21-40.
+- No head driven (no head change in this card).
