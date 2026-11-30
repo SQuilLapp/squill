@@ -717,6 +717,13 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
             await OpenTableOnAsync(session, table);
     }
 
+    private async Task FollowOnAsync(ConnectionSession session, FollowRequest request)
+    {
+        var tab = AddTab(session, request.Sql);
+        tab.PresetValues = request.Values.ToDictionary(v => v.Name);
+        await tab.RunCommand.ExecuteAsync(null);
+    }
+
     private async Task OpenTableOnAsync(ConnectionSession session, TableInfo table)
     {
         var tab = AddTab(session, SqlSnippets.SelectTop(table, session.Profile.Dialect));
@@ -1043,6 +1050,7 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
         tab.BookmarksRequested += () => ShowBookmarksCommand.Execute(null);
         tab.FileSaved += OnFileSaved;
         tab.ScriptRequested += script => AddTab(session, script);
+        tab.FollowRequested += request => _ = FollowOnAsync(session, request);
         tab.PlanReady += OpenPlan;
         tab.RenameRequested += target => _ = RenameOnAsync(session, target);
         tab.TableDefinitionRequested += (table, inDesigner) =>

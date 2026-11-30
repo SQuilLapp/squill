@@ -63,6 +63,9 @@ public sealed partial class QueryTabViewModel : ViewModelBase
     /// <summary>Raised with a DML script that a result editor wants opened in a new query tab.</summary>
     public event Action<string>? ScriptRequested;
 
+    /// <summary>Raised when the user follows a foreign key from a result cell; the workspace opens a tab for the request.</summary>
+    public event Action<FollowRequest>? FollowRequested;
+
     internal void RequestScript(string script) => ScriptRequested?.Invoke(script);
 
     /// <summary>Raised with the plan tab of this query tab when a plan was produced; the same instance each time, its content replaced.</summary>
@@ -640,6 +643,9 @@ public sealed partial class QueryTabViewModel : ViewModelBase
     {
         try
         {
+            var (source, _) = EditableSourceAnalyzer.MapSource(original, _session.Profile.Dialect, _session.Schema, grid.Columns);
+            result.SetSource(source, _session.Schema);
+            result.FollowRequested += request => FollowRequested?.Invoke(request);
             var verdict = EditableSourceAnalyzer.Analyze(original, _session.Profile.Dialect, _session.Schema, grid.Columns);
             if (verdict.Target is null)
             {

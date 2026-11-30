@@ -10,6 +10,9 @@ public sealed partial class QueryTabViewModel
 {
     private TaskCompletionSource<bool>? _parametersPrompt;
 
+    /// <summary>Gets or sets values bound without a prompt for the parameters they name; <see langword="null"/> asks as usual.</summary>
+    internal Dictionary<string, ParameterValue>? PresetValues { get; set; }
+
     /// <summary>Gets the rows of the parameters panel, one per parameter of the statements about to run.</summary>
     public ObservableCollection<ParameterRowViewModel> ParameterRows { get; } = [];
 
@@ -45,6 +48,9 @@ public sealed partial class QueryTabViewModel
 
         if (names.Count == 0)
             return [];
+        // Values given by the opener (a followed foreign key) run directly, without the panel and without touching the remembered values.
+        if (PresetValues is { } preset && names.All(preset.ContainsKey))
+            return preset;
         ParameterRows.Clear();
         foreach (var name in names)
         {

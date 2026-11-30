@@ -1,6 +1,6 @@
 # P21-41 - Presentation: follow a foreign key from a grid cell, and back to the referencing rows
 
-Status: todo
+Status: done
 Depends on: none
 
 ## Goal
@@ -18,7 +18,7 @@ Exists today: `SchemaSnapshot` with foreign keys (`ForeignKeyInfo`, composite ke
 - Heads (P21-42), an inline references panel under the grid.
 
 ## Tasks
-- [ ] Tests on the SQLite scenario: single and composite FK, NULL key disabled, unknown source disabled, referencing list content, generated SQL per dialect.
+- [x] Tests on the SQLite scenario: single and composite FK, NULL key disabled, unknown source disabled, referencing list content, generated SQL per dialect.
 
 ## Acceptance criteria
 - Recipe 2 common acceptance.
@@ -28,6 +28,11 @@ Exists today: `SchemaSnapshot` with foreign keys (`ForeignKeyInfo`, composite ke
 
 ## Open points (defaults)
 - Open in a new tab (default) rather than replacing the current result.
+
+## Done notes
+- `EditableSourceAnalyzer.MapSource` (new, no key required) feeds `ResultViewModel.SetSource`; `ForeignKeysAt`, `ReferencingTables`, `OpenReferencedRowCommand`, `OpenReferencingRowsCommand` and `FollowRequested` live in `ResultViewModel.ForeignKeys.cs`. The workspace opens a tab and runs it with `QueryTabViewModel.PresetValues` (no parameter prompt, session values untouched).
+- Table names are schema-qualified whenever the table has a schema (as `SqlSnippets.SelectTop`), so SQLite gives `"main"."parent"`.
+- Tests: `QueryTabForeignKeyTests` (12). Heads untouched (P21-42), so nothing to drive.
 
 ## Suggested commit message
 Follow foreign keys from a grid cell to the referenced and referencing rows
