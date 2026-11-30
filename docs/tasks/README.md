@@ -466,7 +466,7 @@ Depends on: <card ids, ranges allowed>
 | [P21-27](phase-21/P21-27-presentation-rename-refactoring.md) | Presentation: rename refactoring across open editors and snippets, with the DDL | P21-26 | done |
 | [P21-28](phase-21/P21-28-heads-rename-preview.md) | WinUI and Avalonia: the rename dialog with its preview | P21-27 | done |
 | [P21-29](phase-21/P21-29-template-variables.md) | Query parameters: `${name}` text variables and values kept across tabs | none | done |
-| [P21-30](phase-21/P21-30-presentation-script-run-report.md) | Presentation: script run report, error position and stop / continue policy | none | todo |
+| [P21-30](phase-21/P21-30-presentation-script-run-report.md) | Presentation: script run report, error position and stop / continue policy | none | done |
 | [P21-31](phase-21/P21-31-winui-script-run-report.md) | WinUI: the script report result and the error policy menu | P21-30 | todo |
 | [P21-32](phase-21/P21-32-avalonia-script-run-report.md) | Avalonia: the script report result and the error policy menu | P21-30, P21-31 | todo |
 | [P21-33](phase-21/P21-33-script-files.md) | Platform and Presentation: open and save .sql script files, tabs bound to files, recent files | none | todo |

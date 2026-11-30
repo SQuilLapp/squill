@@ -65,4 +65,10 @@ public interface IDialogService
     /// <param name="rename">The view-model to draw. The default implementation, kept until the heads draw it, shows nothing.</param>
     /// <returns>A task that completes when the dialog is closed.</returns>
     ValueTask ShowRenameAsync(Refactoring.RenameRefactoringViewModel rename) => ValueTask.CompletedTask;
+
+    /// <summary>Asks what a script run does after a failed statement, under the <c>Ask</c> policy.</summary>
+    /// <param name="statement">The first line of the failed statement.</param>
+    /// <param name="message">The error message.</param>
+    /// <returns>The choice. The default implementation, kept until the heads draw the question, stops the run.</returns>
+    ValueTask<Query.ScriptErrorChoice> AskScriptErrorAsync(string statement, string message) => ValueTask.FromResult(Query.ScriptErrorChoice.Stop);
 }

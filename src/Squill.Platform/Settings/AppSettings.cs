@@ -13,6 +13,7 @@ namespace Squill.Platform.Settings;
 /// <param name="ShowHomeAtStartup">Whether the home page opens at startup.</param>
 /// <param name="HomeTipIndex">Index of the tip shown on the home page.</param>
 /// <param name="HomeTipsHidden">Whether the home page tips are hidden.</param>
+/// <param name="ScriptErrorPolicy">What running a whole script does when a statement fails; the starting value of each query tab.</param>
 public sealed record AppSettings(
     ThemeMode Theme,
     double EditorFontSize,
@@ -23,7 +24,8 @@ public sealed record AppSettings(
     UpdateChannel UpdateChannel = UpdateChannel.Stable,
     bool ShowHomeAtStartup = true,
     int HomeTipIndex = 0,
-    bool HomeTipsHidden = false)
+    bool HomeTipsHidden = false,
+    ScriptRunPolicy ScriptErrorPolicy = ScriptRunPolicy.Stop)
 {
     /// <summary>Gets the settings used when nothing has been saved.</summary>
     public static AppSettings Default { get; } = new(ThemeMode.System, 13, 1_000_000, KeywordCase.Upper);

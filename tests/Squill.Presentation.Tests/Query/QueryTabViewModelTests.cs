@@ -188,9 +188,114 @@ public sealed class QueryTabViewModelTests
 
         await f.Vm.RunAllCommand.ExecuteAsync(null);
 
-        Assert.Equal(["Résultat 1", "Résultat 2", "Résultat 3"], f.Vm.Results.Select(r => r.Title));
+        Assert.Equal(["Résultat 1", "Résultat 2", "Résultat 3"], f.Vm.Results.Where(r => r.Kind != ResultKind.Script).Select(r => r.Title));
+        Assert.Equal(ResultKind.Script, f.Vm.Results[^1].Kind);
         Assert.Equal(3, f.History.Entries.Count);
         Assert.Equal(3, f.Connection.Executed.Count);
+    }
+
+    [Fact]
+    public async Task RunAll_ContinuePolicy_RunsEveryStatementAndReportsTheFailure()
+    {
+        var f = new Fixture("SELECT 1;\nSELECT boom;\nSELECT 3;");
+        f.Vm.ScriptPolicy = ScriptRunPolicy.Continue;
+
+        await f.Vm.RunAllCommand.ExecuteAsync(null);
+
+        Assert.Equal(3, f.Connection.Executed.Count);
+        var report = f.Vm.Results[^1].Report!;
+        Assert.Equal([ScriptStatementStatus.Ok, ScriptStatementStatus.Failed, ScriptStatementStatus.Ok], report.Rows.Select(r => r.Status));
+        Assert.Equal([1, 2, 3], report.Rows.Select(r => r.Line));
+        Assert.Equal("boom failed", report.Rows[1].Error);
+        Assert.Equal(3, report.Rows[0].Rows);
+        Assert.Equal(1, report.FailedCount);
+        Assert.Equal([true, false, true], f.History.Entries.Select(e => e.Succeeded));
+    }
+
+    [Fact]
+    public async Task RunAll_Failure_MarksTheStatementAsDiagnostic()
+    {
+        var f = new Fixture("SELECT 1;\nSELECT boom;");
+
+        await f.Vm.RunAllCommand.ExecuteAsync(null);
+
+        var marker = Assert.Single(f.Editor.Diagnostics, d => d.Code == "SQL2001");
+        Assert.Equal(10, marker.Range.Start);
+    }
+
+    [Fact]
+    public async Task RunAll_AskPolicy_FollowsEachAnswer()
+    {
+        var f = new Fixture("SELECT boom; SELECT boom2; SELECT 3; SELECT boom4;");
+        f.Vm.ScriptPolicy = ScriptRunPolicy.Ask;
+        f.Dialogs.ScriptErrorAnswers.Enqueue(ScriptErrorChoice.Continue);
+        f.Dialogs.ScriptErrorAnswers.Enqueue(ScriptErrorChoice.ContinueAlways);
+
+        await f.Vm.RunAllCommand.ExecuteAsync(null);
+
+        Assert.Equal(2, f.Dialogs.ScriptErrorAsked);
+        Assert.Equal(4, f.Connection.Executed.Count);
+        Assert.Equal(3, f.Vm.Results[^1].Report!.FailedCount);
+    }
+
+    [Fact]
+    public async Task RunAll_AskPolicy_StopAnswerSkipsTheRest()
+    {
+        var f = new Fixture("SELECT boom; SELECT 2;");
+        f.Vm.ScriptPolicy = ScriptRunPolicy.Ask;
+        f.Dialogs.ScriptErrorAnswers.Enqueue(ScriptErrorChoice.Stop);
+
+        await f.Vm.RunAllCommand.ExecuteAsync(null);
+
+        Assert.Single(f.Connection.Executed);
+        Assert.Equal(ScriptStatementStatus.Skipped, f.Vm.Results[^1].Report!.Rows[1].Status);
+    }
+
+    [Fact]
+    public async Task RunAll_PolicyDefaultsToTheSetting_AndStopIsTheDefault()
+    {
+        var f = new Fixture("SELECT boom; SELECT 2;");
+
+        await f.Vm.RunAllCommand.ExecuteAsync(null);
+
+        Assert.Single(f.Connection.Executed);
+    }
+
+    [Fact]
+    public async Task RunAll_MoreThanTwentyGrids_KeepsTwentyAndCountsTheRest()
+    {
+        var f = new Fixture(string.Concat(Enumerable.Range(0, 25).Select(i => $"SELECT {i};")));
+
+        await f.Vm.RunAllCommand.ExecuteAsync(null);
+
+        Assert.Equal(20, f.Vm.Results.Count(r => r.Kind == ResultKind.Grid));
+        var report = f.Vm.Results[^1].Report!;
+        Assert.True(report.GridsDropped);
+        Assert.Equal(25, report.Rows.Count);
+        Assert.All(report.Rows, r => Assert.Equal(3, r.Rows));
+        Assert.Equal(25, f.History.Entries.Count);
+    }
+
+    [Fact]
+    public async Task ReportRow_Select_SelectsTheStatementAndItsResult()
+    {
+        var f = new Fixture("SELECT 1; SELECT 2;");
+
+        await f.Vm.RunAllCommand.ExecuteAsync(null);
+        f.Vm.Results[^1].Report!.SelectRow(f.Vm.Results[^1].Report!.Rows[0]);
+
+        Assert.Equal(new Squill.Core.TextRange(0, 9), f.Editor.Selection);
+        Assert.Same(f.Vm.Results[0], f.Vm.SelectedResult);
+    }
+
+    [Fact]
+    public async Task RunAll_SingleStatement_AddsNoReport()
+    {
+        var f = new Fixture("SELECT 1;");
+
+        await f.Vm.RunAllCommand.ExecuteAsync(null);
+
+        Assert.DoesNotContain(f.Vm.Results, r => r.Kind == ResultKind.Script);
     }
 
     [Fact]
@@ -214,10 +319,11 @@ public sealed class QueryTabViewModelTests
 
         await f.Vm.RunAllCommand.ExecuteAsync(null);
 
-        Assert.Equal(2, f.Vm.Results.Count);
+        Assert.Equal(3, f.Vm.Results.Count);
         Assert.Equal(ResultKind.Grid, f.Vm.Results[0].Kind);
         Assert.Equal(ResultKind.Message, f.Vm.Results[1].Kind);
         Assert.Equal("boom failed", f.Vm.Results[1].Text);
+        Assert.Equal([ScriptStatementStatus.Ok, ScriptStatementStatus.Failed, ScriptStatementStatus.Skipped], f.Vm.Results[2].Report!.Rows.Select(r => r.Status));
         Assert.Equal(2, f.Connection.Executed.Count);
         Assert.Equal([true, false], f.History.Entries.Select(e => e.Succeeded));
     }

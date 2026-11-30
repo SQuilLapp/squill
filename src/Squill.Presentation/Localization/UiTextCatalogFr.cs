@@ -118,6 +118,8 @@ internal static class UiTextCatalogFr
 
         // Results, status bar
         ("results.result", "Résultat {0}"),
+        ("results.script", "Rapport du script"),
+        ("script.gridsDropped", "Seules les {0} premières grilles sont conservées ; les autres instructions n'indiquent que leur nombre de lignes."),
         ("results.messages", "Messages du serveur"),
         ("results.setOf", "{0} ({1} sur {2})"),
         ("query.notEditableSets", "Non modifiable : l'instruction a renvoyé plusieurs jeux de résultats"),

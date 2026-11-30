@@ -140,6 +140,11 @@ public sealed partial class ResultViewModel : ViewModelBase
 
     internal static ResultViewModel ForMessage(string title, string text, IDialogService dialogs) => new(ResultKind.Message, title, null, text, dialogs);
 
+    internal static ResultViewModel ForScript(string title, ScriptReportViewModel report, IDialogService dialogs) => new(ResultKind.Script, title, null, "", dialogs) { Report = report };
+
+    /// <summary>Gets the report of a <see cref="ResultKind.Script"/> result, otherwise <see langword="null"/>.</summary>
+    public ScriptReportViewModel? Report { get; private init; }
+
     internal static ResultViewModel ForMessages(string title, string text, IDialogService dialogs) => new(ResultKind.Messages, title, null, text, dialogs);
 
     [RelayCommand]

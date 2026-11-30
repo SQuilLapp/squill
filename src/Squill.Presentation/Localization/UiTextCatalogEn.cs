@@ -118,6 +118,8 @@ internal static class UiTextCatalogEn
 
         // Results, status bar
         ("results.result", "Result {0}"),
+        ("results.script", "Script report"),
+        ("script.gridsDropped", "Only the first {0} grids are kept; the other statements report their row counts only."),
         ("results.messages", "Messages"),
         ("results.setOf", "{0} ({1}/{2})"),
         ("query.notEditableSets", "Not editable: the statement returned several result sets"),

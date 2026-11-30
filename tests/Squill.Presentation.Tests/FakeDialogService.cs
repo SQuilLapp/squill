@@ -9,6 +9,16 @@ internal sealed class FakeDialogService : IDialogService
     public bool ConfirmResult { get; set; } = true;
     public string? PromptResult { get; set; }
 
+    public Queue<ScriptErrorChoice> ScriptErrorAnswers { get; } = new();
+
+    public int ScriptErrorAsked { get; private set; }
+
+    public ValueTask<ScriptErrorChoice> AskScriptErrorAsync(string statement, string message)
+    {
+        ScriptErrorAsked++;
+        return ValueTask.FromResult(ScriptErrorAnswers.Count > 0 ? ScriptErrorAnswers.Dequeue() : ScriptErrorChoice.Stop);
+    }
+
     /// <summary>Gets or sets whether the prompt is cancelled (returns <see langword="null"/>).</summary>
     public bool PromptCancelled { get; set; }
     public string? SavePathResult { get; set; }
