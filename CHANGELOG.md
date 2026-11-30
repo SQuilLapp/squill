@@ -8,6 +8,7 @@
 
 ### Added
 
+- JSON tree in the cell preview pane, in both heads: a lazy, searchable tree over the whole value (500 children at a time, search with next / previous match, copy value, path or subtree as JSON) next to the existing text view, with a `Text | Tree` switch; values above 50 MB stay as text.
 - Backup and restore, in both heads: `Export DDL...`, `Dump...` and `Restore...` in the explorer (generated SQL, `VACUUM INTO` on SQLite, or the engine tool `pg_dump` / `mysqldump` when found), with a progress log and `Cancel`; a SQL file restores through the script runner and the production confirmation.
 - Data compare, in both heads: compare one table between two connections (`Compare data` in the palette), see the changed, only-in-source and only-in-target rows side by side, filter them with the summary chips, and generate a sync script to save as `.sql` or run on the target (with the production confirmation).
 - Files panel on the left rail, in both heads: script folders with favorites, a filter and a context menu (open, new, rename, delete to the recycle bin, reveal), and `F11` / `Shift+F11` editor line bookmarks drawn in the gutter.

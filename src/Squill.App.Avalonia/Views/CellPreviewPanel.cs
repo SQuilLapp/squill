@@ -18,6 +18,10 @@ public sealed class CellPreviewPanel : Border
     private readonly TextBlock _title = new() { FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _type = new() { FontSize = 12, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBox _text = new() { AcceptsReturn = true, AcceptsTab = true, TextWrapping = TextWrapping.NoWrap, BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(0) };
+    private readonly JsonTreeList _tree = new() { IsVisible = false };
+    private readonly ToggleButton _viewText = new() { Height = 26, MinHeight = 26, Padding = new Thickness(10, 0), VerticalContentAlignment = VerticalAlignment.Center, Content = new TextBlock { Text = UiText.Get("json.viewText") } };
+    private readonly ToggleButton _viewTree = new() { Height = 26, MinHeight = 26, Padding = new Thickness(10, 0), VerticalContentAlignment = VerticalAlignment.Center, Content = new TextBlock { Text = UiText.Get("json.viewTree") } };
+    private readonly Grid _views = new() { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*"), Margin = new Thickness(12, 0, 6, 6), IsVisible = false };
     private readonly TextBlock _error = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12, 4) };
     private readonly TextBlock _notice = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(12, 4), IsVisible = false };
     private readonly Button _format = new() { Classes = { "ghost" }, Height = 26, MinHeight = 26, Content = UiText.Get("preview.format") };
@@ -59,15 +63,27 @@ public sealed class CellPreviewPanel : Border
         bottom.Children.Add(_error);
         bottom.Children.Add(footer);
 
+        _viewTree.Margin = new Thickness(4, 0);
+        Grid.SetColumn(_viewTree, 1);
+        Grid.SetColumn(_tree.SearchBox, 2);
+        _views.Children.Add(_viewText);
+        _views.Children.Add(_viewTree);
+        _views.Children.Add(_tree.SearchBox);
+        var center = new Grid();
+        center.Children.Add(_text);
+        center.Children.Add(_tree);
+
         var root = new DockPanel();
         AutomationProperties.SetName(_working, UiText.Get("preview.working"));
         DockPanel.SetDock(header, Dock.Top);
         DockPanel.SetDock(_working, Dock.Top);
+        DockPanel.SetDock(_views, Dock.Top);
         DockPanel.SetDock(bottom, Dock.Bottom);
         root.Children.Add(header);
         root.Children.Add(_working);
+        root.Children.Add(_views);
         root.Children.Add(bottom);
-        root.Children.Add(_text);
+        root.Children.Add(center);
         Child = root;
 
         _text.TextChanged += (_, _) =>
@@ -91,6 +107,8 @@ public sealed class CellPreviewPanel : Border
             e.Handled = true;
             _ = PasteAsync();
         };
+        _viewText.Click += (_, _) => SetMode(JsonViewMode.Text);
+        _viewTree.Click += (_, _) => SetMode(JsonViewMode.Tree);
         _close.Click += (_, _) => _model?.CloseCommand.Execute(null);
         _format.Click += (_, _) => _model?.FormatCommand.Execute(null);
         _apply.Click += (_, _) => _model?.ApplyCommand.Execute(null);
@@ -147,6 +165,13 @@ public sealed class CellPreviewPanel : Border
         Sync();
     }
 
+    private void SetMode(JsonViewMode mode)
+    {
+        if (_model is not null)
+            _model.ViewMode = mode;
+        Sync();
+    }
+
     private void OnModelChanged(object? sender, EventArgs e) => Sync();
 
     private void Sync()
@@ -162,15 +187,23 @@ public sealed class CellPreviewPanel : Border
                 if ((_text.Text ?? "") != m.Text)
                     _text.Text = m.Text;
                 _text.IsReadOnly = !m.CanEdit || m.IsTruncated;
-                _notice.Text = m.Notice;
-                ToolTip.SetTip(_notice, m.Notice);
-                _notice.IsVisible = m.Notice is not null;
+                var notice = m.IsTreeShown ? null : m.Notice ?? (m is { IsJson: true, Tree: { Status: JsonTreeStatus.TooLarge } big } ? big.Message : null);
+                _notice.Text = notice;
+                ToolTip.SetTip(_notice, notice);
+                _notice.IsVisible = notice is not null;
+                _views.IsVisible = m.IsJson && m.Tree is { Status: JsonTreeStatus.Ready };
+                _viewTree.IsChecked = m.IsTreeShown;
+                _viewText.IsChecked = !m.IsTreeShown;
+                _tree.Attach(m.IsTreeShown ? m.Tree : null);
+                _tree.IsVisible = m.IsTreeShown;
+                _tree.SearchBox.IsVisible = m.IsTreeShown;
+                _text.IsVisible = !m.IsTreeShown;
                 _error.Text = m.Error;
                 _error.IsVisible = m.HasError;
-                _format.IsVisible = m.ShowFormat;
+                _format.IsVisible = m.ShowFormat && !m.IsTreeShown;
                 _format.Content = m.FormatLabel;
                 _format.IsEnabled = m.CanFormat;
-                _apply.IsVisible = m.ShowApply;
+                _apply.IsVisible = m.ShowApply && !m.IsTreeShown;
                 _apply.IsEnabled = m.ApplyCommand.CanExecute(null);
                 _working.IsVisible = m.IsWorking;
             }
