@@ -24,7 +24,19 @@ public sealed partial class FilesView : UserControl
         Filter.PlaceholderText = UiText.Get("files.filter");
         ToolTipService.SetToolTip(AddFolderButton, UiText.Get("files.addFolder"));
         ActualThemeChanged += (_, _) => QueueRebuild();
+        GotFocus += (_, _) => _files?.RefreshGitCommand.Execute(null);
     }
+
+    /// <summary>Gets the text of a Git status letter (empty when clean).</summary>
+    /// <param name="letter">The status letter, or <see langword="null"/>.</param>
+    /// <returns>The letter as text.</returns>
+    public static string LetterText(char? letter) => letter?.ToString() ?? "";
+
+    /// <summary>Gets the token brush of a Git status letter: modified accent, added success, deleted danger, untracked muted.</summary>
+    /// <param name="letter">The status letter, or <see langword="null"/>.</param>
+    /// <returns>The brush.</returns>
+    public static Microsoft.UI.Xaml.Media.Brush LetterBrush(char? letter) =>
+        Tokens.Brush(letter switch { 'M' => "SquillAccentTextBrush", 'A' => "SquillSuccessBrush", 'D' => "SquillDangerBrush", _ => "SquillFg3Brush" });
 
     /// <summary>Shows the file icon of a row that is not a folder.</summary>
     /// <param name="isFolder">Whether the row is a folder.</param>
@@ -56,6 +68,8 @@ public sealed partial class FilesView : UserControl
     {
         if (e.PropertyName == nameof(FilesPanelViewModel.HasFilter))
             QueueRebuild();
+        else if (e.PropertyName == nameof(FilesPanelViewModel.PendingCommit) && _files?.PendingCommit is { } commit)
+            _ = ShowCommitAsync(commit);
     }
 
     // A reload clears and refills the lists: rebuild once, after the burst.
@@ -87,6 +101,14 @@ public sealed partial class FilesView : UserControl
             MatchesList.Children.Add(Row(match));
     }
 
+    private async Task ShowCommitAsync(GitCommitViewModel commit)
+    {
+        if (XamlRoot is { } root)
+            await GitCommitDialog.ShowAsync(root, commit);
+        if (_files is not null)
+            _files.PendingCommit = null;
+    }
+
     private void OnAddFolderClicked(object sender, RoutedEventArgs e) => _files?.AddFolderCommand.Execute(null);
 
     private void OnFilterChanged(object sender, TextChangedEventArgs e)
@@ -111,6 +133,20 @@ public sealed partial class FilesView : UserControl
         row.Children.Add(Icons.Create(node.IsFolder ? "SquillIconFolder" : "SquillIconFormat", 14, stroke));
         var text = Tokens.Brush("SquillFgBrush");
         row.Children.Add(new TextBlock { Text = node.Name, Foreground = text, VerticalAlignment = VerticalAlignment.Center });
+        var mark = new TextBlock { FontSize = 11, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        void ShowMark()
+        {
+            mark.Text = LetterText(node.GitLetter);
+            mark.Foreground = LetterBrush(node.GitLetter);
+        }
+
+        ShowMark();
+        node.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ScriptNode.GitLetter))
+                DispatcherQueue.TryEnqueue(ShowMark);
+        };
+        row.Children.Add(mark);
         row.DoubleTapped += OnRowDoubleTapped;
         row.ContextRequested += OnRowContextRequested;
         return row;
@@ -138,6 +174,10 @@ public sealed partial class FilesView : UserControl
             menu.Items.Add(Item(UiText.Get("files.newFolder"), () => files.NewFolderCommand.Execute(node)));
         }
 
+        if (files.IsGitAvailable && !node.IsFolder)
+            menu.Items.Add(Item(UiText.Get("git.compare"), () => files.CompareWithHeadCommand.Execute(node)));
+        if (files.IsGitAvailable)
+            menu.Items.Add(Item(UiText.Get("git.commit"), () => files.CommitCommand.Execute(node)));
         menu.Items.Add(Item(UiText.Get(node.IsFavorite ? "files.unfavorite" : "files.favorite"), () => files.ToggleFavoriteCommand.Execute(node)));
         menu.Items.Add(Item(UiText.Get("files.rename"), () => files.RenameCommand.Execute(node)));
         menu.Items.Add(Item(UiText.Get("files.delete"), () => files.DeleteCommand.Execute(node)));

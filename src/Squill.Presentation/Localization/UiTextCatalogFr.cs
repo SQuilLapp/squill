@@ -62,6 +62,7 @@ internal static class UiTextCatalogFr
         ("git.commitMessage", "Message de validation"),
         ("git.commitFiles", "Fichiers à valider"),
         ("git.failed", "Git : {0}"),
+        ("git.commitDo", "Valider"),
         ("bookmark.row", "Signet, ligne {0} : {1}"),
         ("bookmark.none", "Ce script n'a aucun signet."),
         ("bookmark.search", "Signet"),

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Squill.Platform.Files;
 using Squill.Presentation.Localization;
@@ -14,6 +15,33 @@ public sealed partial class WorkspaceViewModel
 
     /// <summary>Gets the open diff tabs of script files against <c>HEAD</c>.</summary>
     public ObservableCollection<Squill.Presentation.Panels.GitDiffViewModel> GitDiffs { get; } = [];
+
+    /// <summary>Gets or sets the diff tab shown.</summary>
+    [ObservableProperty]
+    public partial Squill.Presentation.Panels.GitDiffViewModel? ActiveGitDiff { get; set; }
+
+    /// <summary>Shows a diff tab, replacing the open one of the same file.</summary>
+    /// <param name="diff">The diff to show.</param>
+    public void OpenGitDiff(Squill.Presentation.Panels.GitDiffViewModel diff)
+    {
+        ArgumentNullException.ThrowIfNull(diff);
+        foreach (var old in GitDiffs.Where(d => string.Equals(d.Path, diff.Path, PathComparison)).ToList())
+            GitDiffs.Remove(old);
+        GitDiffs.Add(diff);
+        ActiveGitDiff = diff;
+    }
+
+    /// <summary>Closes a diff tab.</summary>
+    /// <param name="diff">The tab to close.</param>
+    [RelayCommand]
+    private void CloseGitDiff(Squill.Presentation.Panels.GitDiffViewModel? diff)
+    {
+        if (diff is null || GitDiffs.IndexOf(diff) is var index && index < 0)
+            return;
+        GitDiffs.RemoveAt(index);
+        if (ActiveGitDiff == diff)
+            ActiveGitDiff = GitDiffs.Count == 0 ? null : GitDiffs[Math.Min(index, GitDiffs.Count - 1)];
+    }
 
     /// <summary>Gets or sets the store of recent script files; <see langword="null"/> keeps no list.</summary>
     public IRecentFilesStore? RecentFilesStore { get; set; }

@@ -36,8 +36,9 @@ public sealed class FilesPanelUiTests
                 var file = new ScriptNode(Path.Combine(dir, "a.sql"), false, null);
                 var menu = new ContextMenu { DataContext = file };
                 panel.OnMenuOpening(menu, new CancelEventArgs());
+                string[] git = services.Files.IsGitAvailable ? ["git.compare", "git.commit"] : [];
                 Assert.Equal(
-                    FileMenuKeys.Select(UiText.Get),
+                    FileMenuKeys.Take(1).Concat(git).Concat(FileMenuKeys.Skip(1)).Select(UiText.Get),
                     menu.Items.OfType<MenuItem>().Select(i => (string?)i.Header));
 
                 var folder = new ScriptNode(dir, true, null) { IsFavorite = true };

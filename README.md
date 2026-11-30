@@ -109,6 +109,8 @@ See [ADR 0005](docs/adr/0005-grid-editing.md) for the design and what is not cov
 
 The `Files` panel on the left rail lists script folders you add (`Documents/SQuilL scripts` the first time), with favorites on top, a filter box and a context menu: open, new file or folder, rename, delete (to the recycle bin), reveal, add to favorites. `F11` toggles a bookmark on the caret line (a tint and a bar in the gutter), `Shift+F11` lists the bookmarks; bookmarks of a file tab are kept in `bookmarks.json`.
 
+When a script folder is inside a Git working tree and `git` is on `PATH`, rows show a status letter (`M` modified, `A` added, `D` deleted, `?` untracked), `Compare with HEAD` opens a read-only diff tab (lines start with `-`, `+` or a space) and `Commit...` opens a dialog with the changed files and a message (`Ctrl+Enter` commits). Nothing else of Git is built; your Git configuration, signing and hooks apply.
+
 ## Home, compare, sessions, privileges and import
 
 A home page with the recent connections, a structure compare of two databases of the same dialect with an editable migration script, a sessions and locks monitor (PostgreSQL, MySQL, SQL Server), a roles and privileges matrix (PostgreSQL) and a CSV import wizard into an existing table. Every write goes through the statement runner and the production confirmation. Decisions, limits and what is not built: [ADR 0015](docs/adr/0015-remaining-mockups.md); owner checklist: [docs/verification/new-screens.md](docs/verification/new-screens.md).

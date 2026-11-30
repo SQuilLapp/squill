@@ -13,6 +13,7 @@ using Squill.Presentation.Designer;
 using Squill.Presentation.Diagram;
 using Squill.Presentation.Activity;
 using Squill.Presentation.Compare;
+using Squill.Presentation.Panels;
 using Squill.Presentation.Plans;
 using Squill.Presentation.Query;
 using Squill.Presentation.Security;
@@ -195,6 +196,9 @@ public sealed partial class MainWindow : Window
             case nameof(WorkspaceViewModel.ActiveSecurity) when Workspace.ActiveSecurity is { } security:
                 SelectExtraTab(security);
                 break;
+            case nameof(WorkspaceViewModel.ActiveGitDiff) when Workspace.ActiveGitDiff is { } gitDiff:
+                SelectExtraTab(gitDiff);
+                break;
             case nameof(WorkspaceViewModel.ActiveCompare) when Workspace.ActiveCompare is { } compare:
                 SelectExtraTab(compare);
                 break;
@@ -268,6 +272,10 @@ public sealed partial class MainWindow : Window
                 Workspace.ActiveSecurity = security;
                 ShowSecurity(security);
                 break;
+            case GitDiffViewModel gitDiff:
+                Workspace.ActiveGitDiff = gitDiff;
+                ShowGitDiff(gitDiff);
+                break;
             case TerminalTabViewModel terminal:
                 ShowTerminal(terminal);
                 break;
@@ -290,6 +298,8 @@ public sealed partial class MainWindow : Window
             monitor.CloseCommand.Execute(null);
         else if (args.Tab.Tag is SecurityViewModel security)
             security.CloseCommand.Execute(null);
+        else if (args.Tab.Tag is GitDiffViewModel gitDiff)
+            Workspace.CloseGitDiffCommand.Execute(gitDiff);
         else if (args.Tab.Tag is TableDesignerViewModel designer)
             Workspace.CloseDesignerCommand.Execute(designer);
     }
@@ -345,6 +355,8 @@ public sealed partial class MainWindow : Window
             monitor.CloseCommand.Execute(null);
         else if (selected is SecurityViewModel security)
             security.CloseCommand.Execute(null);
+        else if (selected is GitDiffViewModel gitDiff)
+            Workspace.CloseGitDiffCommand.Execute(gitDiff);
         else if (selected is TableDesignerViewModel designer)
             Workspace.CloseDesignerCommand.Execute(designer);
         else

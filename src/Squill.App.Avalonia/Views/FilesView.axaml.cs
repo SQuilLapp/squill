@@ -1,8 +1,11 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Data.Converters;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Squill.Presentation.Localization;
 using Squill.Presentation.Panels;
 
@@ -14,12 +17,23 @@ public sealed partial class FilesView : UserControl
     private FilesPanelViewModel? _files;
     private bool _loaded;
 
+    /// <summary>Gets the converter from a Git status letter to its text (empty when clean).</summary>
+    public static FuncValueConverter<char?, string> LetterText { get; } = new(c => c?.ToString() ?? "");
+
+    /// <summary>Gets the converter from a Git status letter to its token brush: modified accent, added success, deleted danger, untracked muted.</summary>
+    public static FuncValueConverter<char?, IBrush?> LetterBrush { get; } = new(c =>
+    {
+        var key = c switch { 'M' => "SquillAccentTextBrush", 'A' => "SquillSuccessBrush", 'D' => "SquillDangerBrush", _ => "SquillFg3Brush" };
+        return Application.Current is { } app && app.TryFindResource(key, app.ActualThemeVariant, out var brush) ? brush as IBrush : null;
+    });
+
     /// <summary>Creates the empty panel.</summary>
     public FilesView()
     {
         InitializeComponent();
         DataContextChanged += (_, _) => Attach(DataContext as FilesPanelViewModel);
         Tree.AddHandler(TreeViewItem.ExpandedEvent, OnItemExpanded);
+        GotFocus += (_, _) => _files?.RefreshGitCommand.Execute(null);
     }
 
     /// <summary>Reads the folders from disk the first time the panel is shown, so the default folder is not created at startup.</summary>
@@ -47,12 +61,21 @@ public sealed partial class FilesView : UserControl
         UpdateVisibility();
     }
 
+    private async Task ShowCommitAsync(Window owner, GitCommitViewModel commit)
+    {
+        await GitCommitWindow.ShowAsync(owner, commit);
+        if (_files is not null)
+            _files.PendingCommit = null;
+    }
+
     private void OnListsChanged(object? sender, NotifyCollectionChangedEventArgs e) => UpdateVisibility();
 
     private void OnFilesChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(FilesPanelViewModel.HasFilter))
             UpdateVisibility();
+        else if (e.PropertyName == nameof(FilesPanelViewModel.PendingCommit) && _files?.PendingCommit is { } commit && TopLevel.GetTopLevel(this) is Window owner)
+            _ = ShowCommitAsync(owner, commit);
     }
 
     private void UpdateVisibility()
@@ -102,6 +125,10 @@ public sealed partial class FilesView : UserControl
             Add(menu, "files.newFolder", () => files.NewFolderCommand.Execute(node));
         }
 
+        if (files.IsGitAvailable && !node.IsFolder)
+            Add(menu, "git.compare", () => files.CompareWithHeadCommand.Execute(node));
+        if (files.IsGitAvailable)
+            Add(menu, "git.commit", () => files.CommitCommand.Execute(node));
         Add(menu, node.IsFavorite ? "files.unfavorite" : "files.favorite", () => files.ToggleFavoriteCommand.Execute(node));
         Add(menu, "files.rename", () => files.RenameCommand.Execute(node));
         Add(menu, "files.delete", () => files.DeleteCommand.Execute(node));

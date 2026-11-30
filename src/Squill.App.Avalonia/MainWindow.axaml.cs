@@ -9,6 +9,7 @@ using Squill.App.Avalonia.Views;
 using Squill.Presentation;
 using Squill.Presentation.Activity;
 using Squill.Presentation.Compare;
+using Squill.Presentation.Panels;
 using Squill.Presentation.Designer;
 using Squill.Presentation.Diagram;
 using Squill.Presentation.Security;
@@ -99,7 +100,7 @@ public sealed partial class MainWindow : Window
             command.Execute(null);
     }
 
-    private bool NoQueryTabShown() => PlanArea.IsVisible || CompareArea.IsVisible || MonitorArea.IsVisible || SecurityArea.IsVisible || _tabs?.Selected?.Source is not QueryTabViewModel;
+    private bool NoQueryTabShown() => PlanArea.IsVisible || CompareArea.IsVisible || MonitorArea.IsVisible || SecurityArea.IsVisible || GitDiffArea.IsVisible || _tabs?.Selected?.Source is not QueryTabViewModel;
 
     private void RebuildRecentMenu(WorkspaceViewModel workspace)
     {
@@ -118,7 +119,7 @@ public sealed partial class MainWindow : Window
     // Only while a query tab is active (a plan tab or the designer has no transaction group).
     private void RunTransactionCommand(Func<QueryTabViewModel, IAsyncRelayCommand> pick)
     {
-        if (!PlanArea.IsVisible && !CompareArea.IsVisible && !MonitorArea.IsVisible && !SecurityArea.IsVisible && _tabs?.Selected?.Source is QueryTabViewModel { } query && pick(query) is { } command && command.CanExecute(null))
+        if (!PlanArea.IsVisible && !CompareArea.IsVisible && !MonitorArea.IsVisible && !SecurityArea.IsVisible && !GitDiffArea.IsVisible && _tabs?.Selected?.Source is QueryTabViewModel { } query && pick(query) is { } command && command.CanExecute(null))
             command.Execute(null);
     }
 
@@ -255,6 +256,9 @@ public sealed partial class MainWindow : Window
         SecurityArea.DataContext = security;
         SecurityArea.IsVisible = security is not null;
         Status.ShowSecurity(security);
+        var gitDiff = source as GitDiffViewModel;
+        GitDiffArea.DataContext = gitDiff;
+        GitDiffArea.IsVisible = gitDiff is not null;
         var designer = source as TableDesignerViewModel;
         DesignerArea.DataContext = designer;
         DesignerArea.IsVisible = designer is not null;

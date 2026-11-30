@@ -46,6 +46,24 @@ public sealed partial class FilesPanelViewModel
             node.GitLetter = Letter(node.Path);
     }
 
+    private bool _watchingSaves;
+
+    // Refresh the marks when a script file is saved; called once from LoadAsync.
+    private void WatchSaves()
+    {
+        if (_watchingSaves)
+            return;
+        _watchingSaves = true;
+        void Watch(Query.QueryTabViewModel tab) => tab.FileSaved += path => _ = RefreshGitAsync(CancellationToken.None);
+        foreach (var tab in workspace.Tabs)
+            Watch(tab);
+        workspace.Tabs.CollectionChanged += (_, e) =>
+        {
+            foreach (var tab in e.NewItems?.OfType<Query.QueryTabViewModel>() ?? [])
+                Watch(tab);
+        };
+    }
+
     private char? Letter(string path) => _gitLetters.TryGetValue(path, out var letter) ? letter : null;
 
     private void Mark(ScriptNode node)
@@ -70,7 +88,7 @@ public sealed partial class FilesPanelViewModel
             }
 
             var current = File.Exists(node.Path) ? await File.ReadAllTextAsync(node.Path) : "";
-            workspace.GitDiffs.Add(new GitDiffViewModel(node.Path, UiText.Format("git.diffTitle", node.Name), head, current));
+            workspace.OpenGitDiff(new GitDiffViewModel(node.Path, UiText.Format("git.diffTitle", node.Name), head, current));
         }
         catch (Exception ex) when (ex is GitException or IOException or UnauthorizedAccessException)
         {

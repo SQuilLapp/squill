@@ -62,6 +62,7 @@ internal static class UiTextCatalogEn
         ("git.commitMessage", "Commit message"),
         ("git.commitFiles", "Files to commit"),
         ("git.failed", "Git: {0}"),
+        ("git.commitDo", "Commit"),
         ("bookmark.row", "Bookmark, line {0}: {1}"),
         ("bookmark.none", "This script has no bookmark."),
         ("bookmark.search", "Bookmark"),

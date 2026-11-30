@@ -6,6 +6,7 @@ using Squill.Presentation.Designer;
 using Squill.Presentation.Activity;
 using Squill.Presentation.Compare;
 using Squill.Presentation.Diagram;
+using Squill.Presentation.Panels;
 using Squill.Presentation.Plans;
 using Squill.Presentation.Security;
 using Squill.Presentation.Workspace;
@@ -25,6 +26,7 @@ public sealed partial class MainWindow
         workspace.Compares.CollectionChanged += OnExtraTabsChanged;
         workspace.Monitors.CollectionChanged += OnExtraTabsChanged;
         workspace.SecurityTabs.CollectionChanged += OnExtraTabsChanged;
+        workspace.GitDiffs.CollectionChanged += OnExtraTabsChanged;
     }
 
     private void OnExtraTabsChanged(object? sender, NotifyCollectionChangedEventArgs e)
@@ -73,6 +75,7 @@ public sealed partial class MainWindow
         CompareArea.Visibility = Visibility.Collapsed;
         MonitorArea.Visibility = Visibility.Collapsed;
         SecurityArea.Visibility = Visibility.Collapsed;
+        GitDiffArea.Visibility = Visibility.Collapsed;
         Status.ShowPlan(null);
         Status.ShowCompare(null);
         Status.ShowMonitor(null);
@@ -97,6 +100,12 @@ public sealed partial class MainWindow
         ShowOnly(CompareArea);
         CompareArea.ViewModel = compare;
         Status.ShowCompare(compare);
+    }
+
+    private void ShowGitDiff(GitDiffViewModel diff)
+    {
+        ShowOnly(GitDiffArea);
+        GitDiffArea.ViewModel = diff;
     }
 
     private void ShowMonitor(SessionsMonitorViewModel monitor)

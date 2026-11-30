@@ -281,6 +281,7 @@
       <v:SchemaCompareView Grid.Row="1" Name="CompareArea" IsVisible="False" />
       <v:SessionsMonitorView Grid.Row="1" Name="MonitorArea" IsVisible="False" />
       <v:SecurityView Grid.Row="1" Name="SecurityArea" IsVisible="False" />
+      <v:GitDiffView Grid.Row="1" Name="GitDiffArea" IsVisible="False" />
       <Grid Name="TerminalArea" Grid.Row="1" IsVisible="False" Background="{DynamicResource SquillBgBaseBrush}" />
     </Grid>
     <!-- Hidden on a narrow window (MainWindow.TitleLayout.cs) so the editor keeps its room. -->

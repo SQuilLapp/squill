@@ -9,6 +9,7 @@
 ### Added
 
 - Files panel on the left rail, in both heads: script folders with favorites, a filter and a context menu (open, new, rename, delete to the recycle bin, reveal), and `F11` / `Shift+F11` editor line bookmarks drawn in the gutter.
+- Git for script folders, in both heads: status letters on Files panel rows, `Compare with HEAD` in a read-only diff tab and a `Commit...` dialog (needs `git` on `PATH`).
 - Script files: `Ctrl+O` opens a `.sql` file in a query tab, `Ctrl+S` / `Ctrl+Shift+S` save it, the tab shows a dirty dot, closing or quitting asks `Save` / `Don't save` / `Cancel`, a file changed on disk reloads or offers `Reload` / `Keep mine`, and the File menu lists the last 20 files.
 
 - Script report: running a whole script shows one row per statement (status, line, rows, time, error with its position; a click selects the statement), and the `Script` button menu chooses `Stop`, `Continue` or `Ask` after a failed statement, with a default in the settings, in both heads.

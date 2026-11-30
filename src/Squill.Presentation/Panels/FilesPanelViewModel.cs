@@ -80,6 +80,7 @@ public sealed partial class FilesPanelViewModel(ISettingsStore settings, IFileSh
         foreach (var path in _favoritePaths.Where(p => File.Exists(p) || Directory.Exists(p)))
             Favorites.Add(new ScriptNode(path, Directory.Exists(path), null) { IsFavorite = true });
         RefreshMatches();
+        WatchSaves();
         await RefreshGitAsync(ct);
     }
 

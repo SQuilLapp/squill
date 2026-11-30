@@ -15,6 +15,15 @@ public sealed class GitDiffViewModel(string path, string title, string head, str
     /// <summary>Gets the tab title.</summary>
     public string Title { get; } = title;
 
+    /// <summary>Gets a unified view of <see cref="Rows"/>: each line prefixed with <c>-</c> (only in <c>HEAD</c>), <c>+</c> (only on disk) or a space; the heads show it read-only in a mono text view.</summary>
+    public string UnifiedText => string.Join('\n', Rows.Select(r => r.Mark switch
+    {
+        LineMark.SourceOnly => "- " + r.SourceText,
+        LineMark.TargetOnly => "+ " + r.TargetText,
+        LineMark.Changed => "- " + r.SourceText + "\n+ " + r.TargetText,
+        _ => "  " + r.SourceText,
+    }));
+
     /// <summary>Gets the aligned rows: <c>HEAD</c> on the source side, the file on disk on the target side.</summary>
     public IReadOnlyList<AlignedLine> Rows { get; } = LineDiff.Align(head, current);
 }
