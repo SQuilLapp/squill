@@ -128,7 +128,7 @@ public sealed partial class MainWindow : Window
     /// <param name="loading">The pending load of the connection list, awaited before the home page starts; <see langword="null"/> when it is already loaded.</param>
     public void Attach(AppServices services, string dataDirectory, Task? loading = null)
     {
-        Sidebar.Attach(services.History, services.Snippets);
+        Sidebar.Attach(services.History, services.Snippets, services.Files);
         ActiveTabView.AttachPanels(services.History, services.Snippets);
         services.Workspace.PropertyChanged += (_, e) =>
         {
@@ -207,7 +207,7 @@ public sealed partial class MainWindow : Window
     private void OnRailChecked(object? sender, RoutedEventArgs e)
     {
         if (sender is RadioButton { IsChecked: true } rail)
-            Sidebar.ShowPanel(rail == RailHistory ? SidebarPanel.History : rail == RailSnippets ? SidebarPanel.Snippets : SidebarPanel.Explorer);
+            Sidebar.ShowPanel(rail == RailHistory ? SidebarPanel.History : rail == RailSnippets ? SidebarPanel.Snippets : rail == RailFiles ? SidebarPanel.Files : SidebarPanel.Explorer);
     }
 
     private async void OnOpenDataFolder(object? sender, RoutedEventArgs e)

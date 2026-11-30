@@ -34,6 +34,8 @@ public sealed class AvaloniaSqlEditor : ISqlEditor
     private const int WindowPadding = 150;
 
     private const string UsageClass = "squill-usage";
+    private const string BookmarkClass = "squill-bookmark";
+    private const string BookmarkBarClass = "squill-bookmark-bar";
 
     // Decorations cost O(total) per change: a very common name in a huge script is capped.
     private const int MaxUsageHighlights = 1000;
@@ -43,7 +45,10 @@ public sealed class AvaloniaSqlEditor : ISqlEditor
     // The accent-soft and accent-line tokens of the dark and light themes, as the editor wants one color per theme.
     private static readonly EditorDecorationOptions UsageOptions = RegisterUsageStyle();
 
+    private static readonly EditorDecorationOptions BookmarkOptions = RegisterBookmarkStyle();
+
     private readonly DecorationsCollection _usages;
+    private readonly DecorationsCollection _bookmarks;
 
     private readonly LoomControl _editor = new() { LanguageId = LanguageId, DocumentUri = "squill://query" };
     private readonly DecorationsCollection _highlight;
@@ -60,6 +65,7 @@ public sealed class AvaloniaSqlEditor : ISqlEditor
     {
         _highlight = _editor.CreateDecorationsCollection();
         _usages = _editor.CreateDecorationsCollection();
+        _bookmarks = _editor.CreateDecorationsCollection();
         _providers = new LoomSqlProviders(() => _dialect);
         foreach (var id in (string[])[LanguageId, ModelLanguageId])
         {
@@ -103,6 +109,16 @@ public sealed class AvaloniaSqlEditor : ISqlEditor
             .Take(MaxUsageHighlights)
             .Where(r => r.Start >= 0 && r.End <= length)
             .Select(r => new EditorDecoration(new LoomRange(model.GetPositionAt(r.Start), model.GetPositionAt(r.End)), UsageOptions))
+            .ToList());
+    }
+
+    /// <inheritdoc />
+    public void SetBookmarks(IReadOnlyList<int> lines)
+    {
+        var count = _editor.Model.LineCount;
+        _bookmarks.Set(lines
+            .Where(l => l >= 1 && l <= count)
+            .Select(l => new EditorDecoration(new LoomRange(new LoomPosition(l, 1), new LoomPosition(l, 1)), BookmarkOptions))
             .ToList());
     }
 
@@ -269,6 +285,22 @@ public sealed class AvaloniaSqlEditor : ISqlEditor
             Border = new ThemeColor(0x73, 0x5B, 0x4C, 0xD6),
         });
         return new EditorDecorationOptions { ClassName = UsageClass };
+    }
+
+    // LoomEditor has no glyph-margin icon API: a bookmark is a whole-line tint plus an accent bar in the strip between the line numbers and the text.
+    private static EditorDecorationOptions RegisterBookmarkStyle()
+    {
+        CustomDecorationStyles.Register(BookmarkClass, new CustomDecorationStyle
+        {
+            DarkBackground = new ThemeColor(0x29, 0x94, 0x88, 0xF5),
+            Background = new ThemeColor(0x1F, 0x5B, 0x4C, 0xD6),
+        });
+        CustomDecorationStyles.Register(BookmarkBarClass, new CustomDecorationStyle
+        {
+            DarkBackground = new ThemeColor(0xFF, 0x94, 0x88, 0xF5),
+            Background = new ThemeColor(0xFF, 0x5B, 0x4C, 0xD6),
+        });
+        return new EditorDecorationOptions { ClassName = BookmarkClass, IsWholeLine = true, LinesDecorationsClassName = BookmarkBarClass };
     }
 
     private static ThemeColor Rgb(int rgb) => ThemeColor.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);

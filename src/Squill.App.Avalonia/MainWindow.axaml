@@ -220,6 +220,14 @@
               <Path Classes="icon" Data="{StaticResource SquillIconSnippets}" />
             </RadioButton>
           </Grid>
+          <Grid>
+            <Border Width="3" Height="24" HorizontalAlignment="Left" CornerRadius="0,2,2,0" Background="{DynamicResource SquillAccentBrush}"
+                    IsVisible="{Binding #RailFiles.IsChecked}" />
+            <RadioButton Name="RailFiles" Classes="rail" GroupName="SidebarPanel" Theme="{StaticResource {x:Type ToggleButton}}"
+                         ToolTip.Tip="{loc:Text files.title}" IsCheckedChanged="OnRailChecked">
+              <Path Classes="icon" Data="{StaticResource SquillIconFolder}" />
+            </RadioButton>
+          </Grid>
           <Button Name="RailDiagram" Classes="rail ghost" HorizontalAlignment="Center" ToolTip.Tip="{loc:Text menu.erDiagram}"
                   Command="{Binding OpenDiagramCommand}">
             <Path Classes="icon" Data="{StaticResource SquillIconDiagram}" />
