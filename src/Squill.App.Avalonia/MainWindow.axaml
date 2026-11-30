@@ -116,6 +116,11 @@
           <Menu Name="MainMenu" VerticalAlignment="Center" FontSize="13">
             <MenuItem Header="{loc:Text menu.file}">
               <MenuItem Header="{loc:Text menu.newTab}" InputGesture="Ctrl+T" Command="{Binding NewTabCommand}" />
+              <MenuItem Header="{loc:Text menu.openScript}" InputGesture="Ctrl+O" Command="{Binding OpenScriptCommand}" />
+              <MenuItem Name="RecentMenuItem" Header="{loc:Text menu.openRecent}" />
+              <MenuItem Header="{loc:Text menu.save}" InputGesture="Ctrl+S" Command="{Binding ActiveTab.SaveCommand}" />
+              <MenuItem Header="{loc:Text menu.saveAs}" InputGesture="Ctrl+Shift+S" Command="{Binding ActiveTab.SaveAsCommand}" />
+              <Separator />
               <MenuItem Header="{loc:Text menu.closeTab}" InputGesture="Ctrl+W" Command="{Binding CloseTabCommand}"
                         CommandParameter="{Binding ActiveTab}" />
               <Separator />

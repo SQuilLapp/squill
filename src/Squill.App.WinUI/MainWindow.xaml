@@ -12,6 +12,8 @@
       <KeyboardAccelerator Key="T" Modifiers="Control" Invoked="OnNewTabAccelerator" />
       <KeyboardAccelerator Key="W" Modifiers="Control" Invoked="OnCloseTabAccelerator" />
       <KeyboardAccelerator Key="S" Modifiers="Control" Invoked="OnApplyDesignerAccelerator" />
+      <KeyboardAccelerator Key="S" Modifiers="Control,Shift" Invoked="OnSaveAsAccelerator" />
+      <KeyboardAccelerator Key="O" Modifiers="Control" Invoked="OnOpenScriptAccelerator" />
       <KeyboardAccelerator Key="E" Modifiers="Control" Invoked="OnExplainAccelerator" />
       <KeyboardAccelerator Key="E" Modifiers="Control,Shift" Invoked="OnAnalyzeAccelerator" />
       <KeyboardAccelerator Key="C" Modifiers="Control,Menu" Invoked="OnCommitAccelerator" />

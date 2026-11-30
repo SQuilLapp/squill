@@ -66,6 +66,11 @@ public interface IDialogService
     /// <returns>A task that completes when the dialog is closed.</returns>
     ValueTask ShowRenameAsync(Refactoring.RenameRefactoringViewModel rename) => ValueTask.CompletedTask;
 
+    /// <summary>Asks whether to save a script file with unsaved changes before it is closed.</summary>
+    /// <param name="fileName">Name of the file, shown in the question.</param>
+    /// <returns>The choice. The default implementation, kept until the heads draw the question, cancels.</returns>
+    ValueTask<Query.SaveChoice> AskSaveChangesAsync(string fileName) => ValueTask.FromResult(Query.SaveChoice.Cancel);
+
     /// <summary>Asks what a script run does after a failed statement, under the <c>Ask</c> policy.</summary>
     /// <param name="statement">The first line of the failed statement.</param>
     /// <param name="message">The error message.</param>

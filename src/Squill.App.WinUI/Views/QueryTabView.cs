@@ -27,6 +27,7 @@ public sealed partial class QueryTabView : UserControl
     private Border? _toolbarBorder;
     private readonly Border _editorHost = new() { Background = Brush("SquillBgBaseBrush") };
     private readonly ParametersPanel _parameters = new();
+    private readonly DiskConflictBar _conflict = new();
     private readonly Border _envStripe = new() { Width = 3, Visibility = Visibility.Collapsed };
     private readonly Button _run = new() { Style = Res("PrimaryButtonStyle"), Height = 28, MinHeight = 28 };
     private readonly SplitButton _script = new() { Height = 28, MinHeight = 28 };
@@ -111,9 +112,10 @@ public sealed partial class QueryTabView : UserControl
             RowDefinitions = { new RowDefinition(), new RowDefinition { Height = GridLength.Auto } },
         };
         Grid.SetColumn(_editorHost, 1);
-        Grid.SetRow(_parameters, 1);
-        Grid.SetColumnSpan(_parameters, 2);
-        editor.Children.Add(_parameters);
+        var below = new StackPanel { Children = { _conflict, _parameters } };
+        Grid.SetRow(below, 1);
+        Grid.SetColumnSpan(below, 2);
+        editor.Children.Add(below);
         _editorHost.PreviewKeyDown += OnEditorPreviewKeyDown;
         editor.Children.Add(_envStripe);
         editor.Children.Add(_editorHost);
@@ -291,6 +293,7 @@ public sealed partial class QueryTabView : UserControl
         _historyToggle.Content = Icons.Create("SquillIconHistory", 14, ThemeBrush("SquillFg2Brush"));
         ShowAutoRefresh();
         _parameters.Paint();
+        _conflict.Paint();
         _resultsHeader!.BorderBrush = ThemeBrush("SquillBorderSubtleBrush");
         _resultsHeader.Background = ThemeBrush("SquillBgBaseBrush");
         _editBar.Background = ThemeBrush("SquillInfoSoftBrush");
@@ -563,6 +566,7 @@ public sealed partial class QueryTabView : UserControl
         }
 
         _parameters.Attach(tab);
+        _conflict.Attach(tab);
         _run.Command = tab?.RunCommand;
         _script.Command = tab?.RunAllCommand;
         _script.Flyout = tab is null ? null : ScriptPolicyMenu.Build(tab);

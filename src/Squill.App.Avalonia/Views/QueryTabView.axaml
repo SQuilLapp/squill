@@ -121,7 +121,7 @@
         </ScrollViewer>
       </DockPanel>
     </Border>
-    <Grid Grid.Row="1" ColumnDefinitions="3,*" RowDefinitions="*,Auto">
+    <Grid Grid.Row="1" ColumnDefinitions="3,*" RowDefinitions="*,Auto,Auto">
       <Border Name="EnvStripe" IsVisible="False" />
       <Border Name="EditorHost" Grid.Column="1" Background="{DynamicResource SquillBgBaseBrush}" />
       <Border Name="ParametersPanel" Grid.Row="1" Grid.ColumnSpan="2" Padding="12,8" IsVisible="{Binding IsParametersPanelOpen}"
@@ -157,6 +157,14 @@
             <Button Name="IgnoreParametersButton" Classes="ghost" Content="{loc:Text editor.ignore}" Command="{Binding IgnoreParametersCommand}" />
             <Button Name="RunParametersButton" Classes="primary" Content="{loc:Text editor.runWithValues}" Command="{Binding RunParametersCommand}" />
           </StackPanel>
+        </StackPanel>
+      </Border>
+      <Border Name="DiskConflictBar" Grid.Row="2" Grid.ColumnSpan="2" Padding="12,6" IsVisible="{Binding HasDiskConflict}"
+              Background="{DynamicResource SquillInfoSoftBrush}" BorderBrush="{DynamicResource SquillBorderBrush}" BorderThickness="0,1,0,0">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <TextBlock VerticalAlignment="Center" Text="{loc:Text file.changedOnDisk}" />
+          <Button Content="{loc:Text file.reload}" Command="{Binding ReloadFromDiskCommand}" />
+          <Button Content="{loc:Text file.keepMine}" Command="{Binding KeepMineCommand}" />
         </StackPanel>
       </Border>
     </Grid>

@@ -93,6 +93,16 @@ internal sealed class FakeDialogService : IDialogService
         return ValueTask.CompletedTask;
     }
 
+    public Queue<SaveChoice> SaveChoices { get; } = [];
+
+    public List<string> SaveQuestions { get; } = [];
+
+    public ValueTask<SaveChoice> AskSaveChangesAsync(string fileName)
+    {
+        SaveQuestions.Add(fileName);
+        return ValueTask.FromResult(SaveChoices.Count > 0 ? SaveChoices.Dequeue() : SaveChoice.Cancel);
+    }
+
     public string? OpenFileResult { get; set; }
 
     public List<Squill.Presentation.Import.ImportWizardViewModel> Wizards { get; } = [];

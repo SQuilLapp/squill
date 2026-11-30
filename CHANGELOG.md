@@ -8,6 +8,8 @@
 
 ### Added
 
+- Script files: `Ctrl+O` opens a `.sql` file in a query tab, `Ctrl+S` / `Ctrl+Shift+S` save it, the tab shows a dirty dot, closing or quitting asks `Save` / `Don't save` / `Cancel`, a file changed on disk reloads or offers `Reload` / `Keep mine`, and the File menu lists the last 20 files.
+
 - Script report: running a whole script shows one row per statement (status, line, rows, time, error with its position; a click selects the statement), and the `Script` button menu chooses `Stop`, `Continue` or `Ask` after a failed statement, with a default in the settings, in both heads.
 - `${name}` text variables in queries (a table name, a schema, a list) are asked in the parameters panel and inserted as typed, a value with `;` or a line break is refused; parameter values are remembered per connection across tabs, and a row can carry a type hint (text, number, date, bool) that checks the input.
 - Rename a table or column with a preview, in both heads: `Rename...` in the explorer, `Shift+F6` in the query tab and the table designer; the dialog lists the DDL and the edited lines of the open query tabs and snippets before anything is changed.
@@ -42,6 +44,8 @@
 
 ### Added
 
+- Script files: `Ctrl+O` opens a `.sql` file in a query tab, `Ctrl+S` / `Ctrl+Shift+S` save it, the tab shows a dirty dot, closing or quitting asks `Save` / `Don't save` / `Cancel`, a file changed on disk reloads or offers `Reload` / `Keep mine`, and the File menu lists the last 20 files.
+
 - Explorer: select several tables (Ctrl+click, Shift+click) and drop them in one action from the context menu or with `Delete`. The confirmation lists the tables, referencing tables are dropped first, a table outside the selection that still references one blocks the drop, and PostgreSQL, SQL Server and SQLite drop them all or none (MySQL stops at the first failure and says what was dropped).
 
 ### Fixed
@@ -59,11 +63,15 @@
 
 ### Added
 
+- Script files: `Ctrl+O` opens a `.sql` file in a query tab, `Ctrl+S` / `Ctrl+Shift+S` save it, the tab shows a dirty dot, closing or quitting asks `Save` / `Don't save` / `Cancel`, a file changed on disk reloads or offers `Reload` / `Keep mine`, and the File menu lists the last 20 files.
+
 - Settings > Updates: a new choice, At start and every hour, checks for a new version at start (without delaying it) and then every hour while SQuilL stays open. The daily and weekly choices now also check while the app stays open.
 
 ## [0.4.0] - 2026-11-18
 
 ### Added
+
+- Script files: `Ctrl+O` opens a `.sql` file in a query tab, `Ctrl+S` / `Ctrl+Shift+S` save it, the tab shows a dirty dot, closing or quitting asks `Save` / `Don't save` / `Cancel`, a file changed on disk reloads or offers `Reload` / `Keep mine`, and the File menu lists the last 20 files.
 
 - Home page: when no tab is open and no connection is active, the main area shows the recent connections (`Ctrl+1` to `Ctrl+6`), quick actions, a tip and a search box that opens the command palette. A setting decides whether it shows at startup.
 - Schema compare: compare the structure of two connected databases of the same dialect, see the differences side by side, and get an editable migration script to copy, save, open in the editor or run on the target (with the production confirmation).
@@ -98,6 +106,8 @@
 
 ### Added
 
+- Script files: `Ctrl+O` opens a `.sql` file in a query tab, `Ctrl+S` / `Ctrl+Shift+S` save it, the tab shows a dirty dot, closing or quitting asks `Save` / `Don't save` / `Cancel`, a file changed on disk reloads or offers `Reload` / `Keep mine`, and the File menu lists the last 20 files.
+
 - Transactions: an Auto-commit / Manual toggle, a pending-changes pill, Commit and Rollback (`Ctrl+Alt+C`, `Ctrl+Alt+Z`) and a status bar segment, on SQLite, PostgreSQL, MySQL / MariaDB and SQL Server. Grid commits and designer applies run inside your open transaction, and closing, disconnecting or quitting asks what to do with it.
 - Production confirmation: statements that modify data or schema on a Production connection ask first, with the estimated number of rows touched, and the same applies to Commit, grid commits and designer applies.
 - Explorer: every database of a connection can be opened, each one can be refreshed from its context menu, and a Keys folder lists the primary and unique keys.
@@ -124,6 +134,8 @@
 
 ### Added
 
+- Script files: `Ctrl+O` opens a `.sql` file in a query tab, `Ctrl+S` / `Ctrl+Shift+S` save it, the tab shows a dirty dot, closing or quitting asks `Save` / `Don't save` / `Cancel`, a file changed on disk reloads or offers `Reload` / `Keep mine`, and the File menu lists the last 20 files.
+
 - Query execution plan: Explain and Analyze open a plan tab (tree, graph and text views, relative cost, estimated and actual rows, warnings) on SQLite, PostgreSQL, MySQL and SQL Server.
 - SQL completion: after `JOIN` the popup offers each related table with its alias and the `ON` condition built from the foreign keys (one row per key, composite keys, self joins), and the popup opens by itself after `JOIN `.
 - SQL completion: statement snippets (`sel`, `ins`, `upd`, `del`, `cte`, `crt`), documentation text on items, functions in the popup, and the keyword case setting is followed.
@@ -143,6 +155,8 @@
 ## [0.1.0] - 2026-11-09
 
 ### Added
+
+- Script files: `Ctrl+O` opens a `.sql` file in a query tab, `Ctrl+S` / `Ctrl+Shift+S` save it, the tab shows a dirty dot, closing or quitting asks `Save` / `Don't save` / `Cancel`, a file changed on disk reloads or offers `Reload` / `Keep mine`, and the File menu lists the last 20 files.
 
 - SQL client for SQLite, PostgreSQL, MySQL / MariaDB and SQL Server, built on .NET 11 with Native AOT.
 - WinUI 3 head for Windows and Avalonia head for macOS and Linux, sharing one view-model layer.

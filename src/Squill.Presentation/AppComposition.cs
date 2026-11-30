@@ -105,6 +105,7 @@ public static class AppComposition
                 SemanticVersion.Parse(currentVersion, CultureInfo.InvariantCulture)),
             platform.Dispatcher,
             settings);
+        workspace.RecentFilesStore = new Squill.Platform.Files.JsonRecentFilesStore(paths);
         updates.ConfirmRestartAsync = workspace.ConfirmCloseAsync;
         var snippetStore = new JsonSnippetStore(paths);
         workspace.SnippetStore = snippetStore;

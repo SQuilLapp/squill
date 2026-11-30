@@ -13,6 +13,7 @@ using Squill.Presentation.Sessions;
 using Squill.Presentation.Safety;
 using Squill.Core.Transactions;
 using Squill.Sql.Transactions;
+using Squill.Presentation.Query;
 using Squill.Presentation.Workspace;
 using Xunit;
 
@@ -96,6 +97,206 @@ public sealed class WorkspaceViewModelTests : IDisposable
         _workspace.OpenPlan(planTab);
         await _workspace.CloseTabCommand.ExecuteAsync(tab);
         Assert.Empty(_workspace.Plans);
+    }
+
+    private sealed class MemoryRecentFiles : Squill.Platform.Files.IRecentFilesStore
+    {
+        public List<string> Paths { get; } = [];
+
+        public Task<IReadOnlyList<Squill.Platform.Files.RecentFile>> ListAsync(CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<Squill.Platform.Files.RecentFile>>([.. Paths.Select(p => new Squill.Platform.Files.RecentFile(p, DateTimeOffset.UnixEpoch))]);
+
+        public Task TouchAsync(string path, DateTimeOffset openedAt, CancellationToken ct)
+        {
+            Paths.Remove(path);
+            Paths.Insert(0, path);
+            return Task.CompletedTask;
+        }
+
+        public Task ForgetAsync(string path, CancellationToken ct)
+        {
+            Paths.Remove(path);
+            return Task.CompletedTask;
+        }
+    }
+
+    private async Task<(QueryTabViewModel Tab, string Path, MemoryRecentFiles Recent)> OpenScriptAsync(string text)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"squill-script-{Guid.NewGuid():N}.sql");
+        await File.WriteAllTextAsync(path, text, TestContext.Current.CancellationToken);
+        var recent = new MemoryRecentFiles();
+        _workspace.RecentFilesStore = recent;
+        await ConnectAsync();
+        await _workspace.OpenScriptFileAsync(path, TestContext.Current.CancellationToken);
+        return (_workspace.ActiveTab!, path, recent);
+    }
+
+    [Fact]
+    public async Task OpenScript_LoadsTheFileBindsTheTabAndRecordsItAsRecent()
+    {
+        var (tab, path, recent) = await OpenScriptAsync("select 1;\r\n");
+        try
+        {
+            Assert.Equal(path, tab.FilePath);
+            Assert.Equal(Path.GetFileName(path), tab.Title);
+            Assert.Equal("select 1;\n", tab.Editor.Text);
+            Assert.False(tab.IsModified);
+            Assert.Equal(path, Assert.Single(_workspace.RecentFiles));
+            Assert.Equal(path, Assert.Single(recent.Paths));
+
+            await _workspace.OpenScriptFileAsync(path, TestContext.Current.CancellationToken);
+            Assert.Equal(2, _workspace.Tabs.Count); // the connect tab and the file tab: the file is not opened twice
+        }
+        finally
+        {
+            tab.ReleaseFile();
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task Save_WritesTheTextKeepsTheLineEndingAndClearsTheDirtyMark()
+    {
+        var (tab, path, _) = await OpenScriptAsync("select 1;\r\n");
+        try
+        {
+            tab.Editor.Text = "select 2;\nselect 3;\n";
+            Assert.True(tab.IsModified);
+
+            await tab.SaveCommand.ExecuteAsync(null);
+
+            Assert.False(tab.IsModified);
+            Assert.Equal("select 2;\r\nselect 3;\r\n", await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            tab.ReleaseFile();
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task SaveAs_OnAScratchTab_BindsItToTheChosenFile()
+    {
+        await ConnectAsync();
+        var tab = _workspace.Tabs[0];
+        var path = Path.Combine(Path.GetTempPath(), $"squill-script-{Guid.NewGuid():N}.sql");
+        _dialogs.SavePathResult = path;
+        try
+        {
+            tab.Editor.Text = "select 9;";
+
+            await tab.SaveAsCommand.ExecuteAsync(null);
+
+            Assert.Equal(path, tab.FilePath);
+            Assert.Equal("select 9;", await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken));
+            Assert.False(tab.IsModified);
+        }
+        finally
+        {
+            tab.ReleaseFile();
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task CloseTab_WithUnsavedFile_AsksAndHonoursSaveDontSaveAndCancel()
+    {
+        var (tab, path, _) = await OpenScriptAsync("select 1;");
+        try
+        {
+            tab.Editor.Text = "select 2;";
+            _dialogs.SaveChoices.Enqueue(SaveChoice.Cancel);
+            await _workspace.CloseTabCommand.ExecuteAsync(tab);
+            Assert.Contains(tab, _workspace.Tabs);
+
+            _dialogs.SaveChoices.Enqueue(SaveChoice.Save);
+            await _workspace.CloseTabCommand.ExecuteAsync(tab);
+            Assert.DoesNotContain(tab, _workspace.Tabs);
+            Assert.Equal("select 2;", await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken));
+            Assert.Equal([tab.Title, tab.Title], _dialogs.SaveQuestions);
+
+            await _workspace.OpenScriptFileAsync(path, TestContext.Current.CancellationToken);
+            var again = _workspace.ActiveTab!;
+            again.Editor.Text = "select 3;";
+            _dialogs.SaveChoices.Enqueue(SaveChoice.DontSave);
+            await _workspace.CloseTabCommand.ExecuteAsync(again);
+            Assert.DoesNotContain(again, _workspace.Tabs);
+            Assert.Equal("select 2;", await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            tab.ReleaseFile();
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task PrepareExit_WithUnsavedFile_AsksAndCancelStopsTheExit()
+    {
+        var (tab, path, _) = await OpenScriptAsync("select 1;");
+        try
+        {
+            Assert.False(_workspace.NeedsExitQuestion);
+            tab.Editor.Text = "select 2;";
+            Assert.True(_workspace.NeedsExitQuestion);
+
+            Assert.False(await _workspace.PrepareExitAsync(TestContext.Current.CancellationToken));
+
+            _dialogs.SaveChoices.Enqueue(SaveChoice.DontSave);
+            Assert.True(await _workspace.PrepareExitAsync(TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            tab.ReleaseFile();
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task ExternalChange_ReloadsSilentlyWhenCleanAndRaisesAConflictWhenDirty()
+    {
+        var (tab, path, _) = await OpenScriptAsync("select 1;");
+        try
+        {
+            await File.WriteAllTextAsync(path, "select 1, 2;", TestContext.Current.CancellationToken);
+            await tab.CheckDiskAsync(TestContext.Current.CancellationToken);
+            Assert.Equal("select 1, 2;", tab.Editor.Text);
+            Assert.False(tab.HasDiskConflict);
+
+            tab.Editor.Text = "select mine;";
+            await File.WriteAllTextAsync(path, "select theirs, theirs;", TestContext.Current.CancellationToken);
+            await tab.CheckDiskAsync(TestContext.Current.CancellationToken);
+            Assert.True(tab.HasDiskConflict);
+            Assert.Equal("select mine;", tab.Editor.Text);
+
+            tab.KeepMineCommand.Execute(null);
+            Assert.False(tab.HasDiskConflict);
+            await tab.CheckDiskAsync(TestContext.Current.CancellationToken);
+            Assert.False(tab.HasDiskConflict);
+
+            await File.WriteAllTextAsync(path, "select theirs again, again;", TestContext.Current.CancellationToken);
+            await tab.CheckDiskAsync(TestContext.Current.CancellationToken);
+            Assert.True(tab.HasDiskConflict);
+            await tab.ReloadFromDiskCommand.ExecuteAsync(null);
+            Assert.Equal("select theirs again, again;", tab.Editor.Text);
+            Assert.False(tab.HasDiskConflict);
+            Assert.False(tab.IsModified);
+        }
+        finally
+        {
+            tab.ReleaseFile();
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task OpenScript_WithoutAnyConnection_ReportsAnErrorInsteadOfOpening()
+    {
+        await _workspace.OpenScriptFileAsync(Path.Combine(Path.GetTempPath(), "none.sql"), TestContext.Current.CancellationToken);
+
+        Assert.Empty(_workspace.Tabs);
+        Assert.Single(_dialogs.Errors);
     }
 
     private sealed class TickClock : TimeProvider
@@ -217,7 +418,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
     {
         await ConnectAsync();
         Assert.False(_workspace.HasOpenTransaction);
-        Assert.True(await _workspace.PrepareExitAsync(CancellationToken.None));
+        Assert.True(await _workspace.PrepareExitAsync(TestContext.Current.CancellationToken));
         Assert.Empty(_dialogs.TransactionRequests);
     }
 
@@ -233,12 +434,12 @@ public sealed class WorkspaceViewModelTests : IDisposable
 
         _dialogs.TransactionChoices.Enqueue(TransactionChoice.Rollback);
         _dialogs.TransactionChoices.Enqueue(TransactionChoice.Cancel);
-        Assert.False(await _workspace.PrepareExitAsync(CancellationToken.None));
+        Assert.False(await _workspace.PrepareExitAsync(TestContext.Current.CancellationToken));
         Assert.Equal(2, _dialogs.TransactionRequests.Count);
         Assert.All(_dialogs.TransactionRequests, r => Assert.Equal(UiText.Get("tx.ask.exit"), r.Title));
 
         _dialogs.TransactionChoices.Enqueue(TransactionChoice.Rollback);
-        Assert.True(await _workspace.PrepareExitAsync(CancellationToken.None));
+        Assert.True(await _workspace.PrepareExitAsync(TestContext.Current.CancellationToken));
         Assert.False(_workspace.HasOpenTransaction);
     }
 
@@ -248,10 +449,10 @@ public sealed class WorkspaceViewModelTests : IDisposable
         await ConnectAsync();
         var session = _workspace.Sessions[0];
         Open(session, 1);
-        await session.Transaction.ObserveFailureAsync(new InvalidOperationException("x"), StatementClassifier.Classify("DELETE FROM t", DatabaseDialect.PostgreSql), CancellationToken.None);
+        await session.Transaction.ObserveFailureAsync(new InvalidOperationException("x"), StatementClassifier.Classify("DELETE FROM t", DatabaseDialect.PostgreSql), TestContext.Current.CancellationToken);
         _dialogs.TransactionChoices.Enqueue(TransactionChoice.Cancel);
 
-        await _workspace.PrepareExitAsync(CancellationToken.None);
+        await _workspace.PrepareExitAsync(TestContext.Current.CancellationToken);
 
         var request = Assert.Single(_dialogs.TransactionRequests);
         Assert.Equal(TransactionState.Failed, request.State);

@@ -103,6 +103,10 @@ Results of a plain `SELECT` over one table can be edited in the grid: change cel
 
 See [ADR 0005](docs/adr/0005-grid-editing.md) for the design and what is not covered.
 
+## Script files
+
+`Ctrl+O` opens a `.sql` file in a query tab on the active connection; `Ctrl+S` saves it (a scratch tab asks for a path), `Ctrl+Shift+S` saves under another name. The tab is named after the file and shows a dot while it holds unsaved changes. Files are read with byte order mark detection (UTF-8 by default) and written as UTF-8 without a mark, keeping the file's line endings. A file changed on disk reloads silently while the tab is clean; with unsaved edits a banner offers `Reload` or `Keep mine`. Closing the tab or the application asks `Save`, `Don't save` or `Cancel`. The File menu lists the last 20 files (`recent-files.json` in the data folder).
+
 ## Home, compare, sessions, privileges and import
 
 A home page with the recent connections, a structure compare of two databases of the same dialect with an editable migration script, a sessions and locks monitor (PostgreSQL, MySQL, SQL Server), a roles and privileges matrix (PostgreSQL) and a CSV import wizard into an existing table. Every write goes through the statement runner and the production confirmation. Decisions, limits and what is not built: [ADR 0015](docs/adr/0015-remaining-mockups.md); owner checklist: [docs/verification/new-screens.md](docs/verification/new-screens.md).

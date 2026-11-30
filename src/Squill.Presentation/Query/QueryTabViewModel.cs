@@ -6,6 +6,7 @@ using Squill.Core;
 using Squill.Core.Plans;
 using Squill.Core.Transactions;
 using Squill.Data;
+using Squill.Platform.Files;
 using Squill.Platform.Settings;
 using Squill.Platform.Storage;
 using Squill.Presentation.Editing;
@@ -137,8 +138,8 @@ public sealed partial class QueryTabViewModel : ViewModelBase
     /// <summary>Gets the editor holding the script.</summary>
     public ISqlEditor Editor => _editor;
 
-    /// <summary>Gets whether the script text changed since the tab was opened or last run.</summary>
-    public bool IsModified => _editor.Text != _baselineText;
+    /// <summary>Gets whether the script text changed since the tab was opened or last run; for a tab bound to a file, since the file was loaded or saved.</summary>
+    public bool IsModified => FilePath is null ? _editor.Text != _baselineText : ScriptFileIo.Normalize(_editor.Text) != _savedText;
 
     /// <summary>Gets or sets the tab title.</summary>
     [ObservableProperty]

@@ -16,6 +16,7 @@ using Squill.Presentation.Palette;
 using Squill.Core.Plans;
 using Squill.Presentation.Plans;
 using Squill.Presentation.Query;
+using Squill.Presentation.Localization;
 using Squill.Presentation.Settings;
 using Squill.Presentation.Terminal;
 using Squill.Presentation.Workspace;
@@ -45,6 +46,9 @@ public sealed partial class MainWindow : Window
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.E, KeyModifiers.Control | KeyModifiers.Shift), Command = new RelayCommand(OnAnalyzeKey) });
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.C, KeyModifiers.Control | KeyModifiers.Alt), Command = new RelayCommand(() => RunTransactionCommand(q => q.CommitCommand)) });
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.Z, KeyModifiers.Control | KeyModifiers.Alt), Command = new RelayCommand(() => RunTransactionCommand(q => q.RollbackCommand)) });
+        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.O, KeyModifiers.Control), Command = new RelayCommand(() => (DataContext as WorkspaceViewModel)?.OpenScriptCommand.Execute(null)) });
+        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.S, KeyModifiers.Control), Command = new RelayCommand(() => RunFileCommand(q => q.SaveCommand)) });
+        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.S, KeyModifiers.Control | KeyModifiers.Shift), Command = new RelayCommand(() => RunFileCommand(q => q.SaveAsCommand)) });
     }
 
     // An open transaction needs an answer before the window goes away: cancel this close, ask, and close again once the user decided.
@@ -67,7 +71,7 @@ public sealed partial class MainWindow : Window
         _ = AskThenCloseAsync();
     }
 
-    private bool NeedsExitQuestion() => !_exitConfirmed && DataContext is WorkspaceViewModel { HasOpenTransaction: true };
+    private bool NeedsExitQuestion() => !_exitConfirmed && DataContext is WorkspaceViewModel { NeedsExitQuestion: true };
 
     private async Task AskThenCloseAsync()
     {
@@ -86,6 +90,29 @@ public sealed partial class MainWindow : Window
 
         _exitConfirmed = true;
         Close();
+    }
+
+    // Only while a query tab is active (the designer and the plan have their own Ctrl+S).
+    private void RunFileCommand(Func<QueryTabViewModel, IAsyncRelayCommand> pick)
+    {
+        if (!NoQueryTabShown() && _tabs?.Selected?.Source is QueryTabViewModel query && pick(query) is { } command && command.CanExecute(null))
+            command.Execute(null);
+    }
+
+    private bool NoQueryTabShown() => PlanArea.IsVisible || CompareArea.IsVisible || MonitorArea.IsVisible || SecurityArea.IsVisible || _tabs?.Selected?.Source is not QueryTabViewModel;
+
+    private void RebuildRecentMenu(WorkspaceViewModel workspace)
+    {
+        RecentMenuItem.Items.Clear();
+        foreach (var path in workspace.RecentFiles)
+        {
+            var item = new MenuItem { Header = path };
+            item.Click += (_, _) => workspace.OpenRecentFileCommand.Execute(path);
+            RecentMenuItem.Items.Add(item);
+        }
+
+        if (RecentMenuItem.Items.Count == 0)
+            RecentMenuItem.Items.Add(new MenuItem { Header = UiText.Get("menu.noRecent"), IsEnabled = false });
     }
 
     // Only while a query tab is active (a plan tab or the designer has no transaction group).
@@ -121,6 +148,8 @@ public sealed partial class MainWindow : Window
         ActiveTabView.EditorFontSize = _settings.EditorFontSize;
         AttachUpdates(services.Updates, services.About);
         InitializeMacMenu();
+        services.Workspace.RecentFiles.CollectionChanged += (_, _) => RebuildRecentMenu(services.Workspace);
+        RebuildRecentMenu(services.Workspace);
         AttachPalette(services.Workspace);
         AttachHome(services.Workspace, loading ?? Task.CompletedTask);
     }

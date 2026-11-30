@@ -170,6 +170,7 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
     public async Task InitializeHomeAsync(CancellationToken ct)
     {
         await Home.InitializeAsync(ct);
+        await LoadRecentFilesAsync(ct);
         IsHomeVisible = Home.ShowAtStartup && HasNothingOpen();
     }
 
@@ -202,6 +203,12 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
     /// <returns><see langword="false"/> when the user went back or a commit or rollback failed, <see langword="true"/> when the application may exit.</returns>
     public async ValueTask<bool> PrepareExitAsync(CancellationToken ct)
     {
+        foreach (var tab in Tabs.Where(t => t.FilePath is not null).ToList())
+        {
+            if (!await ResolveUnsavedFileAsync(tab))
+                return false;
+        }
+
         foreach (var session in AllSessions().ToList())
         {
             if (!await TransactionPrompt.ResolveAsync(session, _dialogs, _history, "tx.ask.exit", ct))
@@ -570,7 +577,12 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
         OnPropertyChanged(nameof(ActiveEnvironment));
     }
 
-    partial void OnActiveTabChanged(QueryTabViewModel? value) => ShowTabIfAny(value);
+    partial void OnActiveTabChanged(QueryTabViewModel? value)
+    {
+        ShowTabIfAny(value);
+        if (value?.FilePath is not null)
+            _ = value.CheckDiskAsync(CancellationToken.None);
+    }
 
     partial void OnActiveDesignerChanged(TableDesignerViewModel? value) => ShowTabIfAny(value);
 
@@ -625,6 +637,12 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
     {
         if (ActiveSession?.Root is not { } session)
             return;
+        foreach (var tab in Tabs.Where(t => t.Session.Root == session && t.FilePath is not null).ToList())
+        {
+            if (!await ResolveUnsavedFileAsync(tab))
+                return;
+        }
+
         foreach (var opened in session.OpenedDatabases.Prepend(session).ToList())
         {
             if (!await TransactionPrompt.ResolveAsync(opened, _dialogs, _history, "tx.ask.disconnect", CancellationToken.None))
@@ -636,6 +654,7 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
             Tabs.Remove(tab);
             tab.CancelPendingDiagnostics();
             tab.StopAutoRefresh();
+            tab.ReleaseFile();
             RemovePlansOf(tab);
         }
         foreach (var designer in Designers.Where(d => d.Session.Root == session).ToList())
@@ -670,7 +689,7 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
     {
         if (tab is null || !Tabs.Contains(tab))
             return;
-        if (tab.IsModified && !await _dialogs.ConfirmAsync(UiText.Get("workspace.closeTab"), UiText.Format("workspace.closeTabConfirm", tab.Title)))
+        if (tab.FilePath is not null ? !await ResolveUnsavedFileAsync(tab) : tab.IsModified && !await _dialogs.ConfirmAsync(UiText.Get("workspace.closeTab"), UiText.Format("workspace.closeTabConfirm", tab.Title)))
             return;
         if (tab.HasPendingChanges && !await _dialogs.ConfirmAsync(UiText.Get("workspace.closeTab"), UiText.Get("workspace.discardGridChanges")))
             return;
@@ -681,6 +700,7 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
         Tabs.RemoveAt(index);
         tab.CancelPendingDiagnostics();
         tab.StopAutoRefresh();
+        tab.ReleaseFile();
         RemovePlansOf(tab);
         if (ActiveTab == tab)
             ActiveTab = Tabs.Count == 0 ? null : Tabs[Math.Min(index, Tabs.Count - 1)];
@@ -1015,6 +1035,7 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
                 ? UiText.Format("tab.query", _tabCounters[session])
                 : UiText.Format("tab.queryOn", _tabCounters[session], session.Profile.Name, session.Profile.Database),
         };
+        tab.FileSaved += OnFileSaved;
         tab.ScriptRequested += script => AddTab(session, script);
         tab.PlanReady += OpenPlan;
         tab.RenameRequested += target => _ = RenameOnAsync(session, target);

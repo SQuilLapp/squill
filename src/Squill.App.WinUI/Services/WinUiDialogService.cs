@@ -39,6 +39,38 @@ internal sealed class WinUiDialogService : IDialogService
             : Squill.Presentation.Safety.TransactionChoice.Cancel;
 
     /// <inheritdoc />
+    public async ValueTask<SaveChoice> AskSaveChangesAsync(string fileName)
+    {
+        if (_window?.Content?.XamlRoot is not { } root)
+            return SaveChoice.Cancel;
+        var dialog = new ContentDialog
+        {
+            XamlRoot = root,
+            Title = UiText.Get("file.saveChangesTitle"),
+            Content = new TextBlock { Text = UiText.Format("file.saveChanges", fileName), TextWrapping = TextWrapping.Wrap },
+            PrimaryButtonText = UiText.Get("file.save"),
+            SecondaryButtonText = UiText.Get("file.dontSave"),
+            CloseButtonText = UiText.Get("dialog.cancel"),
+            DefaultButton = ContentDialogButton.Primary,
+            RequestedTheme = ((FrameworkElement)_window.Content).ActualTheme,
+        };
+        await Gate.WaitAsync();
+        try
+        {
+            return await dialog.ShowAsync() switch
+            {
+                ContentDialogResult.Primary => SaveChoice.Save,
+                ContentDialogResult.Secondary => SaveChoice.DontSave,
+                _ => SaveChoice.Cancel,
+            };
+        }
+        finally
+        {
+            Gate.Release();
+        }
+    }
+
+    /// <inheritdoc />
     public async ValueTask<ScriptErrorChoice> AskScriptErrorAsync(string statement, string message) =>
         _window?.Content is FrameworkElement { XamlRoot: not null } root
             ? await Views.ScriptErrorDialog.ShowAsync(root, statement, message)

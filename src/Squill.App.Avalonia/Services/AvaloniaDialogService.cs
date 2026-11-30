@@ -35,6 +35,46 @@ internal sealed class AvaloniaDialogService : IDialogService
         Owner is { } owner ? await Views.TransactionAskWindow.ShowAsync(owner, request) : Squill.Presentation.Safety.TransactionChoice.Cancel;
 
     /// <inheritdoc />
+    public async ValueTask<SaveChoice> AskSaveChangesAsync(string fileName)
+    {
+        if (Owner is not { } owner)
+            return SaveChoice.Cancel;
+        var window = new Window
+        {
+            Title = UiText.Get("file.saveChangesTitle"),
+            Width = 520,
+            SizeToContent = SizeToContent.Height,
+            CanResize = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+        };
+        var choice = SaveChoice.Cancel;
+        Button Make(string key, SaveChoice result)
+        {
+            var button = new Button { Content = UiText.Get(key) };
+            button.Click += (_, _) =>
+            {
+                choice = result;
+                window.Close();
+            };
+            return button;
+        }
+
+        var save = Make("file.save", SaveChoice.Save);
+        save.IsDefault = true;
+        var cancel = Make("dialog.cancel", SaveChoice.Cancel);
+        cancel.IsCancel = true;
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { save, Make("file.dontSave", SaveChoice.DontSave), cancel } };
+        window.Content = new StackPanel
+        {
+            Margin = new Thickness(16),
+            Spacing = 12,
+            Children = { new TextBlock { Text = UiText.Format("file.saveChanges", fileName), TextWrapping = global::Avalonia.Media.TextWrapping.Wrap }, row },
+        };
+        await window.ShowDialog(owner);
+        return choice;
+    }
+
+    /// <inheritdoc />
     public async ValueTask<Squill.Presentation.Query.ScriptErrorChoice> AskScriptErrorAsync(string statement, string message) =>
         Owner is { } owner ? await Views.ScriptErrorWindow.ShowAsync(owner, statement, message) : Squill.Presentation.Query.ScriptErrorChoice.Stop;
 

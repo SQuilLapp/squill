@@ -298,10 +298,26 @@ public sealed partial class MainWindow : Window
 
     private void OnNewTableClicked(object sender, RoutedEventArgs e) => Workspace.NewTableCommand.Execute(null);
 
+    private void OnOpenScriptClicked(object sender, RoutedEventArgs e) => Workspace.OpenScriptCommand.Execute(null);
+
+    private void OnSaveClicked(object sender, RoutedEventArgs e) => Workspace.ActiveTab?.SaveCommand.Execute(null);
+
+    private void OnSaveAsClicked(object sender, RoutedEventArgs e) => Workspace.ActiveTab?.SaveAsCommand.Execute(null);
+
+    private void OnOpenScriptAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) => Accelerate(args, () => OnOpenScriptClicked(sender, null!));
+
+    private void OnSaveAsAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (ActiveTabView.Visibility == Visibility.Visible)
+            Accelerate(args, () => OnSaveAsClicked(sender, null!));
+    }
+
     private void OnApplyDesignerAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
         if (DesignerArea.Visibility == Visibility.Visible)
             Accelerate(args, () => Workspace.ActiveDesigner?.ApplyCommand.Execute(null));
+        else if (ActiveTabView.Visibility == Visibility.Visible)
+            Accelerate(args, () => OnSaveClicked(sender, null!));
     }
 
     private void OnRunClicked(object sender, RoutedEventArgs e) => Workspace.ActiveTab?.RunCommand.Execute(null);
@@ -368,7 +384,7 @@ public sealed partial class MainWindow : Window
     // An open transaction needs an answer before the window goes away: cancel this close, ask, and close again once the user decided.
     private async void OnAppWindowClosing(Microsoft.UI.Windowing.AppWindow sender, Microsoft.UI.Windowing.AppWindowClosingEventArgs args)
     {
-        if (_closeConfirmed || _workspace is not { HasOpenTransaction: true } workspace)
+        if (_closeConfirmed || _workspace is not { NeedsExitQuestion: true } workspace)
             return;
         args.Cancel = true;
         if (_askingToClose)

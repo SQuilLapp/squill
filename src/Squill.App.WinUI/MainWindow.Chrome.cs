@@ -162,6 +162,11 @@ public sealed partial class MainWindow
             Item("menu.newTab", () => Workspace.NewTabCommand, null, OnNewTabClicked, VirtualKey.T, VirtualKeyModifiers.Control),
             Item("menu.closeTab", () => Workspace.CloseTabCommand, () => Workspace.ActiveTab, OnCloseTabClicked, VirtualKey.W, VirtualKeyModifiers.Control),
             new MenuFlyoutSeparator(),
+            Item("menu.openScript", () => Workspace.OpenScriptCommand, null, OnOpenScriptClicked, VirtualKey.O, VirtualKeyModifiers.Control),
+            _recentMenu,
+            Item("menu.save", () => Workspace.ActiveTab?.SaveCommand, null, OnSaveClicked, VirtualKey.S, VirtualKeyModifiers.Control),
+            Item("menu.saveAs", () => Workspace.ActiveTab?.SaveAsCommand, null, OnSaveAsClicked, VirtualKey.S, VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift),
+            new MenuFlyoutSeparator(),
             Plain("menu.settings", OnSettingsClicked, (VirtualKey)188, VirtualKeyModifiers.Control),
             Plain("menu.openDataFolder", OnOpenDataFolder)));
         MainMenu.Items.Add(Menu("menu.edit", Disabled("menu.undo"), Disabled("menu.redo")));
@@ -182,6 +187,8 @@ public sealed partial class MainWindow
     }
 
     private MenuBarItem ToolsMenu { get; set; } = null!;
+
+    private readonly MenuFlyoutSubItem _recentMenu = new() { Text = UiText.Get("menu.openRecent") };
 
     private MenuFlyoutItem? _compareItem;
 
@@ -303,9 +310,25 @@ public sealed partial class MainWindow
             ToolTipService.SetToolTip(_securityItem, _securityItem.IsEnabled ? null : Workspace.SecurityDisabledReason);
     }
 
+    private void RebuildRecentMenu()
+    {
+        _recentMenu.Items.Clear();
+        foreach (var path in Workspace.RecentFiles)
+        {
+            var item = new MenuFlyoutItem { Text = path };
+            item.Click += (_, _) => Workspace.OpenRecentFileCommand.Execute(path);
+            _recentMenu.Items.Add(item);
+        }
+
+        if (_recentMenu.Items.Count == 0)
+            _recentMenu.Items.Add(Disabled("menu.noRecent"));
+    }
+
     private void AttachMenu(WorkspaceViewModel workspace)
     {
         workspace.PropertyChanged += (_, _) => WatchMenuTab();
+        workspace.RecentFiles.CollectionChanged += (_, _) => RebuildRecentMenu();
+        RebuildRecentMenu();
         workspace.OpenDiagramCommand.CanExecuteChanged += (_, _) => SyncMenu();
         workspace.NewTableCommand.CanExecuteChanged += (_, _) => SyncMenu();
         workspace.OpenSchemaCompareCommand.CanExecuteChanged += (_, _) => SyncMenu();

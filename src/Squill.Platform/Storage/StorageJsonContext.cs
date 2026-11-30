@@ -9,6 +9,7 @@ namespace Squill.Platform.Storage;
 [JsonSerializable(typeof(List<HistoryEntry>))]
 [JsonSerializable(typeof(List<Snippet>))]
 [JsonSerializable(typeof(List<Squill.Platform.Profiles.RecentConnection>))]
+[JsonSerializable(typeof(List<Squill.Platform.Files.RecentFile>))]
 [JsonSerializable(typeof(DiagramLayout))]
 [JsonSerializable(typeof(TableFilter))]
 [JsonSerializable(typeof(List<Squill.Platform.Ssh.KnownHostEntry>))]
