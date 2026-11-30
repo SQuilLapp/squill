@@ -38,7 +38,12 @@ internal static class DdlWriter
 
     /// <summary>Builds the CREATE INDEX statement.</summary>
     public static string CreateIndex(string? schema, string qualifiedTable, IndexDesign i, DatabaseDialect d) =>
-        $"CREATE {(i.IsUnique ? "UNIQUE " : "")}INDEX {IndexName(schema, i.Name, d)} ON {qualifiedTable} ({Columns(i.Columns, d)})";
+        $"CREATE {(i.IsUnique ? "UNIQUE " : "")}INDEX {IndexName(schema, i.Name, d)} ON {OnTable(qualifiedTable, d)} ({Columns(i.Columns, d)})";
+
+    // SQLite takes the schema from the index name and rejects a qualified table after ON.
+    // shortcut: splits at the first quoted dot, so a schema name that contains a dot breaks it; pass the parts when such schemas must be supported.
+    private static string OnTable(string qualifiedTable, DatabaseDialect d) =>
+        d == DatabaseDialect.Sqlite && qualifiedTable.IndexOf("\".\"", StringComparison.Ordinal) is var dot and >= 0 ? qualifiedTable[(dot + 2)..] : qualifiedTable;
 
     /// <summary>Builds the <c>CONSTRAINT ... FOREIGN KEY</c> clause.</summary>
     public static string ForeignKey(ForeignKeyDesign f, DatabaseDialect d) =>

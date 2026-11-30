@@ -23,6 +23,7 @@
     <Compile Include="../Shared/MigrationRoundTripScenario.cs" Link="MigrationRoundTripScenario.cs" />
     <Compile Include="../Shared/DropTablesScenario.cs" Link="DropTablesScenario.cs" />
     <Compile Include="../Shared/SchemaCompareFlowScenario.cs" Link="SchemaCompareFlowScenario.cs" />
+    <Compile Include="../Shared/SchemaDumpFlowScenario.cs" Link="SchemaDumpFlowScenario.cs" />
     <Compile Include="../Shared/GridEditScenario.cs" Link="GridEditScenario.cs" />
     <Compile Include="../Shared/ImportScenario.cs" Link="ImportScenario.cs" />
     <Compile Include="../Shared/ImpactEstimateScenario.cs" Link="ImpactEstimateScenario.cs" />

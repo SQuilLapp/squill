@@ -93,7 +93,12 @@ public static class DataSyncScriptBuilder
         return new MigrationScript(sb.ToString(), deletes.Count + updates.Count + inserts.Count, []);
     }
 
-    private static string Literal(object? value, DatabaseDialect dialect)
+    /// <summary>Formats a value as an inline SQL literal of the dialect.</summary>
+    /// <param name="value">The value; <see langword="null"/> is <c>NULL</c>.</param>
+    /// <param name="dialect">The target engine.</param>
+    /// <returns>The literal text.</returns>
+    /// <exception cref="InvalidOperationException">The value is larger than <see cref="MaxLiteralSize"/>.</exception>
+    public static string Literal(object? value, DatabaseDialect dialect)
     {
         var inv = CultureInfo.InvariantCulture;
         switch (value)
