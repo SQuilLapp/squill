@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.Input;
 using Squill.Platform.Files;
 using Squill.Presentation.Localization;
+using Squill.Presentation.Palette;
 using Squill.Presentation.Query;
 
 namespace Squill.Presentation.Workspace;
@@ -13,6 +14,44 @@ public sealed partial class WorkspaceViewModel
 
     /// <summary>Gets or sets the store of recent script files; <see langword="null"/> keeps no list.</summary>
     public IRecentFilesStore? RecentFilesStore { get; set; }
+
+    /// <summary>Gets or sets where the line bookmarks of script files are kept; <see langword="null"/> keeps them in memory.</summary>
+    public IBookmarkStore? BookmarkStore { get; set; }
+
+    /// <summary>Opens the palette on the bookmarks of the active script (<c>Shift+F11</c>); choosing a row moves the caret there.</summary>
+    [RelayCommand]
+    private void ShowBookmarks()
+    {
+        Palette.Open();
+        Palette.Text = UiText.Get("bookmark.search");
+    }
+
+    /// <summary>Lists the bookmarks of the active tab as palette rows that match a typed term.</summary>
+    /// <param name="term">The typed text; empty returns nothing, so bookmarks never crowd the plain action list.</param>
+    /// <returns>One row per matching bookmark, in line order.</returns>
+    internal IReadOnlyList<PaletteItem> BookmarkItems(string term)
+    {
+        if (term.Length == 0 || ActiveTab is not { Bookmarks.Count: > 0 } tab)
+            return [];
+        List<PaletteItem> items = [];
+        foreach (var line in tab.Bookmarks)
+        {
+            var title = UiText.Format("bookmark.row", line, tab.LineText(line));
+            if (FuzzyMatcher.Match(title, term) is { } match)
+            {
+                var target = line;
+                items.Add(new PaletteItem(
+                    PaletteItemKind.Action, title, UiText.Get("menu.query"), null, null, null, "action",
+                    match.Ranges, true, match.Score, (_, _) =>
+                    {
+                        tab.GoToLine(target);
+                        return ValueTask.CompletedTask;
+                    }));
+            }
+        }
+
+        return items;
+    }
 
     /// <summary>Gets the paths of the recent script files, newest first, for the File menu and the home page.</summary>
     public ObservableCollection<string> RecentFiles { get; } = [];

@@ -14,6 +14,8 @@ namespace Squill.Platform.Settings;
 /// <param name="HomeTipIndex">Index of the tip shown on the home page.</param>
 /// <param name="HomeTipsHidden">Whether the home page tips are hidden.</param>
 /// <param name="ScriptErrorPolicy">What running a whole script does when a statement fails; the starting value of each query tab.</param>
+/// <param name="ScriptFolders">The script folders of the Files panel; <see langword="null"/> until the panel was first used, so the default folder is created once.</param>
+/// <param name="FavoriteScripts">The files and folders pinned at the top of the Files panel.</param>
 public sealed record AppSettings(
     ThemeMode Theme,
     double EditorFontSize,
@@ -25,7 +27,9 @@ public sealed record AppSettings(
     bool ShowHomeAtStartup = true,
     int HomeTipIndex = 0,
     bool HomeTipsHidden = false,
-    ScriptRunPolicy ScriptErrorPolicy = ScriptRunPolicy.Stop)
+    ScriptRunPolicy ScriptErrorPolicy = ScriptRunPolicy.Stop,
+    IReadOnlyList<string>? ScriptFolders = null,
+    IReadOnlyList<string>? FavoriteScripts = null)
 {
     /// <summary>Gets the settings used when nothing has been saved.</summary>
     public static AppSettings Default { get; } = new(ThemeMode.System, 13, 1_000_000, KeywordCase.Upper);

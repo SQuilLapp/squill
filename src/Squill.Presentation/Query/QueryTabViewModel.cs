@@ -99,6 +99,7 @@ public sealed partial class QueryTabViewModel : ViewModelBase
         _dialogs = dialogs;
         _time = time ?? TimeProvider.System;
         _baselineText = editor.Text;
+        _bookmarkText = editor.Text;
 
         _ = LoadKeywordCaseAsync();
         _keywordCaseLoadedAt = _time.GetUtcNow();
@@ -108,6 +109,7 @@ public sealed partial class QueryTabViewModel : ViewModelBase
         editor.TextChanged += (_, _) =>
         {
             _textVersion++;
+            ShiftBookmarks();
             UpdateDiagnosticsDebounced();
             RefreshPlanState();
         };

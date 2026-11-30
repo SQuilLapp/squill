@@ -14,6 +14,9 @@ public sealed class PaletteActionRegistry
     /// <summary>Gets the registered actions in registration order.</summary>
     public IReadOnlyList<PaletteAction> All => _actions;
 
+    /// <summary>Gets or sets a source of rows computed from the typed term (the bookmarks of the active script); its rows join the matching actions.</summary>
+    public Func<string, IReadOnlyList<PaletteItem>>? ExtraItems { get; set; }
+
     /// <summary>Registers an action.</summary>
     /// <param name="action">The action to add.</param>
     /// <exception cref="ArgumentException">An action with the same id is already registered.</exception>
@@ -50,6 +53,8 @@ public sealed class PaletteActionRegistry
                 (_, ct) => enabled && action.CanRun() ? run(ct) : ValueTask.CompletedTask));
         }
 
+        if (ExtraItems?.Invoke(term) is { Count: > 0 } extra)
+            found.AddRange(extra);
         if (term.Length == 0)
             return found;
         return [.. found.OrderByDescending(i => i.IsEnabled).ThenByDescending(i => i.Score).ThenBy(i => i.Title.Length)];
@@ -80,6 +85,11 @@ public sealed class PaletteActionRegistry
         OnTab("query.goToDefinition", null, "action", _ => true, t => Do(() => t.GoToDefinitionCommand.Execute(null)));
         OnTab("query.goToDefinitionInDesigner", null, "action", _ => true, t => Do(() => t.GoToDefinitionInDesignerCommand.Execute(null)));
         OnTab("query.findUsages", null, "action", _ => true, t => Do(() => t.FindUsagesCommand.Execute(null)));
+        OnTab("query.toggleBookmark", "F11", "action", _ => true, t => Do(() => t.ToggleBookmarkCommand.Execute(null)));
+        OnTab("query.nextBookmark", null, "action", t => t.Bookmarks.Count > 0, t => Do(() => t.NextBookmarkCommand.Execute(null)));
+        OnTab("query.previousBookmark", null, "action", t => t.Bookmarks.Count > 0, t => Do(() => t.PreviousBookmarkCommand.Execute(null)));
+        OnTab("query.bookmarks", "Shift+F11", "action", t => t.Bookmarks.Count > 0, _ => Do(() => workspace.ShowBookmarksCommand.Execute(null)));
+        registry.ExtraItems = workspace.BookmarkItems;
         OnTab("query.commit", null, "check", t => t.CanCommit, t => t.CommitCommand.ExecuteAsync(null));
         OnTab("query.rollback", null, "action", t => t.CanRollback, t => t.RollbackCommand.ExecuteAsync(null));
         registry.Add(new PaletteAction(

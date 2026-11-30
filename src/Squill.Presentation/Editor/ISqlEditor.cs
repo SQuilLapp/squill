@@ -44,6 +44,12 @@ public interface ISqlEditor
     {
     }
 
+    /// <summary>Marks the bookmarked lines in the gutter; the default does nothing until the head draws them.</summary>
+    /// <param name="lines">The 1-based bookmarked lines, ascending.</param>
+    void SetBookmarks(IReadOnlyList<int> lines)
+    {
+    }
+
     /// <summary>Moves keyboard focus to the editor.</summary>
     void FocusEditor();
 }

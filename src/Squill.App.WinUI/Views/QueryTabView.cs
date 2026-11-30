@@ -663,7 +663,7 @@ public sealed partial class QueryTabView : UserControl
 
     private void OnEditorPreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (_tab is null || e.Key is not (VirtualKey.Enter or VirtualKey.F5 or VirtualKey.F12 or VirtualKey.F7 or VirtualKey.F6 or VirtualKey.B or VirtualKey.Escape))
+        if (_tab is null || e.Key is not (VirtualKey.Enter or VirtualKey.F5 or VirtualKey.F12 or VirtualKey.F11 or VirtualKey.F7 or VirtualKey.F6 or VirtualKey.B or VirtualKey.Escape))
             return;
         var down = Windows.UI.Core.CoreVirtualKeyStates.Down;
         var ctrl = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(down);
@@ -678,6 +678,13 @@ public sealed partial class QueryTabView : UserControl
         if (e.Key == VirtualKey.F12 && !ctrl && !alt)
         {
             (shift ? _tab.FindUsagesCommand : _tab.GoToDefinitionCommand).Execute(null);
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == VirtualKey.F11 && !ctrl && !alt)
+        {
+            (shift ? _tab.ShowBookmarksCommand : _tab.ToggleBookmarkCommand).Execute(null);
             e.Handled = true;
             return;
         }

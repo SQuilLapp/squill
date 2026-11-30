@@ -45,6 +45,7 @@ public sealed partial class QueryTabViewModel
         var file = await ScriptFileIo.ReadAsync(path, ct);
         _editor.Text = file.Text;
         Bind(path, file.Text, file.LineEnding);
+        await LoadBookmarksAsync(path, ct);
         FileSaved?.Invoke(path);
     }
 
@@ -74,6 +75,7 @@ public sealed partial class QueryTabViewModel
         }
 
         Bind(path, text, _lineEnding);
+        PersistBookmarks();
         FileSaved?.Invoke(path);
         return true;
     }

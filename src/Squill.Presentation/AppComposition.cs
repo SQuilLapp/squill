@@ -44,6 +44,7 @@ public interface IPlatformServices
 /// <param name="Workspace">The shell view-model.</param>
 /// <param name="History">The query history panel.</param>
 /// <param name="Snippets">The snippets panel.</param>
+/// <param name="Files">The Files panel (script folders, favorites).</param>
 /// <param name="Settings">The settings, including the theme.</param>
 /// <param name="RunKind">How this start relates to the previous one (first run, updated, downgraded or same).</param>
 /// <param name="Updates">The update flow shared by the banner, the dialog and the About view.</param>
@@ -52,6 +53,7 @@ public sealed record AppServices(
     WorkspaceViewModel Workspace,
     HistoryViewModel History,
     SnippetsViewModel Snippets,
+    FilesPanelViewModel Files,
     SettingsViewModel Settings,
     RunKind RunKind,
     UpdateViewModel Updates,
@@ -106,6 +108,7 @@ public static class AppComposition
             platform.Dispatcher,
             settings);
         workspace.RecentFilesStore = new Squill.Platform.Files.JsonRecentFilesStore(paths);
+        workspace.BookmarkStore = new Squill.Platform.Files.JsonBookmarkStore(paths);
         updates.ConfirmRestartAsync = workspace.ConfirmCloseAsync;
         var snippetStore = new JsonSnippetStore(paths);
         workspace.SnippetStore = snippetStore;
@@ -113,6 +116,7 @@ public static class AppComposition
             workspace,
             new HistoryViewModel(history, workspace, platform.Dialogs),
             new SnippetsViewModel(snippetStore, workspace, platform.Dialogs),
+            new FilesPanelViewModel(settings, new Squill.Platform.Files.OsFileShell(), workspace, platform.Dialogs, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "SQuilL scripts")),
             new SettingsViewModel(settings),
             runKind,
             updates,

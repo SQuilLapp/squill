@@ -87,6 +87,7 @@ public sealed partial class QueryTabView : UserControl
             Key.F12 when !ctrl && !alt => shift ? tab.FindUsagesCommand : tab.GoToDefinitionCommand,
             Key.F7 when alt && !ctrl && !shift => tab.FindUsagesCommand,
             Key.F6 when shift && !ctrl && !alt => tab.RenameCommand,
+            Key.F11 when !ctrl && !alt => shift ? tab.ShowBookmarksCommand : tab.ToggleBookmarkCommand,
             Key.B when ctrl && shift && !alt => tab.GoToDefinitionInDesignerCommand,
             _ => null,
         };

@@ -96,6 +96,7 @@ src/Squill.OracleBridge/OracleSession.cs|Unknown operation '{request.Op}'.|bridg
 src/Squill.OracleBridge/OracleSession.cs|begin dbms_output.enable(null); end;|PL/SQL sent to the server, not UI text
 src/Squill.OracleBridge/OracleSession.cs|begin dbms_output.get_line(:line, :status); end;|PL/SQL sent to the server, not UI text
 src/Squill.OracleBridge/OracleSession.cs|select dbms_transaction.local_transaction_id from dual|SQL sent to the server, not UI text
+src/Squill.Presentation/AppComposition.cs|SQuilL scripts|default folder name on disk, not display text
 src/Squill.Presentation/Designer/TableDesignerViewModel.cs|The foreign key '{fk.Name}' references the missing table '{fk.ReferencedTable}'.|English fallback of a coded issue, rendered through issue.design.foreignKeyTableMissing
 src/Squill.Presentation/Designer/TableDesignerViewModel.cs|Trigger '{name}' may use the column '{column}'.|English fallback of a coded issue, rendered through issue.design.triggerMentionsColumn
 src/Squill.Presentation/Designer/TableDesignerViewModel.cs|Views depending on this table are not recreated.|English fallback of a coded issue, rendered through issue.design.viewsNotRecreated

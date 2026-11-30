@@ -250,6 +250,8 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
         List<IRenameSource> sources = [new OpenTabsRenameSource([.. Tabs.Where(t => t.Session == session)])];
         if (SnippetStore is { } store)
             sources.Add(new SnippetsRenameSource(store));
+        if ((await _settings.LoadAsync(CancellationToken.None)).ScriptFolders is { Count: > 0 } folders)
+            sources.Add(new ScriptFilesRenameSource(folders, [.. Tabs]));
         await _dialogs.ShowRenameAsync(new RenameRefactoringViewModel(session, target, sources, _dialogs));
     }
 
@@ -1035,6 +1037,8 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
                 ? UiText.Format("tab.query", _tabCounters[session])
                 : UiText.Format("tab.queryOn", _tabCounters[session], session.Profile.Name, session.Profile.Database),
         };
+        tab.BookmarkStore = BookmarkStore;
+        tab.BookmarksRequested += () => ShowBookmarksCommand.Execute(null);
         tab.FileSaved += OnFileSaved;
         tab.ScriptRequested += script => AddTab(session, script);
         tab.PlanReady += OpenPlan;
