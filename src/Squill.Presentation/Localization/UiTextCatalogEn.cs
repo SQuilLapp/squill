@@ -867,6 +867,7 @@ internal static class UiTextCatalogEn
         ("prod.message.schema", "The schema of {0} will be changed."),
         ("prod.confirm.write", "Write"),
         ("prod.confirm.apply", "Apply"),
+("rename.scope.database", "Database object"), ("rename.scope.tabs", "Open query tabs"), ("rename.scope.snippets", "Snippets"), ("rename.error.empty", "The new name is empty."), ("rename.error.same", "The new name is the current one."), ("rename.error.exists", "{0} already exists."), ("rename.error.noDdl", "This object cannot be renamed in the database."), ("rename.failed", "Rename failed"), ("rename.title", "Rename {0}"), ("rename.summary", "Renamed: {0} statement(s), {1} text(s) edited, {2} occurrence(s) skipped."),
         ("tx.ask.closeTab", "Close the last tab of the connection?"),
         ("tx.ask.disconnect", "Disconnect?"),
         ("tx.ask.switchMode", "Switch back to auto-commit?"),

@@ -463,7 +463,7 @@ Depends on: <card ids, ranges allowed>
 | [P21-24](phase-21/P21-24-winui-definition-and-usages.md) | WinUI: F12, Ctrl+click and usage highlights in the LoomEditor | P21-23 | done |
 | [P21-25](phase-21/P21-25-avalonia-definition-and-usages.md) | Avalonia: F12, Ctrl+click and usage highlights | P21-23, P21-24 | done |
 | [P21-26](phase-21/P21-26-sql-rename-plan.md) | Sql: rename plan for a table or a column in a script text | P21-22 | done |
-| [P21-27](phase-21/P21-27-presentation-rename-refactoring.md) | Presentation: rename refactoring across open editors and snippets, with the DDL | P21-26 | todo |
+| [P21-27](phase-21/P21-27-presentation-rename-refactoring.md) | Presentation: rename refactoring across open editors and snippets, with the DDL | P21-26 | done |
 | [P21-28](phase-21/P21-28-heads-rename-preview.md) | WinUI and Avalonia: the rename dialog with its preview | P21-27 | todo |
 | [P21-29](phase-21/P21-29-template-variables.md) | Query parameters: `${name}` text variables and values kept across tabs | none | todo |
 | [P21-30](phase-21/P21-30-presentation-script-run-report.md) | Presentation: script run report, error position and stop / continue policy | none | todo |
