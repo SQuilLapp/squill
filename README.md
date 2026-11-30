@@ -40,6 +40,8 @@ SQL completion (phase 14): after `JOIN` the popup offers each table with its ali
 
 Go to definition and find usages (query tab, both heads): `F12` (or `Ctrl+click`) moves the caret to the declaration of the alias, CTE or column under it, or selects the table in the explorer; `Ctrl+Shift+B` opens the table in the designer; `Shift+F12` or `Alt+F7` highlights every usage in the editor and lists them in a message result; `Esc` clears the highlights. The same actions are in the command palette.
 
+Query parameters (both heads): `:name`, `@name` and `$name` are bound values, `${name}` is a text variable inserted as typed (not quoted; a value with `;` or a line break is refused). The panel under the editor asks the values before the run, shows a `text` badge on variables and a type hint (text, number, date, bool) on parameters that only checks the input; the last values are kept for the connection, shared by its tabs, until it is closed.
+
 Rename a table or column (both heads): `Rename...` on a table or column in the explorer, `Shift+F6` in the query tab (name under the caret) or in the table designer (selected column). A dialog shows the DDL and, for each open query tab and saved snippet, the lines before and after; `Enter` in the name box only refreshes the preview, `Rename` applies it (production confirmation included) and the tabs are edited as one undo step.
 
 ## Execution plan

@@ -227,6 +227,23 @@ public sealed class EditorToolbarTests
     });
 
     [Fact]
+    public Task ParametersPanel_TextVariableRow_ShowsTheBadgeAndNoTypeCombo() => WithViewAsync(async (view, tab) =>
+    {
+        ((AvaloniaSqlEditor)tab.Editor).Text = "select * from ${t} where a = :b";
+        var run = tab.RunCommand.ExecuteAsync(null);
+        for (var i = 0; i < 100 && !tab.IsParametersPanelOpen; i++)
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        Dispatcher.UIThread.RunJobs();
+        var rows = view.FindControl<ItemsControl>("ParameterRows")!;
+        Assert.Equal(2, tab.ParameterRows.Count);
+        Assert.Contains(rows.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "${t}");
+        Assert.Contains(rows.GetVisualDescendants().OfType<TextBlock>(), t => t.IsVisible && t.Text == UiText.Get("editor.textVariable"));
+        Assert.Single(rows.GetVisualDescendants().OfType<ComboBox>(), c => c.IsVisible);
+        view.FindControl<Button>("IgnoreParametersButton")!.Command!.Execute(null);
+        await run;
+    });
+
+    [Fact]
     public void HistoryDetail_ShowsTimeDurationAndKnownRowCount()
     {
         using var language = UiText.Override(UiLanguage.French);

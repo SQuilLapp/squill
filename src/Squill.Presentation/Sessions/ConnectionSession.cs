@@ -46,6 +46,9 @@ public sealed class ConnectionSession : IAsyncDisposable
     /// <summary>Gets the transaction of this session, shared by every tab that uses its connection.</summary>
     public SessionTransaction Transaction { get; }
 
+    /// <summary>Gets the last query parameter values typed on this connection, keyed by name (<c>${name}</c> for text variables), shared by its tabs and kept until the session closes.</summary>
+    public Dictionary<string, Query.ParameterValue> ParameterValues { get; } = [];
+
     /// <summary>Gets the open database connection.</summary>
     public IDatabaseConnection Connection { get; }
 

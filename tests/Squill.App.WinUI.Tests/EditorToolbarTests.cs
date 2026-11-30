@@ -26,6 +26,18 @@ public class EditorToolbarTests
     }
 
     [Fact]
+    public void ParameterRow_text_variable_shows_a_badge_and_refuses_a_semicolon()
+    {
+        var row = new ParameterRowViewModel("${t}", "a; b", false);
+
+        Assert.True(row.IsVariable);
+        Assert.Equal(UiText.Get("editor.textVariable"), row.Badge);
+        Assert.Equal(UiText.Get("editor.variableUnsafe"), row.Error);
+        row.Text = "main.t";
+        Assert.Null(row.Error);
+    }
+
+    [Fact]
     public void HistoryDetail_shows_time_duration_and_known_row_count()
     {
         using var language = UiText.Override(UiLanguage.French);

@@ -43,7 +43,6 @@ public sealed partial class QueryTabViewModel : ViewModelBase
     private readonly TimeProvider _time;
     private KeywordCase _keywordCase = KeywordCase.Upper;
     private DateTimeOffset _keywordCaseLoadedAt;
-    private readonly Dictionary<string, ParameterValue> _lastValues = [];
     private Action? _cancel;
     private string _baselineText;
     private PlanTabViewModel? _planTab;
@@ -373,6 +372,7 @@ public sealed partial class QueryTabViewModel : ViewModelBase
             var values = await PromptValuesAsync([original], cts.Token);
             if (values is null)
                 throw new OperationCanceledException();
+            original = ExpandVariables([original], values)[0];
             var sql = ParameterScanner.Rewrite(original, dialect);
             List<QueryParameter> parameters = [];
             foreach (var name in ParameterScanner.Scan(original, dialect))
@@ -462,6 +462,7 @@ public sealed partial class QueryTabViewModel : ViewModelBase
             var values = await PromptValuesAsync(statements, cts.Token);
             if (values is null)
                 throw new OperationCanceledException();
+            statements = ExpandVariables(statements, values);
             if (await ConfirmRunAsync(statements, values, cts.Token) is not { } switchToManual)
                 throw new OperationCanceledException();
             if (switchToManual)

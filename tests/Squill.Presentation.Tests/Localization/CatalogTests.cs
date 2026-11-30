@@ -73,6 +73,7 @@ public sealed partial class CatalogTests
         "status.encoding", // UTF-8
         "editor.script", // same word
         "editor.snippets", // same word
+        "editor.hintDate", // same word
         "connections.envProduction", // same word
         "connections.envStaging", // proper name
         "connections.envLocal", // same word

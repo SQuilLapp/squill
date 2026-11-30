@@ -63,4 +63,22 @@ public sealed class ParameterScannerTests
     [Fact]
     public void HasPositional_NamedOnly_ReturnsFalse() =>
         Assert.False(ParameterScanner.HasPositional("SELECT :a", DatabaseDialect.Sqlite));
+
+    [Fact]
+    public void Variables_IgnoresCommentsAndKeepsStrings()
+    {
+        const string sql = "SELECT '${a}', ${b} /* ${c} */ -- ${d}\n, ${b}";
+
+        Assert.Equal(["a", "b"], ParameterScanner.Variables(sql, DatabaseDialect.Sqlite));
+    }
+
+    [Fact]
+    public void Substitute_ReplacesVariablesOnlyAndScanSkipsThem()
+    {
+        const string sql = "SELECT ${a}, :b /* ${a} */";
+        var values = new Dictionary<string, ParameterValue> { ["${a}"] = new("${a}", "t.c", false) };
+
+        Assert.Equal(["b"], ParameterScanner.Scan(sql, DatabaseDialect.Sqlite));
+        Assert.Equal("SELECT t.c, :b /* ${a} */", ParameterScanner.Substitute(sql, DatabaseDialect.Sqlite, values));
+    }
 }

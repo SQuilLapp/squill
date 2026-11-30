@@ -147,12 +147,13 @@ public sealed class QueryTabViewModelTests
         {
             Connection = new FakeConnection();
             Editor = new StubSqlEditor { Text = script };
-            var session = new ConnectionSession(
+            Session = new ConnectionSession(
                 new ConnectionProfile(Guid.NewGuid(), "p", dialect, "h", 1, "d", "u", null, null),
                 Connection, SchemaSnapshot.Empty, null);
-            Vm = new QueryTabViewModel(session, Editor, History, new FakeSettings(), new ImmediateDispatcher(), Dialogs);
+            Vm = new QueryTabViewModel(Session, Editor, History, new FakeSettings(), new ImmediateDispatcher(), Dialogs);
         }
 
+        public ConnectionSession Session { get; }
         public FakeConnection Connection { get; }
         public FakeDialogService Dialogs { get; } = new();
         public StubSqlEditor Editor { get; }
@@ -465,6 +466,77 @@ public sealed class QueryTabViewModelTests
         Assert.Equal([new("a", "x"), new("b", null)], f.Connection.Bound[0]);
         Assert.Equal([new("a", "x")], f.Connection.Bound[1]);
         Assert.Equal("SELECT :a, $b;", f.History.Entries[0].Sql);
+    }
+
+    [Fact]
+    public async Task Run_TextVariableAndParameter_SubstitutesVerbatimAndBindsTheRest()
+    {
+        var f = new Fixture("SELECT * FROM ${t} WHERE a = :b;", DatabaseDialect.Sqlite);
+
+        var run = await RunUntilPanelAsync(f);
+        Assert.Equal(["${t}", "b"], f.Vm.ParameterRows.Select(r => r.Name));
+        Assert.True(f.Vm.ParameterRows[0].IsVariable);
+        f.Vm.ParameterRows[0].Text = "main.users";
+        f.Vm.ParameterRows[1].Text = "x";
+        f.Vm.RunParametersCommand.Execute(null);
+        await run;
+
+        Assert.Equal(["SELECT * FROM main.users WHERE a = @b;"], f.Connection.Executed);
+        Assert.Equal([new("b", "x")], f.Connection.Bound[0]);
+        Assert.Equal("SELECT * FROM main.users WHERE a = :b;", f.History.Entries[0].Sql);
+    }
+
+    [Theory]
+    [InlineData("a; DROP TABLE x")]
+    [InlineData("a\nb")]
+    [InlineData("")]
+    public async Task Run_TextVariableWithSemicolonOrNewline_BlocksTheRun(string value)
+    {
+        var f = new Fixture("SELECT * FROM ${t};", DatabaseDialect.Sqlite);
+
+        var run = await RunUntilPanelAsync(f);
+        f.Vm.ParameterRows[0].Text = value;
+
+        Assert.NotNull(f.Vm.ParameterRows[0].Error);
+        Assert.False(f.Vm.RunParametersCommand.CanExecute(null));
+        f.Vm.IgnoreParametersCommand.Execute(null);
+        await run;
+        Assert.Empty(f.Connection.Executed);
+    }
+
+    [Fact]
+    public async Task Run_SecondTabOfTheConnection_PrefillsValuesOfTheFirst()
+    {
+        var f = new Fixture("SELECT ${t}, :a;", DatabaseDialect.Sqlite);
+        var first = await RunUntilPanelAsync(f);
+        f.Vm.ParameterRows[0].Text = "1";
+        f.Vm.ParameterRows[1].Text = "x";
+        f.Vm.RunParametersCommand.Execute(null);
+        await first;
+
+        var other = new QueryTabViewModel(f.Session, new StubSqlEditor { Text = "SELECT ${t}, :a;" }, f.History, new FakeSettings(), new ImmediateDispatcher(), f.Dialogs);
+        var run = other.RunCommand.ExecuteAsync(null);
+        for (var i = 0; i < 500 && !other.IsParametersPanelOpen; i++)
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+
+        Assert.Equal(["1", "x"], other.ParameterRows.Select(r => r.Text));
+        other.IgnoreParametersCommand.Execute(null);
+        await run;
+    }
+
+    [Theory]
+    [InlineData(1, "12.5", true)]
+    [InlineData(1, "abc", false)]
+    [InlineData(2, "2024-01-31", true)]
+    [InlineData(2, "tomorrow", false)]
+    [InlineData(3, "TRUE", true)]
+    [InlineData(3, "yes", false)]
+    [InlineData(0, "anything", true)]
+    public void Row_TypeHint_ValidatesTheInputOnly(int hint, string text, bool valid)
+    {
+        var row = new ParameterRowViewModel("a", text, false) { HintIndex = hint };
+
+        Assert.Equal(valid, row.Error is null);
     }
 
     [Fact]

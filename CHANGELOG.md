@@ -8,6 +8,7 @@
 
 ### Added
 
+- `${name}` text variables in queries (a table name, a schema, a list) are asked in the parameters panel and inserted as typed, a value with `;` or a line break is refused; parameter values are remembered per connection across tabs, and a row can carry a type hint (text, number, date, bool) that checks the input.
 - Rename a table or column with a preview, in both heads: `Rename...` in the explorer, `Shift+F6` in the query tab and the table designer; the dialog lists the DDL and the edited lines of the open query tabs and snippets before anything is changed.
 - Go to definition and find usages in the query tab, in both heads: `F12` / `Ctrl+click` (declaration, or the table in the explorer), `Ctrl+Shift+B` (table designer), `Shift+F12` / `Alt+F7` (usages highlighted and listed), `Esc` clears the highlights.
 - Password source in the connection editor: saved in the system keychain, asked at each connect (masked prompt, kept in memory only) or read from an external command (confirmation showing the exact command line, `Test command`), in both heads.
