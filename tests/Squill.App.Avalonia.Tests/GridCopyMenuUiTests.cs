@@ -46,4 +46,21 @@ public sealed class GridCopyMenuUiTests
         Assert.Equal(1, again);
         window.Close();
     }, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public Task Ctrl_B_requests_the_foreign_key_jump_and_Ctrl_Shift_B_does_not() => Headless.Session.Dispatch(() =>
+    {
+        var view = new DataGridView { DataSource = new Source() };
+        var window = new Window { Width = 400, Height = 300, Content = view };
+        window.Show();
+        var jumps = 0;
+        view.Canvas.ForeignKeyRequested += (_, _) => jumps++;
+        view.Canvas.ForeignKeyColumns = new HashSet<int> { 0 };
+        view.Canvas.Focus();
+        window.KeyPressQwerty(PhysicalKey.B, RawInputModifiers.Control);
+        Assert.Equal(1, jumps);
+        window.KeyPressQwerty(PhysicalKey.B, RawInputModifiers.Control | RawInputModifiers.Shift);
+        Assert.Equal(1, jumps);
+        window.Close();
+    }, TestContext.Current.CancellationToken);
 }

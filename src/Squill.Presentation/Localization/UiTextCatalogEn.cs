@@ -342,6 +342,8 @@ internal static class UiTextCatalogEn
         ("results.copyAs.delete", "SQL DELETE"),
         ("results.copyAs.inList", "SQL IN list"),
         ("results.copyAs.noKey", "Needs a result that comes from one table with a primary key."),
+        ("results.fk.goTo", "Go to referenced row"),
+        ("results.fk.referencing", "Referencing rows"),
         ("results.copyAs.capped", "Copied the first {0} rows only."),
         ("results.exportLoading", "The result is still loading and cannot be exported."),
         ("results.invalidValue", "\"{0}\" is not a valid {1} value"),

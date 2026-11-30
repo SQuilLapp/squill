@@ -61,6 +61,7 @@ public sealed partial class DataGridCanvas : Grid
     private int _sortColumn = -1;
     private bool _sortDescending;
     private HashSet<int> _filteredColumns = [];
+    private HashSet<int> _foreignKeyColumns = [];
     private int _menuColumn = -1;
 
     /// <summary>Creates the canvas, reading the row height from the token resources.</summary>
@@ -133,6 +134,26 @@ public sealed partial class DataGridCanvas : Grid
 
     /// <summary>Raised on a right click in the cells (<see cref="ColumnMenuRequestedEventArgs.Column"/> is -1) so that the host shows the copy menu.</summary>
     public event EventHandler<ColumnMenuRequestedEventArgs>? BodyMenuRequested;
+
+    /// <summary>Raised by <c>Ctrl+B</c>: follow the foreign key of the active cell.</summary>
+    public event EventHandler? ForeignKeyRequested;
+
+    /// <summary>Gets the row of the cell that last received a press (the target of the right-click menu).</summary>
+    public long PressedRow { get; private set; }
+
+    /// <summary>Gets the column of the cell that last received a press.</summary>
+    public int PressedColumn { get; private set; }
+
+    /// <summary>Gets or sets the columns whose header shows the foreign key glyph.</summary>
+    public HashSet<int> ForeignKeyColumns
+    {
+        get => _foreignKeyColumns;
+        set
+        {
+            _foreignKeyColumns = value;
+            _canvas.Invalidate();
+        }
+    }
 
     /// <summary>Raised by <c>Ctrl+Shift+C</c>: copy the selection in the last chosen format.</summary>
     public event EventHandler? CopyAgainRequested;
@@ -445,6 +466,15 @@ public sealed partial class DataGridCanvas : Grid
             ds.DrawLine(ax, tail, ax, tip, c.Text, 1.5f);
             ds.DrawLine(ax - 3, tip + wing, ax, tip, c.Text, 1.5f);
             ds.DrawLine(ax + 3, tip + wing, ax, tip, c.Text, 1.5f);
+            used += MarkWidth;
+        }
+
+        if (_foreignKeyColumns.Contains(col))
+        {
+            var kx = x + used;
+            ds.DrawCircle(kx + 3.5f, cy, 3, c.Muted, 1.5f);
+            ds.DrawLine(kx + 6.5f, cy, kx + 12, cy, c.Muted, 1.5f);
+            ds.DrawLine(kx + 10, cy, kx + 10, cy + 3, c.Muted, 1.5f);
             used += MarkWidth;
         }
 
@@ -825,7 +855,13 @@ public sealed partial class DataGridCanvas : Grid
             return;
         }
 
-        if (ctrl && shift && e.Key == VirtualKey.C)
+        if (ctrl && !shift && e.Key == VirtualKey.B)
+        {
+            ForeignKeyRequested?.Invoke(this, EventArgs.Empty);
+            e.Handled = true;
+            return; // the host may have switched the grid to another result: no scroll or repaint on the old layout
+        }
+        else if (ctrl && shift && e.Key == VirtualKey.C)
         {
             CopyAgainRequested?.Invoke(this, EventArgs.Empty);
         }
@@ -966,6 +1002,8 @@ public sealed partial class DataGridCanvas : Grid
         }
 
         var row = Math.Clamp((long)((point.Y - _layout.HeaderHeight + _scrollY) / _layout.RowHeight), 0, source.RowCount - 1);
+        PressedRow = row;
+        PressedColumn = column;
         if (keepSelection && Selection.Contains(row, column, source.RowCount))
         {
             return;

@@ -53,6 +53,7 @@ public sealed partial class QueryTabView : UserControl
         ResultGrid.Dialogs = new AvaloniaDialogService();
         ResultGrid.Canvas.ColumnMenuRequested += OnColumnMenuRequested;
         ResultGrid.Canvas.BodyMenuRequested += OnBodyMenuRequested;
+        ResultGrid.Canvas.ForeignKeyRequested += (_, _) => OnForeignKeyKey();
         ResultGrid.Canvas.CopyAgainRequested += (_, _) => _result?.CopyAsCommand.Execute(_lastCopyFormat);
         ResultGrid.Canvas.ColumnSortRequested += (_, e) => _viewState?.ToggleSort(e.Column);
         EditorHost.AddHandler(KeyDownEvent, OnEditorPreviewKeyDown, RoutingStrategies.Tunnel);
@@ -341,6 +342,8 @@ public sealed partial class QueryTabView : UserControl
     {
         if (e.PropertyName == nameof(ResultViewModel.DisplayGrid))
             ShowGrid();
+        else if (e.PropertyName == nameof(ResultViewModel.HasSource))
+            ShowHeaderMarks();
         else if (e.PropertyName is nameof(ResultViewModel.Editor) or nameof(ResultViewModel.ReadOnlyReason))
             ShowEditBar();
         else if (e.PropertyName == nameof(ResultViewModel.CountText))
@@ -400,6 +403,7 @@ public sealed partial class QueryTabView : UserControl
         canvas.SortColumn = _viewState?.Sort?.Column ?? -1;
         canvas.SortDescending = _viewState?.Sort?.Descending ?? false;
         canvas.FilteredColumns = _viewState is null ? new HashSet<int>() : _viewState.Filters.Select(c => c.Filter.Column).ToHashSet();
+        canvas.ForeignKeyColumns = _result?.DisplayGrid is { } grid ? Enumerable.Range(0, grid.Columns.Count).Where(c => _result.ForeignKeysAt(c).Count > 0).ToHashSet() : new HashSet<int>();
     }
 
     private void OnColumnMenuRequested(object? sender, ColumnMenuRequestedEventArgs e)
@@ -447,7 +451,65 @@ public sealed partial class QueryTabView : UserControl
         var menu = new ContextMenu();
         menu.Items.Add(Item(UiText.Get("results.copy"), RowTextFormat.Tsv, false));
         menu.Items.Add(copyAs);
+        AddKeyItems(menu, result, (int)ResultGrid.Canvas.PressedRow, ResultGrid.Canvas.PressedColumn, false);
         menu.Open(ResultGrid.Canvas);
+    }
+
+    // Ctrl+B: follow the foreign key of the active cell; a menu when the column belongs to several keys.
+    private void OnForeignKeyKey()
+    {
+        if (_result is not { } result || !ResultGrid.Canvas.Selection.HasSelection)
+            return;
+        var row = (int)ResultGrid.Canvas.Selection.ActiveRow;
+        var column = ResultGrid.Canvas.Selection.ActiveColumn;
+        var keys = result.ForeignKeysAt(column);
+        if (keys.Count == 1)
+        {
+            var jump = new KeyJump(row, keys[0]);
+            if (result.CanFollow(jump))
+                result.OpenReferencedRowCommand.Execute(jump);
+        }
+        else if (keys.Count > 1)
+        {
+            var menu = new ContextMenu();
+            AddKeyItems(menu, result, row, column, true);
+            menu.Open(ResultGrid.Canvas);
+        }
+    }
+
+    // Go to referenced row (a submenu when several keys include the column) and Referencing rows >.
+    private static void AddKeyItems(ContextMenu menu, ResultViewModel result, int row, int column, bool referencedOnly)
+    {
+        var keys = result.ForeignKeysAt(column);
+        var referencing = referencedOnly ? [] : result.ReferencingTables(row);
+        if ((keys.Count > 0 && !referencedOnly) || referencing.Count > 0)
+            menu.Items.Add(new Separator());
+        MenuItem Item(string text, KeyJump jump, IRelayCommand command)
+        {
+            var item = new MenuItem { Header = text, IsEnabled = result.CanFollow(jump) };
+            item.Click += (_, _) => command.Execute(jump);
+            return item;
+        }
+
+        if (keys.Count == 1)
+        {
+            menu.Items.Add(Item(UiText.Get("results.fk.goTo"), new KeyJump(row, keys[0]), result.OpenReferencedRowCommand));
+        }
+        else if (keys.Count > 1)
+        {
+            var sub = new MenuItem { Header = UiText.Get("results.fk.goTo") };
+            foreach (var key in keys)
+                sub.Items.Add(Item($"{key.ReferencedTable} ({string.Join(", ", key.Columns)})".Replace("_", "__"), new KeyJump(row, key), result.OpenReferencedRowCommand));
+            menu.Items.Add(sub);
+        }
+
+        if (referencing.Count > 0)
+        {
+            var sub = new MenuItem { Header = UiText.Get("results.fk.referencing") };
+            foreach (var r in referencing)
+                sub.Items.Add(Item($"{r.Child.Name} ({string.Join(", ", r.Key.Columns)})".Replace("_", "__"), new KeyJump(row, r.Key, r.Child), result.OpenReferencingRowsCommand));
+            menu.Items.Add(sub);
+        }
     }
 
     private static readonly (RowTextFormat Format, string Key)[] CopyFormats =

@@ -1,5 +1,6 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -153,6 +154,7 @@ public sealed partial class QueryTabView : UserControl
         results.KeyboardAccelerators.Add(find);
         _grid.Canvas.ColumnMenuRequested += OnColumnMenuRequested;
         _grid.Canvas.BodyMenuRequested += OnBodyMenuRequested;
+        _grid.Canvas.ForeignKeyRequested += (_, _) => OnForeignKeyKey();
         _grid.Canvas.CopyAgainRequested += (_, _) => _result?.CopyAsCommand.Execute(_lastCopyFormat);
         _grid.Canvas.ColumnSortRequested += (_, e) => _viewState?.ToggleSort(e.Column);
         Grid.SetRow(_filterBar, 1);
@@ -847,6 +849,7 @@ public sealed partial class QueryTabView : UserControl
         canvas.SortColumn = _viewState?.Sort?.Column ?? -1;
         canvas.SortDescending = _viewState?.Sort?.Descending ?? false;
         canvas.FilteredColumns = _viewState is null ? [] : [.. _viewState.Filters.Select(c => c.Filter.Column)];
+        canvas.ForeignKeyColumns = _result?.DisplayGrid is { } grid ? [.. Enumerable.Range(0, grid.Columns.Count).Where(c => _result.ForeignKeysAt(c).Count > 0)] : [];
     }
 
     private void OnColumnMenuRequested(object? sender, ColumnMenuRequestedEventArgs e)
@@ -891,7 +894,65 @@ public sealed partial class QueryTabView : UserControl
         var menu = new MenuFlyout();
         menu.Items.Add(Item(UiText.Get("results.copy"), RowTextFormat.Tsv, false));
         menu.Items.Add(copyAs);
+        AddKeyItems(menu, result, (int)_grid.Canvas.PressedRow, _grid.Canvas.PressedColumn, false);
         menu.ShowAt(_grid.Canvas, new FlyoutShowOptions { Position = e.Anchor });
+    }
+
+    // Ctrl+B: follow the foreign key of the active cell; a menu when the column belongs to several keys.
+    private void OnForeignKeyKey()
+    {
+        if (_result is not { } result || !_grid.Canvas.Selection.HasSelection)
+            return;
+        var row = (int)_grid.Canvas.Selection.ActiveRow;
+        var column = _grid.Canvas.Selection.ActiveColumn;
+        var keys = result.ForeignKeysAt(column);
+        if (keys.Count == 1)
+        {
+            var jump = new KeyJump(row, keys[0]);
+            if (result.CanFollow(jump))
+                result.OpenReferencedRowCommand.Execute(jump);
+        }
+        else if (keys.Count > 1)
+        {
+            var menu = new MenuFlyout();
+            AddKeyItems(menu, result, row, column, true);
+            menu.ShowAt(_grid.Canvas, new FlyoutShowOptions { Position = new Windows.Foundation.Point(48, 48) });
+        }
+    }
+
+    // Go to referenced row (a submenu when several keys include the column) and Referencing rows >; code-built, no ItemsSource.
+    private static void AddKeyItems(MenuFlyout menu, ResultViewModel result, int row, int column, bool referencedOnly)
+    {
+        var keys = result.ForeignKeysAt(column);
+        var referencing = referencedOnly ? [] : result.ReferencingTables(row);
+        if ((keys.Count > 0 && !referencedOnly) || referencing.Count > 0)
+            menu.Items.Add(new MenuFlyoutSeparator());
+        MenuFlyoutItem Item(string text, KeyJump jump, IRelayCommand command)
+        {
+            var item = new MenuFlyoutItem { Text = text, IsEnabled = result.CanFollow(jump) };
+            item.Click += (_, _) => command.Execute(jump);
+            return item;
+        }
+
+        if (keys.Count == 1)
+        {
+            menu.Items.Add(Item(UiText.Get("results.fk.goTo"), new KeyJump(row, keys[0]), result.OpenReferencedRowCommand));
+        }
+        else if (keys.Count > 1)
+        {
+            var sub = new MenuFlyoutSubItem { Text = UiText.Get("results.fk.goTo") };
+            foreach (var key in keys)
+                sub.Items.Add(Item($"{key.ReferencedTable} ({string.Join(", ", key.Columns)})", new KeyJump(row, key), result.OpenReferencedRowCommand));
+            menu.Items.Add(sub);
+        }
+
+        if (referencing.Count > 0)
+        {
+            var sub = new MenuFlyoutSubItem { Text = UiText.Get("results.fk.referencing") };
+            foreach (var r in referencing)
+                sub.Items.Add(Item($"{r.Child.Name} ({string.Join(", ", r.Key.Columns)})", new KeyJump(row, r.Key, r.Child), result.OpenReferencingRowsCommand));
+            menu.Items.Add(sub);
+        }
     }
 
     private static readonly (RowTextFormat Format, string Key)[] CopyFormats =

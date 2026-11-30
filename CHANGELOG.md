@@ -29,6 +29,8 @@
 ### Fixed
 
 - Avalonia explorer context menu showed every entry for every node and its clicks found no node (the menu did not get the node as data context before opening).
+- Foreign keys in the grid, in both heads: a key glyph on foreign key column headers, `Go to referenced row` (`Ctrl+B`) and `Referencing rows` in the cell context menu, each opening the matching rows in a new query tab.
+- WinUI Git commit dialog colours were not repainted on a theme change.
 - Connecting to Informix no longer crashes the WinUI window on a machine whose locale uses a decimal comma: IBM's driver switched the whole process to the user locale while connecting, and the native tab control then failed to parse its own geometry. The "C" locale is restored right after the connect.
 - Pasting a very long text (100,000 characters or more) into a result grid, a cell editor or the value pane shows a `Pasting…` popup with a progress bar instead of freezing the window with no sign of life.
 

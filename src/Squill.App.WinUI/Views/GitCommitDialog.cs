@@ -27,13 +27,23 @@ internal static class GitCommitDialog
         }
 
         var message = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 90, Text = vm.Message };
-        var error = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Tokens.Brush("SquillDangerBrush"), Visibility = Visibility.Collapsed };
+        var error = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
         var body = new StackPanel { Spacing = 8, MinWidth = 460 };
-        body.Children.Add(new TextBlock { Text = UiText.Get("git.commitFiles"), Foreground = Tokens.Brush("SquillFg2Brush") });
+        var filesLabel = new TextBlock { Text = UiText.Get("git.commitFiles") };
+        var messageLabel = new TextBlock { Text = UiText.Get("git.commitMessage") };
+        body.Children.Add(filesLabel);
         body.Children.Add(new ScrollViewer { MaxHeight = 200, Content = files });
-        body.Children.Add(new TextBlock { Text = UiText.Get("git.commitMessage"), Foreground = Tokens.Brush("SquillFg2Brush") });
+        body.Children.Add(messageLabel);
         body.Children.Add(message);
         body.Children.Add(error);
+        void Repaint()
+        {
+            filesLabel.Foreground = messageLabel.Foreground = Tokens.Brush(body, "SquillFg2Brush");
+            error.Foreground = Tokens.Brush(body, "SquillDangerBrush");
+        }
+
+        body.Loaded += (_, _) => Repaint();
+        body.ActualThemeChanged += (_, _) => Repaint();
 
         var dialog = new ContentDialog
         {

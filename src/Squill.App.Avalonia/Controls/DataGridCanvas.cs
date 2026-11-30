@@ -58,6 +58,7 @@ public sealed class DataGridCanvas : Control
     private int _sortColumn = -1;
     private bool _sortDescending;
     private IReadOnlySet<int> _filteredColumns = new HashSet<int>();
+    private IReadOnlySet<int> _foreignKeyColumns = new HashSet<int>();
     private int _menuColumn = -1;
 
     /// <summary>Creates the canvas, reading the row height from the token resources.</summary>
@@ -88,6 +89,26 @@ public sealed class DataGridCanvas : Control
 
     /// <summary>Raised on a right click in the cells (<see cref="ColumnMenuRequestedEventArgs.Column"/> is -1) so that the host shows the copy menu.</summary>
     public event EventHandler<ColumnMenuRequestedEventArgs>? BodyMenuRequested;
+
+    /// <summary>Raised by <c>Ctrl+B</c>: follow the foreign key of the active cell.</summary>
+    public event EventHandler? ForeignKeyRequested;
+
+    /// <summary>Gets the row of the cell that last received a press (the target of the right-click menu).</summary>
+    public long PressedRow { get; private set; }
+
+    /// <summary>Gets the column of the cell that last received a press.</summary>
+    public int PressedColumn { get; private set; }
+
+    /// <summary>Gets or sets the columns whose header shows the foreign key glyph.</summary>
+    public IReadOnlySet<int> ForeignKeyColumns
+    {
+        get => _foreignKeyColumns;
+        set
+        {
+            _foreignKeyColumns = value;
+            InvalidateVisual();
+        }
+    }
 
     /// <summary>Raised by <c>Ctrl+Shift+C</c>: copy the selection in the last chosen format.</summary>
     public event EventHandler? CopyAgainRequested;
@@ -450,6 +471,16 @@ public sealed class DataGridCanvas : Control
             used += MarkWidth;
         }
 
+        if (_foreignKeyColumns.Contains(col))
+        {
+            var kx = x + used;
+            var pen = new Pen(b.Muted, 1.5);
+            context.DrawEllipse(null, pen, new Point(kx + 3.5, cy), 3, 3);
+            context.DrawLine(pen, new Point(kx + 6.5, cy), new Point(kx + 12, cy));
+            context.DrawLine(pen, new Point(kx + 10, cy), new Point(kx + 10, cy + 3));
+            used += MarkWidth;
+        }
+
         if (_filteredColumns.Contains(col))
         {
             var fx = x + used;
@@ -731,6 +762,13 @@ public sealed class DataGridCanvas : Control
             return;
         }
 
+        if (ctrl && e.Key == Key.B && !e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+        {
+            ForeignKeyRequested?.Invoke(this, EventArgs.Empty);
+            e.Handled = true;
+            return;
+        }
+
         if (ctrl && e.Key == Key.C && e.KeyModifiers.HasFlag(KeyModifiers.Shift))
         {
             CopyAgainRequested?.Invoke(this, EventArgs.Empty);
@@ -891,6 +929,8 @@ public sealed class DataGridCanvas : Control
         }
 
         var row = Math.Clamp((long)((point.Y - _layout.HeaderHeight + _scrollY) / _layout.RowHeight), 0, source.RowCount - 1);
+        PressedRow = row;
+        PressedColumn = column;
         if (keepSelection && Selection.Contains(row, column, source.RowCount))
         {
             return;

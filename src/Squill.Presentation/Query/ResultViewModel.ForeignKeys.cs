@@ -34,7 +34,11 @@ public sealed partial class ResultViewModel
     {
         _source = source;
         _schema = schema;
+        OnPropertyChanged(nameof(HasSource));
     }
+
+    /// <summary>Gets whether the result is known to come from one table, so that its foreign keys can be read; changes after the grid is shown.</summary>
+    public bool HasSource => _source is not null;
 
     // Result ordinal of a source column, matched on the source column name (never the header: SELECT a AS b maps nothing).
     private int OrdinalOf(string sourceColumn) =>
