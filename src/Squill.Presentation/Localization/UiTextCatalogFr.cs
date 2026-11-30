@@ -1022,6 +1022,11 @@ internal static class UiTextCatalogFr
         // Comparaison de schémas
         ("menu.schemaCompare", "Comparer les schémas"),
         ("palette.action.workspace.openSchemaCompare", "Comparer les schémas"),
+        ("palette.action.workspace.openDataCompare", "Comparer les données"),
+        ("datacompare.title", "Comparaison de données"),
+        ("datacompare.failed", "La comparaison des données a échoué : {0}"),
+        ("datacompare.noKey", "{0} n'a pas de clé primaire : ses lignes ne peuvent pas être appariées."),
+        ("datacompare.keyMissing", "{0} n'a pas une colonne de la clé primaire de la cible."),
         ("compare.title", "Comparaison"),
         ("compare.disabled.sessions", "Connectez deux bases du même moteur pour les comparer"),
         ("compare.disabled.oracle", "La comparaison de schémas n'est pas disponible pour Oracle"),

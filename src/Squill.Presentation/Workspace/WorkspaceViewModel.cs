@@ -119,7 +119,7 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
                 foreach (var added in e.NewItems.OfType<ConnectionSession>().Where(x => x.Parent is null))
                     _ = Home.TouchAsync(added.Profile.Id, CancellationToken.None);
         };
-        foreach (var collection in new INotifyCollectionChanged[] { manager.Sessions, Tabs, Terminals, Designers, Diagrams, Plans, Compares, Monitors, SecurityTabs, GitDiffs })
+        foreach (var collection in new INotifyCollectionChanged[] { manager.Sessions, Tabs, Terminals, Designers, Diagrams, Plans, Compares, DataCompares, Monitors, SecurityTabs, GitDiffs })
             collection.CollectionChanged += (_, _) => UpdateHomeVisibility();
         foreach (var collection in new INotifyCollectionChanged[] { manager.Sessions, Tabs })
             collection.CollectionChanged += (_, _) => Home.RefreshLive();
@@ -175,7 +175,7 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
     }
 
     private bool HasNothingOpen() =>
-        Sessions.Count == 0 && Tabs.Count == 0 && Terminals.Count == 0 && Designers.Count == 0 && Diagrams.Count == 0 && Plans.Count == 0 && Compares.Count == 0 && Monitors.Count == 0 && SecurityTabs.Count == 0 && GitDiffs.Count == 0;
+        Sessions.Count == 0 && Tabs.Count == 0 && Terminals.Count == 0 && Designers.Count == 0 && Diagrams.Count == 0 && Plans.Count == 0 && Compares.Count == 0 && DataCompares.Count == 0 && Monitors.Count == 0 && SecurityTabs.Count == 0 && GitDiffs.Count == 0;
 
     private void UpdateHomeVisibility() => IsHomeVisible = HasNothingOpen();
 
@@ -269,6 +269,9 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
 
     /// <summary>Gets the open schema compare tabs, at most one.</summary>
     public ObservableCollection<SchemaCompareViewModel> Compares { get; } = [];
+
+    /// <summary>Gets the open data compare tabs, at most one.</summary>
+    public ObservableCollection<DataCompareViewModel> DataCompares { get; } = [];
 
     /// <summary>Gets or sets the session shown in the explorer and used by new tabs.</summary>
     [ObservableProperty]
@@ -445,6 +448,50 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
     [ObservableProperty]
     public partial SchemaCompareViewModel? ActiveCompare { get; set; }
 
+    /// <summary>Gets or sets the data compare tab shown.</summary>
+    [ObservableProperty]
+    public partial DataCompareViewModel? ActiveDataCompare { get; set; }
+
+    /// <summary>Opens the data compare tab, or shows it when it is already open.</summary>
+    /// <param name="sessionId">The profile id of the connection to compare from; <see langword="null"/> uses the active session.</param>
+    [RelayCommand(CanExecute = nameof(CanOpenSchemaCompare))]
+    public void OpenDataCompare(Guid? sessionId) => OpenDataCompare(sessionId, null);
+
+    /// <summary>Opens the data compare tab on a table, or shows it when it is already open.</summary>
+    /// <param name="sessionId">The profile id of the connection to compare from; <see langword="null"/> uses the active session.</param>
+    /// <param name="table">The table to select on both sides, or <see langword="null"/>.</param>
+    public void OpenDataCompare(Guid? sessionId, string? table)
+    {
+        var from = sessionId is { } id ? AllSessions().FirstOrDefault(s => s.Profile.Id == id) : ActiveSession;
+        var tab = DataCompares.FirstOrDefault();
+        if (tab is null)
+        {
+            tab = new DataCompareViewModel(() => AllSessions(), _dialogs);
+            tab.CloseRequested += RemoveDataCompare;
+            DataCompares.Add(tab);
+        }
+        else
+        {
+            tab.RefreshEndpoints();
+        }
+
+        if (from is not null)
+            tab.SelectSource(from, table);
+        ActiveDataCompare = tab;
+    }
+
+    private void RemoveDataCompare(DataCompareViewModel compare)
+    {
+        var index = DataCompares.IndexOf(compare);
+        if (index < 0)
+            return;
+        DataCompares.RemoveAt(index);
+        compare.CloseRequested -= RemoveDataCompare;
+        compare.Dispose();
+        if (ActiveDataCompare == compare)
+            ActiveDataCompare = DataCompares.Count == 0 ? null : DataCompares[Math.Min(index, DataCompares.Count - 1)];
+    }
+
     private IReadOnlyList<CompareEndpoint> CompareEndpoints() => CompareEndpoint.List(AllSessions());
 
     private bool CanOpenSchemaCompare() => CompareEndpoint.CanCompare(CompareEndpoints());
@@ -457,6 +504,7 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
     private void RaiseSchemaCompareAvailability()
     {
         OpenSchemaCompareCommand.NotifyCanExecuteChanged();
+        OpenDataCompareCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(SchemaCompareDisabledReason));
     }
 
@@ -552,6 +600,7 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
             DiagramTabViewModel g => g.Session,
             PlanTabViewModel p => p.Source.Session,
             SchemaCompareViewModel c => c.Session,
+            DataCompareViewModel dc => dc.Session,
             SessionsMonitorViewModel m => m.Session,
             SecurityViewModel s => s.Session,
             _ => null,
@@ -593,6 +642,8 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
     partial void OnActivePlanChanged(PlanTabViewModel? value) => ShowTabIfAny(value);
 
     partial void OnActiveCompareChanged(SchemaCompareViewModel? value) => ShowTabIfAny(value);
+
+    partial void OnActiveDataCompareChanged(DataCompareViewModel? value) => ShowTabIfAny(value);
 
     partial void OnActiveMonitorChanged(SessionsMonitorViewModel? value) => ShowTabIfAny(value);
 
@@ -667,6 +718,8 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
             RemoveDiagram(diagram);
         foreach (var compare in Compares.Where(c => c.UsesServer(session)).ToList())
             RemoveCompare(compare);
+        foreach (var compare in DataCompares.Where(c => c.UsesServer(session)).ToList())
+            RemoveDataCompare(compare);
         foreach (var monitor in Monitors.Where(m => m.Session?.Root == session).ToList())
             RemoveMonitor(monitor);
         foreach (var security in SecurityTabs.Where(s => s.Session?.Root == session).ToList())

@@ -1013,6 +1013,11 @@ internal static class UiTextCatalogEn
         // Schema compare
         ("menu.schemaCompare", "Compare schemas"),
         ("palette.action.workspace.openSchemaCompare", "Compare schemas"),
+        ("palette.action.workspace.openDataCompare", "Compare data"),
+        ("datacompare.title", "Data comparison"),
+        ("datacompare.failed", "The data comparison failed: {0}"),
+        ("datacompare.noKey", "{0} has no primary key: its rows cannot be matched."),
+        ("datacompare.keyMissing", "{0} lacks a column of the primary key of the target."),
         ("compare.title", "Comparison"),
         ("compare.disabled.sessions", "Connect two databases of the same engine to compare them"),
         ("compare.disabled.oracle", "Schema comparison is not available for Oracle"),

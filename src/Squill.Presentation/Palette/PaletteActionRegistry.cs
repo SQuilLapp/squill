@@ -101,6 +101,7 @@ public sealed class PaletteActionRegistry
         Add("workspace.newTable", "menu.database", null, "action", () => workspace.NewTableCommand.CanExecute(null), () => Do(() => workspace.NewTableCommand.Execute(null)));
         Add("workspace.openDiagram", "menu.view", null, "action", () => workspace.OpenDiagramCommand.CanExecute(null), () => workspace.OpenDiagramCommand.ExecuteAsync(null));
         Add("workspace.openSchemaCompare", "menu.database", null, "action", () => workspace.OpenSchemaCompareCommand.CanExecute(null), () => Do(() => workspace.OpenSchemaCompareCommand.Execute(null)));
+        Add("workspace.openDataCompare", "menu.database", null, "action", () => workspace.OpenDataCompareCommand.CanExecute(null), () => Do(() => workspace.OpenDataCompareCommand.Execute(null)));
         Add("workspace.openSessionsMonitor", "menu.database", null, "action", () => workspace.OpenSessionsMonitorCommand.CanExecute(null), () => Do(() => workspace.OpenSessionsMonitorCommand.Execute(null)));
         Add("workspace.openSecurity", "menu.database", null, "action", () => workspace.OpenSecurityCommand.CanExecute(null), () => Do(() => workspace.OpenSecurityCommand.Execute(null)));
         Add("workspace.importData", "menu.database", null, "action", () => workspace.ImportDataCommand.CanExecute(null), () => workspace.ImportDataCommand.ExecuteAsync(null));

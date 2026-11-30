@@ -481,7 +481,7 @@ Depends on: <card ids, ranges allowed>
 | [P21-42](phase-21/P21-42-heads-foreign-key-navigation.md) | WinUI and Avalonia: foreign key navigation from the grid | P21-41, P21-40 | done |
 | [P21-43](phase-21/P21-43-core-data-comparer.md) | Core: row comparer for data compare (merge by primary key) | none | done |
 | [P21-44](phase-21/P21-44-sql-data-sync-script.md) | Sql: data sync script from the row differences | P21-43 | done |
-| [P21-45](phase-21/P21-45-presentation-data-compare-tab.md) | Presentation: the data compare tab | P21-43, P21-44 | todo |
+| [P21-45](phase-21/P21-45-presentation-data-compare-tab.md) | Presentation: the data compare tab | P21-43, P21-44 | done |
 | [P21-46](phase-21/P21-46-winui-data-compare-view.md) | WinUI: the data compare view | P21-45 | todo |
 | [P21-47](phase-21/P21-47-avalonia-data-compare-view.md) | Avalonia: the data compare view | P21-45, P21-46 | todo |
 | [P21-48](phase-21/P21-48-presentation-ddl-export-and-sql-dump.md) | Presentation: export a schema's DDL and dump data as generated SQL | P21-44 | todo |
