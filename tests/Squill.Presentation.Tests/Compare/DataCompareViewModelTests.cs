@@ -117,6 +117,25 @@ public sealed class DataCompareViewModelTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Swap_exchanges_the_sides_discards_the_result_and_keeps_the_table()
+    {
+        var f = await NewAsync(Rows("(1,'a')", "(2,'b')"), Rows("(1,'a')"));
+        await f.Vm.CompareCommand.ExecuteAsync(null);
+        Assert.Equal(["id", "name"], f.Vm.ComparedColumns);
+        Assert.Equal(1, f.Vm.KeyColumnCount);
+
+        f.Vm.SwapCommand.Execute(null);
+        await f.Vm.TablesTask;
+
+        Assert.Same(f.Target, f.Vm.Source!.Session);
+        Assert.Same(f.Source, f.Vm.Target!.Session);
+        Assert.Equal("t", f.Vm.SourceTable!.Name);
+        Assert.Equal(CompareState.Idle, f.Vm.State);
+        Assert.Empty(f.Vm.Items);
+        Assert.Null(f.Vm.Summary);
+    }
+
+    [Fact]
     public async Task Excluding_a_column_ignores_its_differences()
     {
         var f = await NewAsync(Rows("(1,'a')"), Rows("(1,'X')"));

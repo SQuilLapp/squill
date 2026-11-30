@@ -202,6 +202,9 @@ public sealed partial class MainWindow : Window
             case nameof(WorkspaceViewModel.ActiveCompare) when Workspace.ActiveCompare is { } compare:
                 SelectExtraTab(compare);
                 break;
+            case nameof(WorkspaceViewModel.ActiveDataCompare) when Workspace.ActiveDataCompare is { } dataCompare:
+                SelectExtraTab(dataCompare);
+                break;
             case nameof(WorkspaceViewModel.ActiveDesigner) when Workspace.ActiveDesigner is { } designer:
                 SelectExtraTab(designer);
                 break;
@@ -264,6 +267,10 @@ public sealed partial class MainWindow : Window
                 Workspace.ActiveCompare = compare;
                 ShowCompare(compare);
                 break;
+            case DataCompareViewModel dataCompare:
+                Workspace.ActiveDataCompare = dataCompare;
+                ShowDataCompare(dataCompare);
+                break;
             case SessionsMonitorViewModel monitor:
                 Workspace.ActiveMonitor = monitor;
                 ShowMonitor(monitor);
@@ -294,6 +301,8 @@ public sealed partial class MainWindow : Window
             plan.CloseCommand.Execute(null);
         else if (args.Tab.Tag is SchemaCompareViewModel compare)
             compare.CloseCommand.Execute(null);
+        else if (args.Tab.Tag is DataCompareViewModel dataCompare)
+            dataCompare.CloseCommand.Execute(null);
         else if (args.Tab.Tag is SessionsMonitorViewModel monitor)
             monitor.CloseCommand.Execute(null);
         else if (args.Tab.Tag is SecurityViewModel security)
@@ -351,6 +360,8 @@ public sealed partial class MainWindow : Window
             plan.CloseCommand.Execute(null);
         else if (selected is SchemaCompareViewModel compare)
             compare.CloseCommand.Execute(null);
+        else if (selected is DataCompareViewModel dataCompare)
+            dataCompare.CloseCommand.Execute(null);
         else if (selected is SessionsMonitorViewModel monitor)
             monitor.CloseCommand.Execute(null);
         else if (selected is SecurityViewModel security)

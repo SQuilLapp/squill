@@ -114,6 +114,7 @@
       <v:TableDesignerView x:Name="DesignerArea" Grid.Row="1" Visibility="Collapsed" />
       <v:PlanTabView x:Name="PlanArea" Grid.Row="1" Visibility="Collapsed" />
       <v:SchemaCompareView x:Name="CompareArea" Grid.Row="1" Visibility="Collapsed" />
+      <v:DataCompareView x:Name="DataCompareArea" Grid.Row="1" Visibility="Collapsed" />
       <v:SessionsMonitorView x:Name="MonitorArea" Grid.Row="1" Visibility="Collapsed" />
       <v:SecurityView x:Name="SecurityArea" Grid.Row="1" Visibility="Collapsed" />
       <v:GitDiffView x:Name="GitDiffArea" Grid.Row="1" Visibility="Collapsed" />

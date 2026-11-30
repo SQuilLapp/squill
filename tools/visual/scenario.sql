@@ -10,6 +10,7 @@ CREATE TABLE archive_2023 (
     cloture_le TEXT
 );
 INSERT INTO archive_2023 (libelle, cloture_le) VALUES ('Exercice 2023', '2023-12-31');
+INSERT INTO clients (id, raison_sociale, ville, email, cree_le) VALUES (90000, 'Ancienne Société', 'Nantes', 'contact@ancienne.example', '2023-01-15');
 
 -- @db cmp_target
 CREATE TABLE avoirs (
@@ -25,6 +26,9 @@ CREATE VIEW v_ca_par_client AS
 SELECT c.id, c.raison_sociale, count(o.id) AS nb_commandes
 FROM clients c JOIN commandes o ON o.client_id = c.id
 GROUP BY c.id, c.raison_sociale;
+-- Data differences on clients for the data compare (P21-46): id 10017 changed (ville), id 90000 only in the source (block above), id 90001 only in the target.
+UPDATE clients SET ville = 'Brest' WHERE id = 10017;
+INSERT INTO clients (id, raison_sociale, ville, email, cree_le) VALUES (90001, 'Nouvelle Société', 'Lille', NULL, '2024-05-01');
 
 -- @db import_target
 CREATE TABLE people (

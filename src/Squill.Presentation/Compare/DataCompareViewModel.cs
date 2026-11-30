@@ -167,8 +167,39 @@ public sealed partial class DataCompareViewModel : ViewModelBase, IDisposable
 
     private string? _wantedTable;
 
+    private bool _swapping;
+
+    /// <summary>Exchanges source and target (and the table) and discards the result, which would read backwards.</summary>
+    [RelayCommand]
+    private void Swap()
+    {
+        if (Source is not { } s || Target is not { } t || IsExecuting)
+            return;
+        _compareCts?.Cancel();
+        _wantedTable = SourceTable?.Name;
+        _swapping = true;
+        Source = t;
+        Target = s;
+        _swapping = false;
+        RefreshTargets();
+        _differences = [];
+        Items.Clear();
+        Summary = null;
+        Script = "";
+        ScriptChangeCount = 0;
+        ExecuteSummary = "";
+        ExecuteError = "";
+        FailureText = "";
+        State = CompareState.Idle;
+        OnPropertyChanged(nameof(Session));
+        OnPropertyChanged(nameof(Environment));
+        TablesTask = LoadTablesAsync();
+    }
+
     partial void OnSourceChanged(CompareEndpoint? value)
     {
+        if (_swapping)
+            return;
         RefreshTargets();
         OnPropertyChanged(nameof(Session));
         TablesTask = LoadTablesAsync();
@@ -176,6 +207,8 @@ public sealed partial class DataCompareViewModel : ViewModelBase, IDisposable
 
     partial void OnTargetChanged(CompareEndpoint? value)
     {
+        if (_swapping)
+            return;
         OnPropertyChanged(nameof(Session));
         OnPropertyChanged(nameof(Environment));
         TablesTask = LoadTablesAsync();
@@ -392,7 +425,16 @@ public sealed partial class DataCompareViewModel : ViewModelBase, IDisposable
     private string ChangesText(RowDifference d) =>
         string.Join("; ", d.ChangedColumns.Select(i => $"{_comparedColumns[i]}: {Show(d.Source![i])} → {Show(d.Target![i])}"));
 
-    private static string Show(object? value) => value switch
+    /// <summary>Gets the names of the compared columns of the last comparison, key columns first; the cells of a difference row follow this order.</summary>
+    public IReadOnlyList<string> ComparedColumns => _comparedColumns;
+
+    /// <summary>Gets how many leading <see cref="ComparedColumns"/> make up the key.</summary>
+    public int KeyColumnCount => _keyCount;
+
+    /// <summary>Formats one cell for display: <c>NULL</c>, hexadecimal bytes, or the invariant text.</summary>
+    /// <param name="value">The cell value.</param>
+    /// <returns>The text shown in the difference list and the detail pane.</returns>
+    public static string Show(object? value) => value switch
     {
         null or DBNull => "NULL",
         byte[] bytes => "0x" + Convert.ToHexString(bytes),

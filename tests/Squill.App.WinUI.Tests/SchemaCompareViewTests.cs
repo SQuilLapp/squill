@@ -61,4 +61,30 @@ public class SchemaCompareViewTests
         Assert.Contains("<v:SchemaCompareView x:Name=\"CompareArea\"", xaml);
         Assert.Contains("workspace.Compares.CollectionChanged", code);
     }
+
+    [Fact]
+    public void Data_compare_view_builds_its_lists_in_code_and_every_command_goes_through_the_view_model()
+    {
+        var code = File.ReadAllText("Xaml/DataCompareView.cs");
+
+        Assert.DoesNotContain("ItemsSource", code);
+        Assert.Contains("vm.SwapCommand", code);
+        Assert.Contains("vm.CompareCommand", code);
+        Assert.Contains("vm.GenerateScriptCommand", code);
+        Assert.Contains("vm.SaveAsCommand", code);
+        Assert.Contains("vm.ExecuteScriptCommand", code);
+        Assert.Contains("DataCompareViewModel.Show", code);
+    }
+
+    [Fact]
+    public void Main_window_hosts_the_data_compare_tab_and_closes_it_through_its_command()
+    {
+        var xaml = File.ReadAllText("Xaml/MainWindow.xaml");
+        var code = File.ReadAllText("Xaml/MainWindow.Diagram.cs");
+        var window = File.ReadAllText("Xaml/MainWindow.xaml.cs");
+
+        Assert.Contains("<v:DataCompareView x:Name=\"DataCompareArea\"", xaml);
+        Assert.Contains("workspace.DataCompares.CollectionChanged", code);
+        Assert.Contains("dataCompare.CloseCommand", window);
+    }
 }
