@@ -331,6 +331,8 @@ internal static class UiTextCatalogFr
         ("preview.format", "Formater le JSON"),
         ("preview.invalidJson", "JSON invalide : {0}"),
         ("preview.truncated", "Seul le début de cette valeur est affiché ({0:N0} sur {1:N0} caractères). Tout afficher la charge en entier et peut prendre du temps ; copier tout le texte copie la valeur entière."),
+        ("json.showMore", "Afficher {0:N0} de plus"),
+        ("json.tooLarge", "Cette valeur fait {0:N1} Mo, trop grande pour l'arbre ; la vue texte est affichée."),
         ("preview.showAll", "Tout afficher"),
         ("results.copy", "Copier"),
         ("results.copyAs", "Copier en tant que"),

@@ -487,7 +487,7 @@ Depends on: <card ids, ranges allowed>
 | [P21-48](phase-21/P21-48-presentation-ddl-export-and-sql-dump.md) | Presentation: export a schema's DDL and dump data as generated SQL | P21-44 | done |
 | [P21-49](phase-21/P21-49-platform-native-dump-restore.md) | Platform and Presentation: backup and restore with the engine's own tools, and restore of a SQL file | P21-48, P21-30 | done |
 | [P21-50](phase-21/P21-50-heads-dump-restore-dialog.md) | WinUI and Avalonia: export DDL, dump and restore dialogs | P21-48, P21-49 | done |
-| [P21-51](phase-21/P21-51-presentation-json-tree.md) | Presentation: JSON value as a collapsible, searchable tree | none | todo |
+| [P21-51](phase-21/P21-51-presentation-json-tree.md) | Presentation: JSON value as a collapsible, searchable tree | none | done |
 | [P21-52](phase-21/P21-52-winui-json-tree.md) | WinUI: the JSON tree in the preview pane | P21-51 | todo |
 | [P21-53](phase-21/P21-53-avalonia-json-tree.md) | Avalonia: the JSON tree in the preview pane | P21-51, P21-52 | todo |
 | [P21-54](phase-21/P21-54-presentation-binary-hex-image.md) | Presentation: binary values as a hex dump or an image | none | todo |

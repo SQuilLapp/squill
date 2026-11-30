@@ -10,6 +10,16 @@ using Squill.Presentation.Query;
 
 namespace Squill.Presentation.Results;
 
+/// <summary>How the preview pane shows a JSON value.</summary>
+public enum JsonViewMode
+{
+    /// <summary>The pretty-printed text, which can be edited.</summary>
+    Text,
+
+    /// <summary>A read-only, collapsible, searchable tree over the whole value.</summary>
+    Tree,
+}
+
 /// <summary>
 /// The full value of the selected grid cell, shown in a pane beside the grid when it is too long for the cell: a long text,
 /// a multi-line text or a JSON document (pretty-printed). It can be edited, and applied to the cell, when the cell can be edited.
@@ -35,6 +45,7 @@ public sealed partial class CellPreviewViewModel : ViewModelBase
     private int _column;
     private int _request;
     private bool _refreshing;
+    private int _treeRequest;
 
     /// <summary>Follows the selection and the data of a result.</summary>
     /// <param name="result">The grid result whose selected cell is previewed.</param>
@@ -103,7 +114,24 @@ public sealed partial class CellPreviewViewModel : ViewModelBase
 
     /// <summary>Gets whether the previewed value is JSON.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsTreeShown))]
     public partial bool IsJson { get; private set; }
+
+    /// <summary>Gets or sets how a JSON value is shown; <see cref="JsonViewMode.Tree"/> until the user picks the text.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsTreeShown))]
+    public partial JsonViewMode ViewMode { get; set; } = JsonViewMode.Tree;
+
+    /// <summary>Gets the tree over the whole JSON value, or <see langword="null"/> while it is being built and for a value that is not JSON; it is replaced, and disposed, when the value changes.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsTreeShown))]
+    public partial JsonTreeViewModel? Tree { get; private set; }
+
+    /// <summary>Gets whether the head shows the tree: the value is JSON, the tree is built and the user did not ask for the text.</summary>
+    public bool IsTreeShown => IsJson && ViewMode == JsonViewMode.Tree && Tree is { Status: JsonTreeStatus.Ready };
+
+    /// <summary>Gets the last tree build, completed when the tree is ready or has failed.</summary>
+    internal Task TreePending { get; private set; } = Task.CompletedTask;
 
     /// <summary>Gets whether the previewed cell can be edited, so the text box is not read-only and <see cref="ApplyCommand"/> exists.</summary>
     [ObservableProperty]
@@ -266,6 +294,7 @@ public sealed partial class CellPreviewViewModel : ViewModelBase
         }
 
         var json = CellEditorKinds.For(column) == CellEditorKind.Json || LooksLikeJson(value);
+        BuildTree(json ? value : null);
         Title = column.Name;
         TypeText = column.DataTypeName;
         CanEdit = _result is { EditController: { } edit, Editor: { } editor } && editor.Grid.CanEdit
@@ -298,6 +327,32 @@ public sealed partial class CellPreviewViewModel : ViewModelBase
 
         Show(isJson, value, Validate(value, column, isJson));
         IsOpen = !_dismissed && (isJson || json || value.Length >= LongTextLength || value.Contains('\n', StringComparison.Ordinal));
+    }
+
+    // Replaces the tree with one over raw, parsed off the UI thread; null clears it.
+    private void BuildTree(string? raw)
+    {
+        var request = ++_treeRequest;
+        var old = Tree;
+        Tree = null;
+        old?.Dispose();
+        if (raw is null)
+        {
+            TreePending = Task.CompletedTask;
+            return;
+        }
+
+        TreePending = Run();
+
+        async Task Run()
+        {
+            await Task.Yield();
+            var tree = await JsonTreeViewModel.CreateAsync(raw).ConfigureAwait(true);
+            if (request == _treeRequest)
+                Tree = tree;
+            else
+                tree.Dispose();
+        }
     }
 
     // full is the whole value when value is only its start.

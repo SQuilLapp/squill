@@ -37,6 +37,38 @@ public sealed class CellPreviewPanelUiTests
     }
 
     [Fact]
+    public async Task PreviewPane_JsonValue_BuildsTheTreeAndTextModeHidesIt()
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"squill-preview-{Guid.NewGuid():N}.db");
+        await Headless.Session.Dispatch(async () =>
+        {
+            var profile = new ConnectionProfile(Guid.NewGuid(), "p", DatabaseDialect.Sqlite, null, null, null, null, file, null);
+            await using var connection = await new SqliteDatabaseProvider().OpenAsync(profile, null, CancellationToken.None);
+            var schema = await connection.ReadSchemaAsync(CancellationToken.None);
+            var editor = new AvaloniaSqlEditor { Text = "SELECT '{\"a\":[1,2,3]}' AS j;" };
+            var tab = new QueryTabViewModel(new ConnectionSession(profile, connection, schema, null), editor, new History(), new Settings(), new UiThreadDispatcher(), new Dialogs());
+            await tab.RunCommand.ExecuteAsync(null);
+            var result = tab.Results[0];
+            result.Selection!.SelectCell(0, 0, false);
+
+            var preview = result.Preview!;
+            await preview.TreePending;
+            Assert.Equal(JsonViewMode.Tree, preview.ViewMode);
+            Assert.Equal(JsonTreeStatus.Ready, preview.Tree!.Status);
+            Assert.True(preview.IsTreeShown);
+            preview.ViewMode = JsonViewMode.Text;
+            Assert.False(preview.IsTreeShown);
+        }, TestContext.Current.CancellationToken);
+        try
+        {
+            File.Delete(file);
+        }
+        catch (IOException)
+        {
+        }
+    }
+
+    [Fact]
     public async Task PreviewPane_TruncatedValue_ShowsHeadNoticeAndIsReadOnly()
     {
         var file = Path.Combine(Path.GetTempPath(), $"squill-preview-{Guid.NewGuid():N}.db");
