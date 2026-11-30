@@ -30,6 +30,7 @@ public sealed partial class CatalogTests
         "home.env.dev", // environment pill
         "home.env.local", // environment pill
         "datacompare.table", // TABLE label of the data compare header, same word
+        "dump.method.tool", // tool name and version, same in both languages
         "compare.source", // SOURCE label of the compare header, same in both languages
         "activity.session", // SESSION caption of the detail pane, same word
         "activity.col.pid", // technical column name

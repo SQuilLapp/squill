@@ -132,6 +132,8 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
             ActiveSession = r.Session;
             _ = ImportOnAsync(r.Session, r.Table);
         };
+        Explorer.DumpRequested += (_, r) => _ = DumpOnAsync(r.Session, r.Scope);
+        Explorer.RestoreRequested += (_, s) => _ = RestoreOnAsync(s);
         Explorer.RenameRequested += (_, r) => _ = RenameOnAsync(r.Session, r.Target);
         Explorer.OpenTableRequested += (_, r) => _ = OpenTableOnAsync(r.Session, r.Table);
         Explorer.DesignTableRequested += (_, r) => DesignTableOn(r.Session, r.Table);
@@ -442,6 +444,21 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
         {
             wizard.Dispose();
         }
+    }
+
+    private async Task DumpOnAsync(ConnectionSession session, Squill.Presentation.Dump.DumpScope scope)
+    {
+        using var dump = new Squill.Presentation.Dump.DumpDialogViewModel(session, scope, _dialogs, _manager.ResolvePasswordAsync, dispatcher: _dispatcher);
+        _ = dump.LoadAsync(CancellationToken.None);
+        await _dialogs.ShowDumpAsync(dump);
+    }
+
+    private async Task RestoreOnAsync(ConnectionSession session)
+    {
+        ActiveSession = session;
+        using var restore = new Squill.Presentation.Restore.RestoreDialogViewModel(
+            session, _dialogs, _manager.ResolvePasswordAsync, (path, ct) => Squill.Presentation.Restore.SqlFileRestore.OpenAsync(this, path, ct), dispatcher: _dispatcher);
+        await _dialogs.ShowRestoreAsync(restore);
     }
 
     /// <summary>Gets or sets the schema compare tab shown.</summary>

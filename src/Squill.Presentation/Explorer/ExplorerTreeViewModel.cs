@@ -7,6 +7,7 @@ using Squill.Core;
 using Squill.Platform.Storage;
 using Squill.Presentation.Connections;
 using Squill.Presentation.Localization;
+using Squill.Presentation.Dump;
 using Squill.Presentation.Results;
 using Squill.Presentation.Sessions;
 
@@ -16,6 +17,11 @@ namespace Squill.Presentation.Explorer;
 /// <param name="Session">The session of the node's connection.</param>
 /// <param name="Table">The table or view.</param>
 public sealed record TableRequest(ConnectionSession Session, TableInfo Table);
+
+/// <summary>A request to dump a database, a schema or a table, or to export its DDL.</summary>
+/// <param name="Session">The session of the node's connection.</param>
+/// <param name="Scope">What the dialog opens on.</param>
+public sealed record DumpRequest(ConnectionSession Session, DumpScope Scope);
 
 /// <summary>A request to rename a table or a column of a session.</summary>
 /// <param name="Session">The session the object lives in.</param>
@@ -94,6 +100,12 @@ public sealed partial class ExplorerTreeViewModel : ViewModelBase
 
     /// <summary>Raised when the user asks to drop a table.</summary>
     public event EventHandler<TableRequest>? DropTableRequested;
+
+    /// <summary>Raised when the user asks to dump a database, a schema or a table, or to export its DDL.</summary>
+    public event EventHandler<DumpRequest>? DumpRequested;
+
+    /// <summary>Raised when the user asks to restore a backup into a database.</summary>
+    public event EventHandler<ConnectionSession>? RestoreRequested;
 
     /// <summary>Raised when the user asks to rename a table or a column.</summary>
     public event EventHandler<RenameRequest>? RenameRequested;
@@ -366,6 +378,44 @@ public sealed partial class ExplorerTreeViewModel : ViewModelBase
     {
         if (node is { Kind: ExplorerNodeKind.Table, Table: { Kind: TableKind.Table } table, Session: { } session })
             ImportTableRequested?.Invoke(this, new TableRequest(session, table));
+    }
+
+    /// <summary>Gets whether a node can start a dump or an export of its DDL: a table, a schema or a database of an open session.</summary>
+    /// <param name="node">The node.</param>
+    /// <returns><see langword="true"/> for those nodes.</returns>
+    public static bool CanDump(ExplorerNode? node) =>
+        node is { Kind: ExplorerNodeKind.Table or ExplorerNodeKind.Database or ExplorerNodeKind.Schema, Session: not null };
+
+    /// <summary>Gets whether a node can start a restore: a schema or a database of an open session.</summary>
+    /// <param name="node">The node.</param>
+    /// <returns><see langword="true"/> for those nodes.</returns>
+    public static bool CanRestore(ExplorerNode? node) =>
+        node is { Kind: ExplorerNodeKind.Database or ExplorerNodeKind.Schema, Session: not null };
+
+    [RelayCommand]
+    private void ExportDdl(ExplorerNode? node) => RequestDump(node, true);
+
+    [RelayCommand]
+    private void Dump(ExplorerNode? node) => RequestDump(node, false);
+
+    private void RequestDump(ExplorerNode? node, bool ddlOnly)
+    {
+        if (!CanDump(node) || node!.Session is not { } session)
+            return;
+        var scope = node.Kind switch
+        {
+            ExplorerNodeKind.Table => new DumpScope(node.Table?.Schema, node.Table, ddlOnly),
+            ExplorerNodeKind.Schema => new DumpScope(node.Title, null, ddlOnly),
+            _ => new DumpScope(null, null, ddlOnly),
+        };
+        DumpRequested?.Invoke(this, new DumpRequest(session, scope));
+    }
+
+    [RelayCommand]
+    private void Restore(ExplorerNode? node)
+    {
+        if (CanRestore(node) && node!.Session is { } session)
+            RestoreRequested?.Invoke(this, session);
     }
 
     [RelayCommand]

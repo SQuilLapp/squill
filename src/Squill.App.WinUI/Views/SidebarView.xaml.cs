@@ -301,6 +301,9 @@ public sealed partial class SidebarView : UserControl
                 Add(UiText.Get("explorer.showAllTables"), () => explorer.ShowAllTablesCommand.Execute(node));
             if (node.Kind == ExplorerNodeKind.Database)
                 Add(UiText.Get("explorer.refresh"), () => explorer.RefreshDatabaseCommand.Execute(node));
+            Add(UiText.Get("explorer.exportDdl"), () => explorer.ExportDdlCommand.Execute(node));
+            Add(UiText.Get("explorer.dump"), () => explorer.DumpCommand.Execute(node));
+            Add(UiText.Get("explorer.restore"), () => explorer.RestoreCommand.Execute(node));
         }
         else if (node.Kind == ExplorerNodeKind.Table)
         {
@@ -323,6 +326,7 @@ public sealed partial class SidebarView : UserControl
             menu.Items.Add(scriptAs);
             Add(UiText.Get("rename.menu"), () => explorer.RenameCommand.Execute(node));
             menu.Items[^1].IsEnabled = single && ExplorerTreeViewModel.CanRename(node);
+            Add(UiText.Get("explorer.exportDdl"), () => explorer.ExportDdlCommand.Execute(node));
             Add(explorer.DropMenuText(node), () => explorer.DropCommand.Execute(node));
             menu.Items[^1].IsEnabled = explorer.CanDropMenu(node);
             Add(UiText.Get("explorer.hideTable"), () => explorer.HideTableCommand.Execute(node));

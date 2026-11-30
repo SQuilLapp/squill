@@ -100,6 +100,9 @@ public sealed partial class ObjectExplorerView : UserControl
                 "RefreshItem" => node is { Kind: ExplorerNodeKind.Database, Session: not null },
                 "DefinitionItem" => definition,
                 "RenameItem" => ExplorerTreeViewModel.CanRename(node),
+                "ExportDdlItem" => ExplorerTreeViewModel.CanDump(node),
+                "DumpItem" => database,
+                "RestoreItem" => ExplorerTreeViewModel.CanRestore(node),
                 _ => table,
             };
             if (item.Name == "SecurityItem" && item.IsVisible)
@@ -224,6 +227,24 @@ public sealed partial class ObjectExplorerView : UserControl
     {
         if (sender is Control { DataContext: ExplorerNode node, Tag: string kind } && Enum.TryParse<DmlTemplateKind>(kind, out var parsed))
             Explorer?.ScriptAsCommand.Execute(new ScriptAsParameter(node, parsed));
+    }
+
+    private void OnExportDdlClicked(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is ExplorerNode node)
+            Explorer?.ExportDdlCommand.Execute(node);
+    }
+
+    private void OnDumpClicked(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is ExplorerNode node)
+            Explorer?.DumpCommand.Execute(node);
+    }
+
+    private void OnRestoreClicked(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is ExplorerNode node)
+            Explorer?.RestoreCommand.Execute(node);
     }
 
     private void OnScriptCreateClicked(object? sender, RoutedEventArgs e)

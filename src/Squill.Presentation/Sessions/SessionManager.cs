@@ -93,7 +93,12 @@ public sealed class SessionManager(ProviderRegistry providers, IProfileStore sto
         }
     }
 
-    private async ValueTask<string?> ResolvePasswordAsync(ConnectionProfile profile, CancellationToken ct)
+    /// <summary>Gets the database password of a profile the way <see cref="OpenAsync"/> does: stored, asked or from the password command.</summary>
+    /// <param name="profile">The profile.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The password, or <see langword="null"/> when none is stored.</returns>
+    /// <exception cref="OperationCanceledException">The user cancelled the prompt or the command confirmation.</exception>
+    public async ValueTask<string?> ResolvePasswordAsync(ConnectionProfile profile, CancellationToken ct)
     {
         switch (profile.PasswordSource)
         {

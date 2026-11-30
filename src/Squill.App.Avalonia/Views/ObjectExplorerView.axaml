@@ -47,6 +47,9 @@
                 </MenuItem>
                 <MenuItem Name="DefinitionItem" Header="{loc:Text explorer.openDefinition}" Click="OnDefinitionClicked" />
                 <MenuItem Name="RenameItem" Header="{loc:Text rename.menu}" Click="OnRenameClicked" />
+                <MenuItem Name="ExportDdlItem" Header="{loc:Text explorer.exportDdl}" Click="OnExportDdlClicked" />
+                <MenuItem Name="DumpItem" Header="{loc:Text explorer.dump}" Click="OnDumpClicked" />
+                <MenuItem Name="RestoreItem" Header="{loc:Text explorer.restore}" Click="OnRestoreClicked" />
                 <MenuItem Name="DropItem" Header="{loc:Text explorer.dropTable}" Click="OnDropClicked" />
               </ContextMenu>
             </Grid.ContextMenu>

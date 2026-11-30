@@ -8,6 +8,7 @@
 
 ### Added
 
+- Backup and restore, in both heads: `Export DDL...`, `Dump...` and `Restore...` in the explorer (generated SQL, `VACUUM INTO` on SQLite, or the engine tool `pg_dump` / `mysqldump` when found), with a progress log and `Cancel`; a SQL file restores through the script runner and the production confirmation.
 - Data compare, in both heads: compare one table between two connections (`Compare data` in the palette), see the changed, only-in-source and only-in-target rows side by side, filter them with the summary chips, and generate a sync script to save as `.sql` or run on the target (with the production confirmation).
 - Files panel on the left rail, in both heads: script folders with favorites, a filter and a context menu (open, new, rename, delete to the recycle bin, reveal), and `F11` / `Shift+F11` editor line bookmarks drawn in the gutter.
 - `Copy as` in the grid context menu (CSV, JSON, Markdown, SQL `INSERT` / `UPDATE` / `DELETE`, SQL `IN` list; `Ctrl+Shift+C` repeats the last format) and `Script as` `SELECT` / `INSERT` / `UPDATE` / `DELETE` templates on explorer tables, in both heads.

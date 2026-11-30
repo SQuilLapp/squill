@@ -56,6 +56,16 @@ public interface IDialogService
     /// <returns>A task that completes when the window is closed.</returns>
     ValueTask ShowImportWizardAsync(Import.ImportWizardViewModel wizard) => ValueTask.CompletedTask;
 
+    /// <summary>Shows the dump or export DDL dialog in its own modal window and returns when it is closed.</summary>
+    /// <param name="dump">The view-model to draw. The default implementation, kept until the heads draw it, shows nothing.</param>
+    /// <returns>A task that completes when the window is closed.</returns>
+    ValueTask ShowDumpAsync(Dump.DumpDialogViewModel dump) => ValueTask.CompletedTask;
+
+    /// <summary>Shows the restore dialog in its own modal window and returns when it is closed.</summary>
+    /// <param name="restore">The view-model to draw. The default implementation, kept until the heads draw it, shows nothing.</param>
+    /// <returns>A task that completes when the window is closed.</returns>
+    ValueTask ShowRestoreAsync(Restore.RestoreDialogViewModel restore) => ValueTask.CompletedTask;
+
     /// <summary>Asks for the database password of a profile whose password source is "ask"; the head masks the input.</summary>
     /// <param name="profileName">Name of the profile, shown in the prompt.</param>
     /// <returns>The entered password, or <see langword="null"/> when cancelled. The default implementation, kept until the heads draw the prompt, cancels.</returns>
