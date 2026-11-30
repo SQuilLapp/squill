@@ -61,7 +61,7 @@ internal static class GitCommitDialog
             vm.Message = message.Text;
             dialog.IsPrimaryButtonEnabled = vm.CommitCommand.CanExecute(null);
         };
-        message.KeyDown += async (_, e) =>
+        message.PreviewKeyDown += async (_, e) =>
         {
             if (e.Key == VirtualKey.Enter && InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(CoreVirtualKeyStates.Down))
             {

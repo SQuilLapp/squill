@@ -42,7 +42,7 @@
                 </Canvas>
               </Viewbox>
               <TextBlock Text="{x:Bind Name}" Foreground="{ThemeResource SquillFgBrush}" VerticalAlignment="Center" />
-              <TextBlock Text="{x:Bind v:FilesView.LetterText(GitLetter), Mode=OneWay}" Foreground="{x:Bind v:FilesView.LetterBrush(GitLetter), Mode=OneWay}"
+              <TextBlock Text="{x:Bind v:FilesView.LetterText(GitMark), Mode=OneWay}" Foreground="{x:Bind v:FilesView.LetterBrush(GitMark), Mode=OneWay}"
                          FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
               <Viewbox Width="12" Height="12" Visibility="{x:Bind v:ExplorerGlyphs.Show(IsFavorite), Mode=OneWay}">
                 <Canvas Width="24" Height="24">

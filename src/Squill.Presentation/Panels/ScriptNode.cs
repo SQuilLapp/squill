@@ -46,7 +46,11 @@ public sealed partial class ScriptNode : ObservableObject
 
     /// <summary>Gets or sets the Git status letter (<c>M</c>, <c>A</c>, <c>D</c>, <c>?</c>) of a file; <see langword="null"/> when clean or outside a working tree.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(GitMark))]
     public partial char? GitLetter { get; internal set; }
+
+    /// <summary>Gets <see cref="GitLetter"/> as a plain <see cref="char"/> (<c>'\0'</c> when none), because WinUI <c>x:Bind</c> skips the update when a nullable source becomes <see langword="null"/>.</summary>
+    public char GitMark => GitLetter ?? '\0';
 
     /// <summary>Gets or sets a notice shown under the folder, such as the entry cap.</summary>
     [ObservableProperty]

@@ -34,14 +34,14 @@ internal sealed class GitCommitWindow : Window
             files.Children.Add(box);
         }
 
-        MessageBox = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 90, Text = vm.Message };
+        MessageBox = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 90, VerticalContentAlignment = VerticalAlignment.Top, Text = vm.Message };
         MessageBox.TextChanged += (_, _) => vm.Message = MessageBox.Text ?? "";
         ErrorText = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brush("SquillDangerBrush"), IsVisible = false };
         CommitButton = new Button { Content = UiText.Get("git.commitDo"), Height = 30, MinHeight = 30, IsEnabled = false, Classes = { "primary" } };
         var cancel = new Button { Content = UiText.Get("dialog.cancel"), Height = 30, MinHeight = 30 };
         CommitButton.Click += async (_, _) => await CommitAsync();
         cancel.Click += (_, _) => Close();
-        vm.PropertyChanged += (_, _) => CommitButton.IsEnabled = vm.CommitCommand.CanExecute(null);
+        vm.CommitCommand.CanExecuteChanged += (_, _) => CommitButton.IsEnabled = vm.CommitCommand.CanExecute(null);
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { CommitButton, cancel } };
         var body = new StackPanel { Spacing = 8, Margin = new Thickness(24, 20, 24, 16) };

@@ -28,14 +28,14 @@ public sealed partial class FilesView : UserControl
     }
 
     /// <summary>Gets the text of a Git status letter (empty when clean).</summary>
-    /// <param name="letter">The status letter, or <see langword="null"/>.</param>
+    /// <param name="letter">The status letter, or <c>'\0'</c> for none.</param>
     /// <returns>The letter as text.</returns>
-    public static string LetterText(char? letter) => letter?.ToString() ?? "";
+    public static string LetterText(char letter) => letter == '\0' ? "" : letter.ToString();
 
     /// <summary>Gets the token brush of a Git status letter: modified accent, added success, deleted danger, untracked muted.</summary>
-    /// <param name="letter">The status letter, or <see langword="null"/>.</param>
+    /// <param name="letter">The status letter, or <c>'\0'</c> for none.</param>
     /// <returns>The brush.</returns>
-    public static Microsoft.UI.Xaml.Media.Brush LetterBrush(char? letter) =>
+    public static Microsoft.UI.Xaml.Media.Brush LetterBrush(char letter) =>
         Tokens.Brush(letter switch { 'M' => "SquillAccentTextBrush", 'A' => "SquillSuccessBrush", 'D' => "SquillDangerBrush", _ => "SquillFg3Brush" });
 
     /// <summary>Shows the file icon of a row that is not a folder.</summary>
@@ -136,14 +136,14 @@ public sealed partial class FilesView : UserControl
         var mark = new TextBlock { FontSize = 11, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         void ShowMark()
         {
-            mark.Text = LetterText(node.GitLetter);
-            mark.Foreground = LetterBrush(node.GitLetter);
+            mark.Text = LetterText(node.GitMark);
+            mark.Foreground = LetterBrush(node.GitMark);
         }
 
         ShowMark();
         node.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(ScriptNode.GitLetter))
+            if (e.PropertyName == nameof(ScriptNode.GitMark))
                 DispatcherQueue.TryEnqueue(ShowMark);
         };
         row.Children.Add(mark);
