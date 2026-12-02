@@ -503,7 +503,7 @@ Depends on: <card ids, ranges allowed>
 | [P21-64](phase-21/P21-64-heads-column-statistics.md) | WinUI and Avalonia: column statistics in the column menu | P21-63 | done |
 | [P21-65](phase-21/P21-65-presentation-test-data-generator.md) | Presentation: test data generator for a table | none | done |
 | [P21-66](phase-21/P21-66-heads-test-data-generator.md) | WinUI and Avalonia: the test data generator dialog | P21-65 | done |
-| [P21-67](phase-21/P21-67-core-cross-engine-type-mapping.md) | Core: neutral column type model and the SQLite to PostgreSQL mapping | none | todo |
+| [P21-67](phase-21/P21-67-core-cross-engine-type-mapping.md) | Core: neutral column type model and the SQLite to PostgreSQL mapping | none | done |
 | [P21-68](phase-21/P21-68-core-cross-engine-comparer.md) | Core: cross-engine comparer ("equivalent under mapping") | P21-67 | todo |
 | [P21-69](phase-21/P21-69-sql-cross-engine-migration-script.md) | Sql: PostgreSQL migration script from a SQLite comparison | P21-68 | todo |
 | [P21-70](phase-21/P21-70-presentation-cross-engine-compare.md) | Presentation: cross-engine mode of the schema compare tab (pair picker, mapping review) | P21-69 | todo |

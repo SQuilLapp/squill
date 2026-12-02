@@ -120,6 +120,18 @@ public static class CoreMessageCodes
     /// <summary>The <c>connection.tlsKeyWithoutCertificate</c> message.</summary>
     public const string ConnectionTlsKeyWithoutCertificate = "connection.tlsKeyWithoutCertificate";
 
+    /// <summary>The <c>crossengine.loss.lengthUnknown</c> message.</summary>
+    public const string CrossEngineLossLengthUnknown = "crossengine.loss.lengthUnknown";
+
+    /// <summary>The <c>crossengine.loss.precisionUnknown</c> message.</summary>
+    public const string CrossEngineLossPrecisionUnknown = "crossengine.loss.precisionUnknown";
+
+    /// <summary>The <c>crossengine.loss.affinityGuess</c> message.</summary>
+    public const string CrossEngineLossAffinityGuess = "crossengine.loss.affinityGuess";
+
+    /// <summary>The <c>crossengine.loss.noEquivalent</c> message.</summary>
+    public const string CrossEngineLossNoEquivalent = "crossengine.loss.noEquivalent";
+
     /// <summary>Every code of this class.</summary>
     public static readonly IReadOnlyList<string> All =
     [
@@ -162,5 +174,9 @@ public static class CoreMessageCodes
         ConnectionCommandTimeoutRange,
         ConnectionTlsFileMissing,
         ConnectionTlsKeyWithoutCertificate,
+        CrossEngineLossLengthUnknown,
+        CrossEngineLossPrecisionUnknown,
+        CrossEngineLossAffinityGuess,
+        CrossEngineLossNoEquivalent,
     ];
 }
