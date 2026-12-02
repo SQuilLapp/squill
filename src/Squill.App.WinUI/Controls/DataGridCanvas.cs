@@ -69,6 +69,8 @@ public sealed partial class DataGridCanvas : Grid
     {
         var rowHeight = FindMerged(Application.Current.Resources, "SquillRowHeightStandard") is double d ? d : 26;
         _layout = new GridLayout(rowHeight, rowHeight);
+        // A Grid without a background is not hit-testable: the wheel would only reach drawn children.
+        Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
         Children.Add(_canvas);
         _canvas.Draw += OnDraw;
         _canvas.CreateResources += (_, _) => _text.Clear();
