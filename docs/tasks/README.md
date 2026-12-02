@@ -513,7 +513,7 @@ Depends on: <card ids, ranges allowed>
 | [P21-74](phase-21/P21-74-data-security-readers-mysql-sqlserver.md) | Data: security readers for MySQL and SQL Server (roles, users, memberships) | P21-73 | done |
 | [P21-75](phase-21/P21-75-presentation-role-management.md) | Presentation: user and role management in the security tab | P21-73, P21-74 | done |
 | [P21-76](phase-21/P21-76-winui-role-management.md) | WinUI: user and role editor in the security view | P21-75 | done |
-| [P21-77](phase-21/P21-77-avalonia-role-management.md) | Avalonia: user and role editor in the security view | P21-75, P21-76 | todo |
+| [P21-77](phase-21/P21-77-avalonia-role-management.md) | Avalonia: user and role editor in the security view | P21-75, P21-76 | done |
 | [P21-78](phase-21/P21-78-presentation-keymap.md) | Platform and Presentation: configurable keyboard shortcuts (keymap) | none | todo |
 | [P21-79](phase-21/P21-79-winui-keymap.md) | WinUI: keys through the keymap and the Keymap settings page | P21-78 | todo |
 | [P21-80](phase-21/P21-80-avalonia-keymap.md) | Avalonia: keys through the keymap and the Keymap settings page | P21-78, P21-79 | todo |

@@ -1,6 +1,6 @@
 # P21-77 - Avalonia: user and role editor in the security view
 
-Status: todo
+Status: done
 Depends on: P21-75, P21-76
 
 ## Goal
@@ -15,8 +15,8 @@ Exists today: `Views/SecurityView.cs` (Avalonia).
 - WinUI.
 
 ## Tasks
-- [ ] Headless tests; publish and drive (recipe 3).
-- [ ] README "Home, compare, sessions, privileges" line (engines and role management), ADR 0015 "Not built" updated, `CHANGELOG.md` line.
+- [x] Headless tests; publish and drive (recipe 3).
+- [x] README "Home, compare, sessions, privileges" line (engines and role management), ADR 0015 "Not built" updated, `CHANGELOG.md` line.
 
 ## Acceptance criteria
 - Recipe 2 and 3 acceptance (Avalonia).

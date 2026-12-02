@@ -8,6 +8,7 @@
 
 ### Added
 
+- Users and roles in the security tab, in both heads: the privilege matrix now also reads MySQL and SQL Server, and `New user`, `New role`, `Edit` and `Drop` open an editor (login, masked password typed twice, engine options, member lists) that adds `CREATE` / `ALTER` / `DROP` statements to the script you review before applying.
 - Test data generator, in both heads: `Generate test data...` on a table opens a window with the row count, a seed, a generator and a NULL share per column and a 10-row preview, then fills the table through the import runner (identity and generated columns skipped, foreign keys drawn from existing parent rows).
 - Column statistics, in both heads: a `Statistics` section in the column menu shows rows, nulls, distinct values, min, max, mean, median, deviation or text length range and a histogram over the loaded rows, and `Compute on server` runs one read-only aggregate query on the source table when the result comes from one table.
 - Charts of a result, in both heads: a `Grid | Chart` switch in the result header draws bars, lines, areas, scatter or a pie from the loaded rows (X column, one or more numeric Y columns, optional aggregation, legend, hover tooltip) and exports the chart as SVG or its data as CSV.

@@ -12,6 +12,7 @@ using Squill.Core;
 using Squill.Core.Security;
 using Squill.Data;
 using Squill.Presentation;
+using Squill.Presentation.Localization;
 using Squill.Presentation.Security;
 using Xunit;
 
@@ -159,6 +160,29 @@ public sealed class SecurityViewUiTests
             Assert.Null(SecurityFormat.HitTest(PrivilegeMatrixCanvas.NameWidth + 10, y - PrivilegeMatrixCanvas.HeaderHeight, PrivilegeMatrixCanvas.NameWidth, PrivilegeMatrixCanvas.CellWidth, PrivilegeMatrixCanvas.RowHeight, matrix.RowCount, 7));
             return Task.CompletedTask;
         }, extraRows);
+    }
+
+    [Fact]
+    public async Task New_user_shows_the_editor_with_masked_passwords_and_cancel_closes_it()
+    {
+        await WithViewAsync((_, view, _, vm) =>
+        {
+            var buttons = view.GetLogicalDescendants().OfType<Button>().ToList();
+            Assert.Contains(buttons, b => Equals(b.Content, UiText.Get("security.new.role")));
+            vm.NewUserCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+
+            var panel = view.GetLogicalDescendants().OfType<SecurityEditorPanel>().Single();
+            Assert.True(((Control)panel.Parent!).IsVisible);
+            var masked = panel.GetLogicalDescendants().OfType<TextBox>().Where(t => t.PasswordChar != '\0').ToList();
+            Assert.Equal(2, masked.Count);
+            Assert.All(panel.GetLogicalDescendants().OfType<ComboBox>(), c => Assert.Equal(vm.RoleNames, c.ItemsSource));
+
+            vm.Editor!.CancelCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(((Control)panel.Parent!).IsVisible);
+            return Task.CompletedTask;
+        });
     }
 
     [Fact]
