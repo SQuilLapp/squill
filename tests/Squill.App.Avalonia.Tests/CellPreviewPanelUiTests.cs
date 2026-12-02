@@ -175,4 +175,49 @@ public sealed class CellPreviewPanelUiTests
         {
         }
     }
+
+    [Fact]
+    public async Task PreviewPane_BinaryValues_ShowTheImageForAPictureAndTheHexDumpOtherwise()
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"squill-preview-{Guid.NewGuid():N}.db");
+        await Headless.Session.Dispatch(async () =>
+        {
+            var profile = new ConnectionProfile(Guid.NewGuid(), "p", DatabaseDialect.Sqlite, null, null, null, null, file, null);
+            await using var connection = await new SqliteDatabaseProvider().OpenAsync(profile, null, CancellationToken.None);
+            var schema = await connection.ReadSchemaAsync(CancellationToken.None);
+            const string Png = "89504E470D0A1A0A0000000D49484452000000010000000108060000001F15C4890000000D4944415478DA63F8CFC0F01F0005000201A5F645400000000049454E44AE426082";
+            var editor = new AvaloniaSqlEditor { Text = $"SELECT X'{Png}' AS pic, X'00010203FF' AS raw;" };
+            var tab = new QueryTabViewModel(new ConnectionSession(profile, connection, schema, null), editor, new History(), new Settings(), new UiThreadDispatcher(), new Dialogs());
+            await tab.RunCommand.ExecuteAsync(null);
+            var result = tab.Results[0];
+            var pane = new CellPreviewPanel();
+            pane.Attach(result.Preview);
+
+            result.Selection!.SelectCell(0, 1, false);
+            var viewer = pane.GetLogicalDescendants().OfType<BinaryViewer>().Single();
+            var hex = viewer.GetLogicalDescendants().OfType<ListBox>().Single();
+            var box = pane.GetLogicalDescendants().OfType<TextBox>().Single(t => t.AcceptsReturn);
+            Assert.True(viewer.IsVisible);
+            Assert.False(box.IsVisible);
+            Assert.True(hex.IsVisible);
+            Assert.Equal(1, hex.ItemCount);
+            var image = viewer.GetLogicalDescendants().OfType<Image>().Single();
+            Assert.False(image.IsEffectivelyVisible);
+
+            result.Selection!.SelectCell(0, 0, false);
+            Assert.True(result.Preview!.Binary!.IsImage);
+            // The picture shows, or a decoder that cannot read it falls back to the hex dump and says so.
+            Assert.True(image.IsEffectivelyVisible != hex.IsVisible);
+            Assert.Equal(image.IsEffectivelyVisible, image.Source is not null);
+            if (!image.IsEffectivelyVisible)
+                Assert.Contains(viewer.GetLogicalDescendants().OfType<TextBlock>(), t => t.IsVisible && t.Text?.Contains(UiText.Format("binary.imageFailed", "").Split('{')[0].TrimEnd(), StringComparison.Ordinal) == true);
+        }, TestContext.Current.CancellationToken);
+        try
+        {
+            File.Delete(file);
+        }
+        catch (IOException)
+        {
+        }
+    }
 }

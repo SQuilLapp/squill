@@ -18,6 +18,7 @@ public sealed class CellPreviewPanel : Border
     private readonly TextBlock _title = new() { FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _type = new() { FontSize = 12, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBox _text = new() { AcceptsReturn = true, AcceptsTab = true, TextWrapping = TextWrapping.NoWrap, BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(0) };
+    private readonly BinaryViewer _binary = new() { IsVisible = false };
     private readonly JsonTreeList _tree = new() { IsVisible = false };
     private readonly ToggleButton _viewText = new() { Height = 26, MinHeight = 26, Padding = new Thickness(10, 0), VerticalContentAlignment = VerticalAlignment.Center, Content = new TextBlock { Text = UiText.Get("json.viewText") } };
     private readonly ToggleButton _viewTree = new() { Height = 26, MinHeight = 26, Padding = new Thickness(10, 0), VerticalContentAlignment = VerticalAlignment.Center, Content = new TextBlock { Text = UiText.Get("json.viewTree") } };
@@ -72,6 +73,7 @@ public sealed class CellPreviewPanel : Border
         var center = new Grid();
         center.Children.Add(_text);
         center.Children.Add(_tree);
+        center.Children.Add(_binary);
 
         var root = new DockPanel();
         AutomationProperties.SetName(_working, UiText.Get("preview.working"));
@@ -187,23 +189,26 @@ public sealed class CellPreviewPanel : Border
                 if ((_text.Text ?? "") != m.Text)
                     _text.Text = m.Text;
                 _text.IsReadOnly = !m.CanEdit || m.IsTruncated;
-                var notice = m.IsTreeShown ? null : m.Notice ?? (m is { IsJson: true, Tree: { Status: JsonTreeStatus.TooLarge } big } ? big.Message : null);
+                var binary = m.IsBinary;
+                _binary.Attach(m.Binary);
+                _binary.IsVisible = binary;
+                var notice = binary || m.IsTreeShown ? null : m.Notice ?? (m is { IsJson: true, Tree: { Status: JsonTreeStatus.TooLarge } big } ? big.Message : null);
                 _notice.Text = notice;
                 ToolTip.SetTip(_notice, notice);
                 _notice.IsVisible = notice is not null;
-                _views.IsVisible = m.IsJson && m.Tree is { Status: JsonTreeStatus.Ready };
+                _views.IsVisible = m.IsJson && m.Tree is { Status: JsonTreeStatus.Ready } && !binary;
                 _viewTree.IsChecked = m.IsTreeShown;
                 _viewText.IsChecked = !m.IsTreeShown;
-                _tree.Attach(m.IsTreeShown ? m.Tree : null);
-                _tree.IsVisible = m.IsTreeShown;
-                _tree.SearchBox.IsVisible = m.IsTreeShown;
-                _text.IsVisible = !m.IsTreeShown;
+                _tree.Attach(m.IsTreeShown && !binary ? m.Tree : null);
+                _tree.IsVisible = m.IsTreeShown && !binary;
+                _tree.SearchBox.IsVisible = _tree.IsVisible;
+                _text.IsVisible = !m.IsTreeShown && !binary;
                 _error.Text = m.Error;
                 _error.IsVisible = m.HasError;
-                _format.IsVisible = m.ShowFormat && !m.IsTreeShown;
+                _format.IsVisible = m.ShowFormat && !m.IsTreeShown && !binary;
                 _format.Content = m.FormatLabel;
                 _format.IsEnabled = m.CanFormat;
-                _apply.IsVisible = m.ShowApply && !m.IsTreeShown;
+                _apply.IsVisible = m.ShowApply && !m.IsTreeShown && !binary;
                 _apply.IsEnabled = m.ApplyCommand.CanExecute(null);
                 _working.IsVisible = m.IsWorking;
             }
