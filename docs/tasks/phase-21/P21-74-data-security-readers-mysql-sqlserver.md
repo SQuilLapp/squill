@@ -1,6 +1,6 @@
 # P21-74 - Data: security readers for MySQL and SQL Server (roles, users, memberships)
 
-Status: todo
+Status: done
 Depends on: P21-73
 
 ## Goal
@@ -18,7 +18,7 @@ Exists today: `ISecurityReader` (`ReadRolesAsync`, `ReadPrivilegesAsync`, `ListS
 - UI (P21-75).
 
 ## Tasks
-- [ ] Docker-gated tests on MySQL and SQL Server: users, roles, membership, table privileges, GRANT/REVOKE round trip.
+- [x] Docker-gated tests on MySQL and SQL Server: users, roles, membership, table privileges, GRANT/REVOKE round trip.
 
 ## Acceptance criteria
 - Recipe 2 common acceptance; Docker-gated tests green.
