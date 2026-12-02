@@ -508,7 +508,7 @@ Depends on: <card ids, ranges allowed>
 | [P21-69](phase-21/P21-69-sql-cross-engine-migration-script.md) | Sql: PostgreSQL migration script from a SQLite comparison | P21-68 | done |
 | [P21-70](phase-21/P21-70-presentation-cross-engine-compare.md) | Presentation: cross-engine mode of the schema compare tab (pair picker, mapping review) | P21-69 | done |
 | [P21-71](phase-21/P21-71-winui-cross-engine-compare.md) | WinUI: mapping review step and equivalent rows in the schema compare view | P21-70 | done |
-| [P21-72](phase-21/P21-72-avalonia-cross-engine-compare.md) | Avalonia: mapping review step and equivalent rows in the schema compare view | P21-70, P21-71 | todo |
+| [P21-72](phase-21/P21-72-avalonia-cross-engine-compare.md) | Avalonia: mapping review step and equivalent rows in the schema compare view | P21-70, P21-71 | done |
 | [P21-73](phase-21/P21-73-sql-role-user-ddl.md) | Sql: create, alter and drop users and roles, and role membership, per dialect | none | todo |
 | [P21-74](phase-21/P21-74-data-security-readers-mysql-sqlserver.md) | Data: security readers for MySQL and SQL Server (roles, users, memberships) | P21-73 | todo |
 | [P21-75](phase-21/P21-75-presentation-role-management.md) | Presentation: user and role management in the security tab | P21-73, P21-74 | todo |
@@ -684,7 +684,7 @@ Today compare is structure only and between two databases of the same dialect ([
 7. Tests: a round trip per ordered dialect pair on real engines (Docker-gated for three of them) with a golden set of tricky tables; about twelve pairs, so a first phase should take one pair (SQLite to PostgreSQL is the likeliest) and only tables, columns, primary and foreign keys, and indexes.
 8. Decisions to take first: one-way (source to target script) or two-way, whether lossy type changes need a blocking confirmation, and which pair comes first.
 
-The first phase of this list (one pair, SQLite to PostgreSQL, tables, columns, primary and foreign keys, indexes) is carded in phase 21: P21-67 ... P21-72.
+The first phase of this list (one pair, SQLite to PostgreSQL, tables, columns, primary and foreign keys, indexes) is carded in phase 21: P21-67 ... P21-72 (first pair built by P21-67 ... P21-72; the other pairs stay open, owner to choose next, for example PostgreSQL to SQLite or MySQL to PostgreSQL).
 
 ### Phase 21 - Competitive gaps (DBeaver / DataGrip)
 

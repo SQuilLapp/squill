@@ -177,4 +177,21 @@ public sealed class SchemaCompareUiTests
             return Task.CompletedTask;
         });
     }
+
+    [Fact]
+    public void View_draws_the_cross_engine_review_and_rows_in_code()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Combine(dir.FullName, "Squill.slnx")))
+            dir = dir.Parent ?? throw new DirectoryNotFoundException("Squill.slnx");
+        var code = File.ReadAllText(Path.Combine(dir.FullName, "src", "Squill.App.Avalonia", "Views", "SchemaCompareView.cs"));
+
+        Assert.Contains("vm.Review", code);
+        Assert.Contains("vm.CrossRows", code);
+        Assert.Contains("MappingReviewRowViewModel.OverrideChoices", code);
+        Assert.Contains("CompareState.Reviewing", code);
+        Assert.Contains("vm.PairMessage", code);
+        Assert.Contains("row.IsMuted", code);
+        Assert.Contains("row.Detail", code);
+    }
 }
