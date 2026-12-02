@@ -9,7 +9,7 @@ First card of the cross-engine schema compare. **Do not duplicate the analysis**
 Exists today: `DataTypeCatalog` per dialect, `docs/column-types.md`, `SqlQuoting` / P19-01 reserved-word quoting, `SchemaComparer` (same dialect).
 
 ## Design decisions (final)
-- `Squill.Core/Schema/CrossEngine/NeutralType` (record: family `Integer`, `Decimal`, `Float`, `Text`, `Binary`, `Boolean`, `Date`, `Time`, `DateTime`, `DateTimeOffset`, `Json`, `Uuid`, `Unknown`; length, precision, scale, auto-increment flag).
+- `Squill.Core/Schema/CrossEngine/NeutralType` (record: family `WholeNumber`, `DecimalNumber`, `FloatingPoint` (CA1720 rejects the names `Integer`, `Decimal` and `Float`; P21-65 hit the same rule), `Text`, `Binary`, `Boolean`, `Date`, `Time`, `DateTime`, `DateTimeOffset`, `Json`, `Uuid`, `Unknown`; length, precision, scale, auto-increment flag).
 - `ITypeMapper` with `ToNeutral(dialect, typeText)` and `FromNeutral(dialect, NeutralType) -> (typeText, Loss?)`; implementations for SQLite (affinity rules: `INTEGER PRIMARY KEY` = 64-bit identity, declared type names honoured when known: `VARCHAR(n)`, `BOOLEAN`, `DATETIME`, `JSON`; anything else by affinity) and PostgreSQL (from the existing catalogue).
 - `Loss`: a typed warning (`LengthUnknown`, `PrecisionUnknown`, `AffinityGuess`, `NoEquivalent`) with a message code (P10-09), never a silent change.
 - Identifier mapping for the pair: SQLite names kept as is, quoted in PostgreSQL when not lower-case-safe (P19-01 rules); SQLite has no schema -> target schema chosen by the user (default `public`).
