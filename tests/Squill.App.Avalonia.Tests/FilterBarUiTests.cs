@@ -162,4 +162,30 @@ public sealed class FilterBarUiTests
         Assert.Equal(GridFilterOperator.In, chip.Filter.Operator);
         Assert.Contains(1, canvas.FilteredColumns);
     });
+
+    [Fact]
+    public Task ColumnMenu_ViewAsMap_ShowsTheOverlayAndCloseHidesIt() => RunAsync(async (view, tab) =>
+    {
+        var canvas = view.FindControl<DataGridView>("ResultGrid")!.Canvas;
+        canvas.Selection.SelectCell(0, 1, false);
+        canvas.Focus();
+        canvas.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Apps });
+        var menu = Assert.IsType<Grid>(view.ColumnMenuContent);
+        var host = view.FindControl<Border>("MapHost")!;
+        Assert.False(host.IsVisible);
+
+        menu.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ViewAsMap").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        for (var i = 0; i < 50 && !host.IsVisible; i++)
+        {
+            await Task.Delay(50);
+            global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        }
+
+        Assert.True(host.IsVisible);
+        Assert.Equal("name", view.FindControl<TextBlock>("MapTitle")!.Text);
+        Assert.Equal(GeometryStatus.Invalid, view.FindControl<GeometryViewer>("MapViewer")!.Canvas.Model!.Status);
+
+        view.FindControl<Button>("MapClose")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.False(host.IsVisible);
+    });
 }

@@ -277,6 +277,16 @@
                    Foreground="{DynamicResource SquillFg3Brush}" />
         <GridSplitter Name="PreviewSplitter" Grid.Column="1" Width="4" IsVisible="False" Background="{DynamicResource SquillBorderBrush}" />
         <v:CellPreviewPanel Name="Preview" Grid.Column="2" />
+        <Border Name="MapHost" Grid.ColumnSpan="3" IsVisible="False" Background="{DynamicResource SquillBgSurfaceBrush}"
+                BorderBrush="{DynamicResource SquillBorderSubtleBrush}" BorderThickness="0,1,0,0">
+          <DockPanel>
+            <DockPanel DockPanel.Dock="Top" Margin="12,6,6,6">
+              <Button Name="MapClose" DockPanel.Dock="Right" Classes="ghost" Height="26" MinHeight="26" />
+              <TextBlock Name="MapTitle" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+            <v:GeometryViewer Name="MapViewer" />
+          </DockPanel>
+        </Border>
         <v:BusyOverlay Name="Busy" Grid.ColumnSpan="3" />
       </Grid>
       <Border Name="Footer" Grid.Row="5" Height="26" Padding="12,0" IsVisible="False" Background="{DynamicResource SquillBgSurfaceBrush}"

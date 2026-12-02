@@ -43,6 +43,8 @@ public sealed partial class QueryTabView : UserControl
     public QueryTabView()
     {
         InitializeComponent();
+        MapClose.Content = UiText.Get("preview.close");
+        MapClose.Click += (_, _) => CloseColumnMap();
         Preview.OpenChanged += (_, open) => SyncPreviewColumn(open);
         ResultGrid.BusyChanged += OnBusyChanged;
         Preview.BusyChanged += OnBusyChanged;
@@ -318,6 +320,7 @@ public sealed partial class QueryTabView : UserControl
         }
 
         _result = result;
+        CloseColumnMap();
         if (result is not null)
         {
             result.PropertyChanged += OnResultPropertyChanged;
@@ -411,7 +414,27 @@ public sealed partial class QueryTabView : UserControl
         if (_viewState?.OpenColumnMenu(e.Column) is not { } menu)
             return;
         var hasFilter = _viewState.Filters.Any(c => c.Filter.Column == e.Column);
-        _columnMenu.Show(ResultGrid, menu, hasFilter, e.Anchor);
+        _columnMenu.Show(ResultGrid, menu, hasFilter, e.Anchor, () => _ = ShowColumnMapAsync(e.Column));
+    }
+
+    // The column's loaded values drawn as shapes over the grid, until the user closes it or another result arrives.
+    private async Task ShowColumnMapAsync(int column)
+    {
+        if (_result is not { DisplayGrid: { } grid } result || column < 0 || column >= grid.Columns.Count)
+            return;
+        MapTitle.Text = grid.Columns[column].Name;
+        await result.ShowGeometryCommand.ExecuteAsync(column);
+        if (ReferenceEquals(result, _result))
+        {
+            MapViewer.Attach(result.Geometry);
+            MapHost.IsVisible = true;
+        }
+    }
+
+    private void CloseColumnMap()
+    {
+        MapHost.IsVisible = false;
+        MapViewer.Attach(null);
     }
 
     private async void OnCopyRequested(CopyAsRequest request)

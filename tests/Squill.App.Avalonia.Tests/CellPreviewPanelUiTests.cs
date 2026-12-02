@@ -139,6 +139,48 @@ public sealed class CellPreviewPanelUiTests
     }
 
     [Fact]
+    public async Task PreviewPane_GeoJsonValue_OffersTheMapAndDrawsTheShapes()
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"squill-preview-{Guid.NewGuid():N}.db");
+        await Headless.Session.Dispatch(async () =>
+        {
+            var profile = new ConnectionProfile(Guid.NewGuid(), "p", DatabaseDialect.Sqlite, null, null, null, null, file, null);
+            await using var connection = await new SqliteDatabaseProvider().OpenAsync(profile, null, CancellationToken.None);
+            var schema = await connection.ReadSchemaAsync(CancellationToken.None);
+            var editor = new AvaloniaSqlEditor { Text = "SELECT '{\"type\":\"Polygon\",\"coordinates\":[[[0,0],[10,0],[10,6],[0,0]]]}' AS g, 'plain' AS t;" };
+            var tab = new QueryTabViewModel(new ConnectionSession(profile, connection, schema, null), editor, new History(), new Settings(), new UiThreadDispatcher(), new Dialogs());
+            await tab.RunCommand.ExecuteAsync(null);
+            var result = tab.Results[0];
+            var pane = new CellPreviewPanel();
+            pane.Attach(result.Preview);
+
+            result.Selection!.SelectCell(1, 0, false);
+            var toggle = pane.GetLogicalDescendants().OfType<ToggleButton>().Single(b => (b.Content as TextBlock)?.Text == UiText.Get("geometry.viewMap"));
+            Assert.False(toggle.IsVisible);
+
+            result.Selection.SelectCell(0, 0, false);
+            Assert.True(toggle.IsVisible);
+            var viewer = pane.GetLogicalDescendants().OfType<GeometryViewer>().Single();
+            Assert.False(viewer.IsVisible);
+            toggle.IsChecked = true;
+            toggle.RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Assert.True(viewer.IsVisible);
+            Assert.False(pane.GetLogicalDescendants().OfType<TextBox>().Single(t => t.AcceptsReturn).IsVisible);
+            for (var i = 0; i < 100 && viewer.Canvas.Model is null; i++)
+                await Task.Delay(20, TestContext.Current.CancellationToken);
+            Assert.Equal(GeometryStatus.Ready, viewer.Canvas.Model!.Status);
+            Assert.Single(viewer.Canvas.Model.Features);
+        }, TestContext.Current.CancellationToken);
+        try
+        {
+            File.Delete(file);
+        }
+        catch (IOException)
+        {
+        }
+    }
+
+    [Fact]
     public async Task PreviewPane_TruncatedValue_ShowsHeadNoticeAndIsReadOnly()
     {
         var file = Path.Combine(Path.GetTempPath(), $"squill-preview-{Guid.NewGuid():N}.db");
