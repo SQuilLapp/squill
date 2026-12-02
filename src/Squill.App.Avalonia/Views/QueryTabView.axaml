@@ -175,6 +175,10 @@
               BorderBrush="{DynamicResource SquillBorderSubtleBrush}" BorderThickness="0,0,0,1">
         <DockPanel>
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+            <StackPanel Name="ViewToggle" Orientation="Horizontal" Spacing="2" IsVisible="False">
+              <ToggleButton Name="GridToggle" Height="26" MinHeight="26" MinWidth="0" Padding="5,0" FontSize="12" IsChecked="True" />
+              <ToggleButton Name="ChartToggle" Height="26" MinHeight="26" MinWidth="0" Padding="5,0" FontSize="12" />
+            </StackPanel>
             <StackPanel Name="RowTools" Orientation="Horizontal" Spacing="2" IsVisible="False">
               <Button Name="AddRow" Classes="icon" Width="26" Height="26" MinHeight="26" Padding="0"
                       ToolTip.Tip="{loc:Text results.addRow}" Click="OnAddRow">
@@ -270,6 +274,7 @@
       <ProgressBar Grid.Row="3" IsIndeterminate="True" Height="2" IsVisible="{Binding IsRunning}" />
       <Grid Name="ResultBody" Grid.Row="4" ColumnDefinitions="*,Auto,340">
         <c:DataGridView Name="ResultGrid" />
+        <v:ChartView Name="Chart" IsVisible="False" />
         <SelectableTextBlock Name="Message" Margin="12" TextWrapping="Wrap" IsVisible="False"
                    Foreground="{DynamicResource SquillFgBrush}" />
         <v:ScriptReportView Name="Report" IsVisible="False" />

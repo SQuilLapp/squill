@@ -18,6 +18,7 @@ using Squill.Core.Transactions;
 using Squill.Presentation.Sessions;
 using Squill.Presentation.Editing;
 using Squill.Presentation.Results;
+using Squill.Presentation.Results.Charts;
 using Squill.App.Avalonia.Controls;
 using Squill.App.Avalonia.Editors;
 using Squill.App.Avalonia.Services;
@@ -38,11 +39,17 @@ public sealed partial class QueryTabView : UserControl
     private readonly ColumnMenu _columnMenu = new();
     private GridViewMemo? _viewMemo;
     private bool _gridHadFocus;
+    private bool _chartOn;
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<IGridDataSource, ChartViewModel> _charts = [];
 
     /// <summary>Creates the view.</summary>
     public QueryTabView()
     {
         InitializeComponent();
+        GridToggle.Content = UiText.Get("chart.grid");
+        ChartToggle.Content = UiText.Get("chart.chart");
+        GridToggle.Click += (_, _) => SetChartMode(false);
+        ChartToggle.Click += (_, _) => SetChartMode(true);
         MapClose.Content = UiText.Get("preview.close");
         MapClose.Click += (_, _) => CloseColumnMap();
         Preview.OpenChanged += (_, open) => SyncPreviewColumn(open);
@@ -52,7 +59,7 @@ public sealed partial class QueryTabView : UserControl
         Empty.Text = UiText.Get("results.empty");
         IsVisible = false;
         Toolbar.SizeChanged += (_, _) => LayoutToolbar();
-        ResultGrid.Dialogs = new AvaloniaDialogService();
+        ResultGrid.Dialogs = Chart.Dialogs = new AvaloniaDialogService();
         ResultGrid.Canvas.ColumnMenuRequested += OnColumnMenuRequested;
         ResultGrid.Canvas.BodyMenuRequested += OnBodyMenuRequested;
         ResultGrid.Canvas.ForeignKeyRequested += (_, _) => OnForeignKeyKey();
@@ -319,6 +326,8 @@ public sealed partial class QueryTabView : UserControl
             _result.CopyRequested -= OnCopyRequested;
         }
 
+        if (!ReferenceEquals(_result, result))
+            _chartOn = false;
         _result = result;
         CloseColumnMap();
         if (result is not null)
@@ -330,7 +339,7 @@ public sealed partial class QueryTabView : UserControl
         ShowGrid();
         ShowFilterBar();
         ShowEditBar();
-        ResultGrid.IsVisible = result?.Kind == ResultKind.Grid;
+        ShowChartMode();
         Message.IsVisible = result?.Kind is ResultKind.Message or ResultKind.Messages;
         Message.Classes.Set("mono", result?.Kind == ResultKind.Messages);
         Message.Text = result?.Text;
@@ -341,10 +350,35 @@ public sealed partial class QueryTabView : UserControl
         RefreshFooter();
     }
 
+    private void SetChartMode(bool chart)
+    {
+        _chartOn = chart;
+        ShowChartMode();
+    }
+
+    // The chart replaces the grid in the same cell; its settings live with the grid data they were guessed from, in memory only.
+    private void ShowChartMode()
+    {
+        var isGrid = _result?.Kind == ResultKind.Grid;
+        var chart = isGrid && _chartOn && _result?.DisplayGrid is not null;
+        GridToggle.IsChecked = !chart;
+        ChartToggle.IsChecked = chart;
+        ViewToggle.IsVisible = isGrid;
+        ResultGrid.IsVisible = isGrid && !chart;
+        Chart.IsVisible = chart;
+        if (_result?.DisplayGrid is { } source && chart)
+            Chart.Attach(_charts.GetValue(source, s => new ChartViewModel(s)), source.Columns.Select(c => c.Name).ToArray());
+        else
+            Chart.Attach(null, Array.Empty<string>());
+    }
+
     private void OnResultPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(ResultViewModel.DisplayGrid))
+        {
             ShowGrid();
+            ShowChartMode();
+        }
         else if (e.PropertyName == nameof(ResultViewModel.HasSource))
             ShowHeaderMarks();
         else if (e.PropertyName is nameof(ResultViewModel.Editor) or nameof(ResultViewModel.ReadOnlyReason))

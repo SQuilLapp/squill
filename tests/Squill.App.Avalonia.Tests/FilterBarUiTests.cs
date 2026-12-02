@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
@@ -187,5 +188,31 @@ public sealed class FilterBarUiTests
 
         view.FindControl<Button>("MapClose")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.False(host.IsVisible);
+    });
+
+    [Fact]
+    public Task ChartToggle_ReplacesTheGridAndBuildsTheChartData() => RunAsync(async (view, tab) =>
+    {
+        var grid = view.FindControl<DataGridView>("ResultGrid")!;
+        var chart = view.FindControl<ChartView>("Chart")!;
+        Assert.True(view.FindControl<StackPanel>("ViewToggle")!.IsVisible);
+        Assert.True(grid.IsVisible);
+        Assert.False(chart.IsVisible);
+
+        view.FindControl<ToggleButton>("ChartToggle")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.True(chart.IsVisible);
+        Assert.False(grid.IsVisible);
+        Assert.Equal(2, chart.YBoxes.Count());
+        for (var i = 0; i < 50 && chart.Canvas.Data is null; i++)
+        {
+            await Task.Delay(50);
+            global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        }
+
+        Assert.NotNull(chart.Canvas.Data);
+
+        view.FindControl<ToggleButton>("GridToggle")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.True(grid.IsVisible);
+        Assert.False(chart.IsVisible);
     });
 }

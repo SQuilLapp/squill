@@ -8,6 +8,7 @@
 
 ### Added
 
+- Charts of a result, in both heads: a `Grid | Chart` switch in the result header draws bars, lines, areas, scatter or a pie from the loaded rows (X column, one or more numeric Y columns, optional aggregation, legend, hover tooltip) and exports the chart as SVG or its data as CSV.
 - GeoJSON and WKT values in the cell preview pane, in both heads: a `Map` switch draws the shapes (polygons with holes, lines, points, a scale bar for longitude / latitude data) with wheel zoom, drag to pan, `Fit` and a click to list the properties of an item; `View as map` in the column menu draws every loaded value of a column; very large collections are thinned to 100,000 points.
 - Binary values in the cell preview pane, in both heads: a `Hex | Image` switch, a virtualized hex dump (offset, bytes, ASCII, 4,096 rows per page) and, for a PNG, JPEG, GIF, BMP or WebP picture, the image fitted to the pane or at `1:1`, plus `Save to file...` and `Load from file...`; a picture that cannot be decoded falls back to the hex dump and says so.
 - JSON tree in the cell preview pane, in both heads: a lazy, searchable tree over the whole value (500 children at a time, search with next / previous match, copy value, path or subtree as JSON) next to the existing text view, with a `Text | Tree` switch; values above 50 MB stay as text.
