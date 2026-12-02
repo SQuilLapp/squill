@@ -496,7 +496,7 @@ Depends on: <card ids, ranges allowed>
 | [P21-57](phase-21/P21-57-presentation-geometry-model.md) | Presentation: geometry and GeoJSON model for a map-like preview | P21-51 | done |
 | [P21-58](phase-21/P21-58-winui-geometry-viewer.md) | WinUI: geometry viewer on a Win2D canvas | P21-57 | done |
 | [P21-59](phase-21/P21-59-avalonia-geometry-viewer.md) | Avalonia: geometry viewer canvas | P21-57, P21-58 | done |
-| [P21-60](phase-21/P21-60-presentation-chart-model.md) | Presentation: chart model from a result set | none | todo |
+| [P21-60](phase-21/P21-60-presentation-chart-model.md) | Presentation: chart model from a result set | none | done |
 | [P21-61](phase-21/P21-61-winui-chart-view.md) | WinUI: chart view of a result | P21-60 | todo |
 | [P21-62](phase-21/P21-62-avalonia-chart-view.md) | Avalonia: chart view of a result | P21-60, P21-61 | todo |
 | [P21-63](phase-21/P21-63-presentation-column-statistics.md) | Presentation: column statistics (count, nulls, distinct, min, max, mean, histogram) | none | todo |
