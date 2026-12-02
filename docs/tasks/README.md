@@ -506,7 +506,7 @@ Depends on: <card ids, ranges allowed>
 | [P21-67](phase-21/P21-67-core-cross-engine-type-mapping.md) | Core: neutral column type model and the SQLite to PostgreSQL mapping | none | done |
 | [P21-68](phase-21/P21-68-core-cross-engine-comparer.md) | Core: cross-engine comparer ("equivalent under mapping") | P21-67 | done |
 | [P21-69](phase-21/P21-69-sql-cross-engine-migration-script.md) | Sql: PostgreSQL migration script from a SQLite comparison | P21-68 | done |
-| [P21-70](phase-21/P21-70-presentation-cross-engine-compare.md) | Presentation: cross-engine mode of the schema compare tab (pair picker, mapping review) | P21-69 | todo |
+| [P21-70](phase-21/P21-70-presentation-cross-engine-compare.md) | Presentation: cross-engine mode of the schema compare tab (pair picker, mapping review) | P21-69 | done |
 | [P21-71](phase-21/P21-71-winui-cross-engine-compare.md) | WinUI: mapping review step and equivalent rows in the schema compare view | P21-70 | todo |
 | [P21-72](phase-21/P21-72-avalonia-cross-engine-compare.md) | Avalonia: mapping review step and equivalent rows in the schema compare view | P21-70, P21-71 | todo |
 | [P21-73](phase-21/P21-73-sql-role-user-ddl.md) | Sql: create, alter and drop users and roles, and role membership, per dialect | none | todo |
