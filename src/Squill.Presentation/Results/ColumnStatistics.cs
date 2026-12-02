@@ -64,7 +64,7 @@ public sealed record ColumnStatistics(
 
         var type = source.Columns[column].ClrType;
         type = Nullable.GetUnderlyingType(type) ?? type;
-        var numeric = Type.GetTypeCode(type) is >= TypeCode.SByte and <= TypeCode.Decimal && type != typeof(char);
+        var numeric = IsNumeric(type);
         var temporal = type == typeof(DateTime) || type == typeof(DateOnly) || type == typeof(DateTimeOffset);
         var text = type == typeof(string);
 
@@ -136,6 +136,16 @@ public sealed record ColumnStatistics(
         var from = SqlQuoting.QualifiedName(schema, table, dialect);
         return $"SELECT COUNT(*) AS row_count, COUNT({c}) AS non_null_count, COUNT(DISTINCT {c}) AS distinct_count, "
             + $"MIN({c}) AS min_value, MAX({c}) AS max_value{avg} FROM {from}";
+    }
+
+    /// <summary>Tells whether a CLR type is a number (integers, floating point, decimal).</summary>
+    /// <param name="type">The column type, nullable or not.</param>
+    /// <returns><see langword="true"/> for a numeric type.</returns>
+    public static bool IsNumeric(Type type)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        type = Nullable.GetUnderlyingType(type) ?? type;
+        return Type.GetTypeCode(type) is >= TypeCode.SByte and <= TypeCode.Decimal && type != typeof(char);
     }
 
     private static double ToDouble(object value) => value switch

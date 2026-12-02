@@ -18,6 +18,7 @@ internal sealed class ColumnMenu
 {
     private const double MenuWidth = 320;
     private const double MenuHeight = 436;
+    private const double StatisticsHeight = 220;
     private Flyout? _flyout;
     private DataGridCanvas? _grid;
     private ColumnMenuViewModel? _vm;
@@ -191,6 +192,7 @@ internal sealed class ColumnMenu
                 new RowDefinition { Height = GridLength.Auto },
                 new RowDefinition { Height = GridLength.Auto },
                 new RowDefinition { Height = GridLength.Auto },
+                new RowDefinition { Height = GridLength.Auto },
             },
         };
         Place(panel, titleRow, 0);
@@ -200,6 +202,7 @@ internal sealed class ColumnMenu
         Place(panel, new Grid { Height = 18, Children = { hint, loading } }, 4);
         Place(panel, footer, 5);
         Place(panel, map, 6);
+        Place(panel, BuildStatistics(owner, vm, panel), 7);
 
         // Tunnelling, so Enter applies before a focused check box sees it; Space toggles a focused check box natively.
         panel.PreviewKeyDown += (_, e) => OnKey(e, vm, apply, flyout);
@@ -229,6 +232,94 @@ internal sealed class ColumnMenu
         AutomationProperties.SetName(button, name);
         ToolTipService.SetToolTip(button, enabled ? name : blocked ?? name);
         return button;
+    }
+
+    // The Statistics expander: label / value rows, a bar histogram on a canvas and the server computation.
+    private static Expander BuildStatistics(FrameworkElement owner, ColumnMenuViewModel vm, Grid panel)
+    {
+        var muted = Brush(owner, "SquillFg3Brush");
+        var accent = Brush(owner, "SquillAccentBrush");
+        var mono = (Microsoft.UI.Xaml.Media.FontFamily)Application.Current.Resources["SquillFontMono"];
+        var header = new TextBlock { Text = vm.StatisticsHeader, Foreground = muted, FontSize = 11, TextWrapping = TextWrapping.Wrap };
+        var rows = new StackPanel();
+        var bars = new Canvas { Height = 40 };
+        var serverButton = new Button { Content = UiText.Get("results.columnMenu.computeOnServer"), Height = 28, MinHeight = 28, Visibility = vm.CanComputeOnServer ? Visibility.Visible : Visibility.Collapsed };
+        var serverHeader = new TextBlock { Text = UiText.Get("results.columnMenu.serverHeader"), Foreground = muted, FontSize = 11, Visibility = Visibility.Collapsed };
+        var serverRows = new StackPanel();
+        var serverError = new TextBlock { Foreground = Brush(owner, "SquillDangerBrush"), TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+        var body = new StackPanel { Spacing = 6, Children = { header, bars, rows, serverButton, serverHeader, serverRows, serverError } };
+
+        void FillRows(StackPanel target, IReadOnlyList<StatisticRow> data)
+        {
+            target.Children.Clear();
+            foreach (var row in data)
+            {
+                var label = new TextBlock { Text = row.Label, Foreground = muted };
+                var value = new TextBlock { Text = row.Value, FontFamily = mono, TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Right };
+                Grid.SetColumn(value, 1);
+                target.Children.Add(new Grid { ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition() }, Children = { label, value } });
+            }
+        }
+
+        void DrawBars()
+        {
+            bars.Children.Clear();
+            var counts = vm.HistogramCounts;
+            if (counts.Count == 0 || bars.ActualWidth <= 0)
+                return;
+            var max = Math.Max(1, counts.Max());
+            var width = bars.ActualWidth / counts.Count;
+            for (var i = 0; i < counts.Count; i++)
+            {
+                var h = bars.Height * counts[i] / max;
+                var bar = new Microsoft.UI.Xaml.Shapes.Rectangle { Width = Math.Max(1, width - 1), Height = h, Fill = accent };
+                Canvas.SetLeft(bar, i * width);
+                Canvas.SetTop(bar, bars.Height - h);
+                bars.Children.Add(bar);
+            }
+        }
+
+        bars.SizeChanged += (_, _) => DrawBars();
+        serverButton.Click += (_, _) => vm.ComputeOnServerCommand.Execute(null);
+        vm.PropertyChanged += (_, e) =>
+        {
+            switch (e.PropertyName)
+            {
+                case nameof(ColumnMenuViewModel.StatisticsRows):
+                    FillRows(rows, vm.StatisticsRows);
+                    break;
+                case nameof(ColumnMenuViewModel.HistogramCounts):
+                    DrawBars();
+                    break;
+                case nameof(ColumnMenuViewModel.ServerRows):
+                    FillRows(serverRows, vm.ServerRows);
+                    serverHeader.Visibility = vm.ServerRows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+                    break;
+                case nameof(ColumnMenuViewModel.ServerError):
+                    serverError.Text = vm.ServerError ?? "";
+                    serverError.Visibility = vm.ServerError is not null ? Visibility.Visible : Visibility.Collapsed;
+                    break;
+                case nameof(ColumnMenuViewModel.IsComputingOnServer):
+                    serverButton.IsEnabled = !vm.IsComputingOnServer;
+                    break;
+            }
+        };
+
+        var expander = new Expander
+        {
+            Header = UiText.Get("results.columnMenu.statistics"),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Content = new ScrollViewer { MaxHeight = StatisticsHeight, Content = body },
+        };
+        AutomationProperties.SetName(expander, UiText.Get("results.columnMenu.statistics"));
+        expander.Expanding += (_, _) =>
+        {
+            panel.Height = MenuHeight + StatisticsHeight;
+            _ = vm.LoadStatisticsAsync();
+        };
+        expander.Collapsed += (_, _) => panel.Height = MenuHeight;
+        return expander;
     }
 
     private static void OnKey(KeyRoutedEventArgs e, ColumnMenuViewModel vm, Button apply, Flyout flyout)

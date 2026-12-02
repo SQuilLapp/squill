@@ -37,6 +37,9 @@ public sealed partial class ResultViewModel
         OnPropertyChanged(nameof(HasSource));
     }
 
+    /// <summary>Gets or sets the aggregate query of a result column over the whole source table; <see langword="null"/> when the source is unknown.</summary>
+    internal Func<int, CancellationToken, Task<ServerStatistics?>>? ServerStats { get; set; }
+
     /// <summary>Gets whether the result is known to come from one table, so that its foreign keys can be read; changes after the grid is shown.</summary>
     public bool HasSource => _source is not null;
 

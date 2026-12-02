@@ -54,6 +54,7 @@ public static class GridFilterFlowScenario
 
             await TypedFilters(rig);
             await ValueListAndIn(rig);
+            await ServerStatisticsOfAColumn(rig);
             await Sorts(rig);
             await Search(rig);
             await ExportIgnoresTheFilter(rig);
@@ -107,6 +108,19 @@ public static class GridFilterFlowScenario
         r.View.ClearFilters();
         Assert.False(r.View.IsActive);
         Assert.Same(r.Editor!.Grid, r.DisplayGrid); // the unfiltered grid is the editor's
+    }
+
+    // The whole-table aggregates of the column menu, through the real session.
+    private static async Task ServerStatisticsOfAColumn(Rig rig)
+    {
+        var r = await rig.RunAsync($"select * from {rig.T}");
+        using var menu = r.View!.OpenColumnMenu(Col(r, "name"))!;
+        Assert.True(menu.CanComputeOnServer);
+        await menu.ComputeOnServerCommand.ExecuteAsync(null).WaitAsync(Bound, Ct);
+        Assert.Null(menu.ServerError);
+        Assert.Equal("5", menu.ServerRows.Single(x => x.Label == UiText.Get("results.stats.rows")).Value);
+        Assert.Equal("1", menu.ServerRows.Single(x => x.Label == UiText.Get("results.stats.nulls")).Value);
+        Assert.Equal("3", menu.ServerRows.Single(x => x.Label == UiText.Get("results.stats.distinct")).Value);
     }
 
     private static async Task ValueListAndIn(Rig rig)

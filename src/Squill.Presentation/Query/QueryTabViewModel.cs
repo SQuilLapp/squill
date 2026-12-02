@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -645,6 +646,7 @@ public sealed partial class QueryTabViewModel : ViewModelBase
         {
             var (source, _) = EditableSourceAnalyzer.MapSource(original, _session.Profile.Dialect, _session.Schema, grid.Columns);
             result.SetSource(source, _session.Schema);
+            result.ServerStats = source is null ? null : (column, ct) => ServerStatisticsAsync(source, grid, column, ct);
             result.FollowRequested += request => FollowRequested?.Invoke(request);
             var verdict = EditableSourceAnalyzer.Analyze(original, _session.Profile.Dialect, _session.Schema, grid.Columns);
             if (verdict.Target is null)
@@ -662,6 +664,22 @@ public sealed partial class QueryTabViewModel : ViewModelBase
         {
             result.SetReadOnly(UiText.Get("query.analysisFailed"));
         }
+    }
+
+    // The aggregates of one mapped column over the whole source table, through the session connection.
+    private async Task<ServerStatistics?> ServerStatisticsAsync(SourceMapping source, StreamingGridDataSource grid, int column, CancellationToken ct)
+    {
+        if (source.Columns.FirstOrDefault(c => c.ResultOrdinal == column) is not { } mapped)
+            return null;
+        var numeric = ColumnStatistics.IsNumeric(grid.Columns[column].ClrType);
+        var sql = ColumnStatistics.ServerQuery(source.Table.Schema, source.Table.Name, mapped.Definition.Name, _session.Profile.Dialect, numeric);
+        using var operation = _session.Transaction.BeginOperation();
+        await using var reader = await _session.Connection.ExecuteAsync(sql, [], ct);
+        var rows = await reader.ReadAllAsync(1, ct);
+        if (rows.Count == 0)
+            return null;
+        var r = rows[0];
+        return new ServerStatistics(Convert.ToInt64(r[0], CultureInfo.InvariantCulture), Convert.ToInt64(r[1], CultureInfo.InvariantCulture), Convert.ToInt64(r[2], CultureInfo.InvariantCulture), r[3], r[4], numeric && r.Length > 5 ? r[5] : null);
     }
 
     private async Task RefreshAfterSchemaChangeAsync()

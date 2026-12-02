@@ -191,6 +191,41 @@ public sealed class FilterBarUiTests
     });
 
     [Fact]
+    public Task ColumnMenu_Statistics_ExpandShowsRows_AndComputeOnServerFillsTheTable() => RunAsync(async (view, tab) =>
+    {
+        var canvas = view.FindControl<DataGridView>("ResultGrid")!.Canvas;
+        canvas.Selection.SelectCell(0, 1, false);
+        canvas.Focus();
+        canvas.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Apps });
+        var menu = Assert.IsType<Grid>(view.ColumnMenuContent);
+        var expander = menu.GetVisualDescendants().OfType<Expander>().Single(x => x.Name == "Statistics");
+
+        expander.IsExpanded = true;
+        var content = ((ScrollViewer)expander.Content!).Content!;
+        for (var i = 0; i < 50 && ((StackPanel)content).Children.OfType<StackPanel>().First().Children.Count == 0; i++)
+        {
+            await Task.Delay(50);
+            global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        }
+
+        var rows = ((StackPanel)content).Children.OfType<StackPanel>().First();
+        Assert.True(rows.Children.Count >= 3);
+
+        var server = ((StackPanel)content).Children.OfType<Button>().Single(b => b.Name == "ComputeOnServer");
+        Assert.True(server.IsVisible);
+        server.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var serverRows = ((StackPanel)content).Children.OfType<StackPanel>().Last();
+        for (var i = 0; i < 50 && serverRows.Children.Count == 0; i++)
+        {
+            await Task.Delay(50);
+            global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        }
+
+        Assert.True(serverRows.Children.Count >= 5);
+    });
+
+
+    [Fact]
     public Task ChartToggle_ReplacesTheGridAndBuildsTheChartData() => RunAsync(async (view, tab) =>
     {
         var grid = view.FindControl<DataGridView>("ResultGrid")!;
