@@ -107,6 +107,14 @@ public sealed partial class MainWindow : Window
         AttachUpdates();
         AttachPalette(services.Workspace);
         AttachHome(services.Workspace, loading);
+        _accelerators.Add("workspace.toggleProperties", () => services.Workspace.TogglePropertiesPanelCommand.Execute(null));
+        RailProperties.Click += (_, _) => services.Workspace.TogglePropertiesPanelCommand.Execute(null);
+        Properties.CloseRequested += (_, _) => services.Workspace.TogglePropertiesPanelCommand.Execute(null);
+        services.Workspace.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(WorkspaceViewModel.IsPropertiesPanelClosed))
+                SyncPropertiesPanel();
+        };
     }
 
     private WorkspaceViewModel Workspace => _workspace!;

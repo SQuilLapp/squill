@@ -52,7 +52,7 @@ public sealed class KeymapTests
         var service = new KeymapService(new MemoryStore());
         var expected = new Dictionary<string, string>
         {
-            ["workspace.newTab"] = "Ctrl+T", ["workspace.closeTab"] = "Ctrl+W", ["palette.open"] = "Ctrl+K", ["app.settings"] = "Ctrl+,",
+            ["workspace.newTab"] = "Ctrl+T", ["workspace.closeTab"] = "Ctrl+W", ["palette.open"] = "Ctrl+K", ["app.settings"] = "Ctrl+,", ["workspace.toggleProperties"] = "Ctrl+Alt+P",
             ["script.open"] = "Ctrl+O", ["script.save"] = "Ctrl+S", ["script.saveAs"] = "Ctrl+Shift+S",
             ["query.run"] = "Ctrl+Enter", ["query.runAlt"] = "F5", ["query.runAll"] = "Ctrl+Shift+Enter", ["query.cancel"] = "Escape",
             ["query.format"] = "Ctrl+Shift+F", ["query.explain"] = "Ctrl+E", ["query.analyze"] = "Ctrl+Shift+E",

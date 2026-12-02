@@ -247,10 +247,10 @@ public sealed partial class SettingsViewModel(ISettingsStore store, string? curr
         await previous;
         try
         {
-            // The home page owns its three settings; keep what it saved.
+            // The home page owns its three settings and the workspace the properties panel flag; keep what they saved.
             var stored = await store.LoadAsync(CancellationToken.None);
             await store.SaveAsync(
-                settings with { ShowHomeAtStartup = stored.ShowHomeAtStartup, HomeTipIndex = stored.HomeTipIndex, HomeTipsHidden = stored.HomeTipsHidden },
+                settings with { ShowHomeAtStartup = stored.ShowHomeAtStartup, HomeTipIndex = stored.HomeTipIndex, HomeTipsHidden = stored.HomeTipsHidden, PropertiesPanelClosed = stored.PropertiesPanelClosed },
                 CancellationToken.None);
             SaveError = null;
         }

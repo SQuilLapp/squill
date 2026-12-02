@@ -177,6 +177,7 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
     public async Task InitializeHomeAsync(CancellationToken ct)
     {
         await Home.InitializeAsync(ct);
+        IsPropertiesPanelClosed = (await _settings.LoadAsync(ct)).PropertiesPanelClosed;
         await LoadRecentFilesAsync(ct);
         IsHomeVisible = Home.ShowAtStartup && HasNothingOpen();
     }

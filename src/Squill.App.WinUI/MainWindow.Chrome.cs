@@ -85,6 +85,9 @@ public sealed partial class MainWindow
         Icons.SetStroke(_commandSearchIcon, Tokens.Brush(Root, "SquillFg3Brush"));
         ActivityRail.Background = Tokens.Brush(Root, "SquillBgSurfaceBrush");
         ActivityRail.BorderBrush = Tokens.Brush(Root, "SquillBorderSubtleBrush");
+        PropertiesRail.Background = Tokens.Brush(Root, "SquillBgSurfaceBrush");
+        PropertiesRail.BorderBrush = Tokens.Brush(Root, "SquillBorderSubtleBrush");
+        Icons.SetStroke(_railProperties, Tokens.Brush(Root, "SquillFg2Brush"));
         PaintRail();
         TabStripBar.Background = Tokens.Brush(Root, "SquillBgSurfaceBrush");
         TabStripBar.BorderBrush = Tokens.Brush(Root, "SquillBorderSubtleBrush");
@@ -147,6 +150,7 @@ public sealed partial class MainWindow
                 return ValueTask.CompletedTask;
             }));
         Head("app.settings", "palette.action.app.settings", "menu.tools", null, "action", () => OnSettingsClicked(null!, null!));
+        Head("workspace.toggleProperties", "palette.action.workspace.toggleProperties", "menu.view", null, "action", () => workspace.TogglePropertiesPanelCommand.Execute(null));
         Head("app.newConnection", "palette.action.app.newConnection", "menu.database", null, "action", () => workspace.ConnectionList.NewCommand.Execute(null));
         Head("app.checkUpdates", "palette.action.app.checkUpdates", "menu.help", null, "action", () => OnCheckForUpdatesClicked(null!, null!));
         Head("app.about", "palette.action.app.about", "menu.help", null, "action", () => OnAboutClicked(null!, null!));
@@ -365,8 +369,13 @@ public sealed partial class MainWindow
         RailSettings.Content = _railSettings;
         ToolTipService.SetToolTip(RailDiagram, UiText.Get("menu.erDiagram"));
         ToolTipService.SetToolTip(RailSettings, UiText.Get("menu.settings"));
+        _railProperties = Icons.Create("SquillIconTable", 20, Tokens.Brush(Root, "SquillFg2Brush"));
+        RailProperties.Content = _railProperties;
+        ToolTipService.SetToolTip(RailProperties, UiText.Get("properties.open"));
         ShowRailPanel(SidebarPanel.Explorer);
     }
+
+    private FrameworkElement _railProperties = null!;
 
     private void AddRail(Button button, Rectangle bar, string icon, SidebarPanel panel, string tooltipKey)
     {

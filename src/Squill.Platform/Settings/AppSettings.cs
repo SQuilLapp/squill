@@ -17,6 +17,7 @@ namespace Squill.Platform.Settings;
 /// <param name="ScriptFolders">The script folders of the Files panel; <see langword="null"/> until the panel was first used, so the default folder is created once.</param>
 /// <param name="FavoriteScripts">The files and folders pinned at the top of the Files panel.</param>
 /// <param name="CustomTheme">Name of the custom theme (a preset or a file of the themes folder) applied over <paramref name="Theme"/>, or <see langword="null"/> for none.</param>
+/// <param name="PropertiesPanelClosed">Whether the user closed the right-hand properties panel to its icon rail.</param>
 public sealed record AppSettings(
     ThemeMode Theme,
     double EditorFontSize,
@@ -31,7 +32,8 @@ public sealed record AppSettings(
     ScriptRunPolicy ScriptErrorPolicy = ScriptRunPolicy.Stop,
     IReadOnlyList<string>? ScriptFolders = null,
     IReadOnlyList<string>? FavoriteScripts = null,
-    string? CustomTheme = null)
+    string? CustomTheme = null,
+    bool PropertiesPanelClosed = false)
 {
     /// <summary>Gets the settings used when nothing has been saved.</summary>
     public static AppSettings Default { get; } = new(ThemeMode.System, 13, 1_000_000, KeywordCase.Upper);
