@@ -171,6 +171,7 @@ internal static class UiTextCatalogEn
         ("workspace.terminalUnsupported", "This build has no terminal support."),
         ("workspace.terminalNotStarted", "The terminal could not be started."),
         ("settings.saveError", "Settings could not be saved: {0}"),
+        ("settings.theme.importError", "Could not import the theme: {0}"),
         ("designer.title.new", "New table"),
         ("designer.title.design", "Design {0}"),
 

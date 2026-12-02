@@ -171,6 +171,7 @@ internal static class UiTextCatalogFr
         ("workspace.terminalUnsupported", "Cette version ne prend pas en charge le terminal."),
         ("workspace.terminalNotStarted", "Le terminal n'a pas pu être démarré."),
         ("settings.saveError", "Les paramètres n'ont pas pu être enregistrés : {0}"),
+        ("settings.theme.importError", "Le thème n'a pas pu être importé : {0}"),
         ("designer.title.new", "Nouvelle table"),
         ("designer.title.design", "Concevoir {0}"),
 

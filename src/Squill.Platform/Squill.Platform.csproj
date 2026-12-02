@@ -8,6 +8,7 @@
     <PackageReference Include="SSH.NET" />
     <PackageReference Include="Velopack" />
     <ProjectReference Include="..\Squill.Core\Squill.Core.csproj" />
+    <ProjectReference Include="..\Squill.DesignSystem\Squill.DesignSystem.csproj" />
     <InternalsVisibleTo Include="Squill.Platform.Tests" />
   </ItemGroup>
 </Project>

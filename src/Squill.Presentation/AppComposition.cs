@@ -119,7 +119,7 @@ public static class AppComposition
             new HistoryViewModel(history, workspace, platform.Dialogs),
             new SnippetsViewModel(snippetStore, workspace, platform.Dialogs),
             new FilesPanelViewModel(settings, new Squill.Platform.Files.OsFileShell(), workspace, platform.Dialogs, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "SQuilL scripts"), new Squill.Platform.Git.GitClient()),
-            new SettingsViewModel(settings),
+            new SettingsViewModel(settings, themes: new Squill.Platform.Settings.ThemeStore(paths)),
             runKind,
             updates,
             new AboutViewModel(updates, paths.DataDirectory, runKind, previousVersion, currentVersion, AboutViewModel.ReadEmbeddedChangelog()),

@@ -25,7 +25,8 @@ public sealed record ChannelOption(UpdateChannel Value, string Label);
 /// <summary>Exposes the user preferences, clamps edits to their allowed range and saves them on every change once loaded.</summary>
 /// <param name="store">Where the settings are read and saved.</param>
 /// <param name="currentVersion">Version of the running build, used for the downgrade note; <see langword="null"/> uses <see cref="AppVersion.Current"/>.</param>
-public sealed partial class SettingsViewModel(ISettingsStore store, string? currentVersion = null) : ViewModelBase
+/// <param name="themes">The custom theme files; <see langword="null"/> offers none.</param>
+public sealed partial class SettingsViewModel(ISettingsStore store, string? currentVersion = null, ThemeStore? themes = null) : ViewModelBase
 {
     private bool _loaded;
     private bool _frequencyUnchosen = true;
@@ -43,6 +44,21 @@ public sealed partial class SettingsViewModel(ISettingsStore store, string? curr
     /// <summary>Gets or sets the requested color theme.</summary>
     [ObservableProperty]
     public partial ThemeMode Theme { get; set; } = AppSettings.Default.Theme;
+
+    /// <summary>Gets or sets the name of the custom theme applied over <see cref="Theme"/>, or <see langword="null"/> for none.</summary>
+    [ObservableProperty]
+    public partial string? CustomTheme { get; set; }
+
+    /// <summary>Gets the presets and theme files found at the last load or import.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<ThemeEntry> ThemeOptions { get; private set; } = [];
+
+    /// <summary>Gets the message of the last failed theme import, or <see langword="null"/>.</summary>
+    [ObservableProperty]
+    public partial string? ThemeImportError { get; private set; }
+
+    /// <summary>Gets the folder holding the theme files, for an "Open themes folder" action; <see langword="null"/> without a theme store.</summary>
+    public string? ThemesDirectory => themes?.ThemesDirectory;
 
     /// <summary>Gets or sets the editor font size in points, clamped to the allowed range.</summary>
     [ObservableProperty]
@@ -117,7 +133,29 @@ public sealed partial class SettingsViewModel(ISettingsStore store, string? curr
         Language,
         _frequencyUnchosen ? UpdateCheckFrequency.NotAsked : UpdateFrequency,
         UpdateChannel,
-        ScriptErrorPolicy: ScriptErrorPolicy);
+        ScriptErrorPolicy: ScriptErrorPolicy,
+        CustomTheme: CustomTheme);
+
+    /// <summary>Copies a theme file into the themes folder, refreshes <see cref="ThemeOptions"/> and selects the theme.</summary>
+    /// <param name="path">The file chosen by the user.</param>
+    /// <param name="ct">Cancels the import.</param>
+    /// <returns>A task that completes once the theme is selected; failures are reported by <see cref="ThemeImportError"/>.</returns>
+    public async Task ImportThemeAsync(string path, CancellationToken ct)
+    {
+        if (themes is null)
+            return;
+        try
+        {
+            var name = await themes.ImportAsync(path, ct);
+            ThemeOptions = await themes.ListAsync(ct);
+            ThemeImportError = null;
+            CustomTheme = name;
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            ThemeImportError = UiText.Format("settings.theme.importError", ex.Message);
+        }
+    }
 
     [RelayCommand]
     private async Task LoadAsync(CancellationToken ct)
@@ -133,11 +171,21 @@ public sealed partial class SettingsViewModel(ISettingsStore store, string? curr
         UpdateFrequency = _frequencyUnchosen ? UpdateCheckFrequency.Never : settings.UpdateFrequency;
         UpdateChannel = settings.UpdateChannel;
         ScriptErrorPolicy = settings.ScriptErrorPolicy;
+        CustomTheme = settings.CustomTheme;
+        if (themes is not null)
+            ThemeOptions = await themes.ListAsync(ct);
         _loaded = true;
         ThemeChanged?.Invoke(this, EventArgs.Empty);
     }
 
     partial void OnThemeChanged(ThemeMode value)
+    {
+        if (_loaded)
+            ThemeChanged?.Invoke(this, EventArgs.Empty);
+        Save();
+    }
+
+    partial void OnCustomThemeChanged(string? value)
     {
         if (_loaded)
             ThemeChanged?.Invoke(this, EventArgs.Empty);
