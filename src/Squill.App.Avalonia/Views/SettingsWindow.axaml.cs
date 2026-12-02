@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 using Avalonia.Input;
@@ -77,6 +78,7 @@ public sealed partial class SettingsWindow : Window
     /// <inheritdoc />
     protected override void OnClosed(EventArgs e)
     {
+        DataContext = null;
         Updates = null;
         base.OnClosed(e);
     }
@@ -109,6 +111,74 @@ public sealed partial class SettingsWindow : Window
         if (DataContext is not SettingsViewModel settings || sender is not RadioButton { IsChecked: true } card)
             return;
         settings.Theme = card == ThemeLight ? ThemeMode.Light : card == ThemeDark ? ThemeMode.Dark : ThemeMode.System;
+    }
+
+    private SettingsViewModel? _themeSource;
+    private List<ThemeEntry> _usableThemes = [];
+    private bool _loadingThemes;
+
+    /// <inheritdoc />
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (_themeSource is { } old)
+            old.ThemeChanged -= OnThemeApplied;
+        _themeSource = DataContext as SettingsViewModel;
+        if (_themeSource is not null)
+            _themeSource.ThemeChanged += OnThemeApplied;
+        BuildCustomThemes();
+    }
+
+    private void OnThemeApplied(object? sender, EventArgs e) => BuildCustomThemes();
+
+    // Index 0 is "Default" (no custom theme); invalid files are left out, they cannot be applied.
+    private void BuildCustomThemes()
+    {
+        if (_themeSource is not { } settings)
+            return;
+        _loadingThemes = true;
+        _usableThemes = settings.ThemeOptions.Where(o => o.Result.Theme is not null).ToList();
+        CustomThemeBox.ItemsSource = new[] { UiText.Get("settings.theme.default") }.Concat(_usableThemes.Select(o => o.Name)).ToList();
+        CustomThemeBox.SelectedIndex = _usableThemes.FindIndex(o => o.Name == settings.CustomTheme) + 1;
+        _loadingThemes = false;
+        OpenThemesButton.IsVisible = settings.ThemesDirectory is not null;
+        var warnings = _usableThemes.FirstOrDefault(o => o.Name == settings.CustomTheme)?.Result.Warnings ?? [];
+        var note = settings.ThemeImportError ?? string.Join(" ", warnings);
+        ThemeNote.Text = note;
+        ThemeNote.IsVisible = note.Length > 0;
+        ThemeChips.Children.Clear();
+        foreach (var key in new[] { "SquillBgSurfaceBrush", "SquillFgBrush", "SquillAccentBrush", "SquillSuccessBrush", "SquillWarningBrush", "SquillDangerBrush" })
+        {
+            var chip = new Border { Width = 28, Height = 14, CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1) };
+            chip.Bind(Border.BackgroundProperty, this.GetResourceObservable(key));
+            chip.Bind(Border.BorderBrushProperty, this.GetResourceObservable("SquillBorderBrush"));
+            ThemeChips.Children.Add(chip);
+        }
+    }
+
+    private void OnCustomThemeChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (!_loadingThemes && _themeSource is { } settings && CustomThemeBox.SelectedIndex >= 0)
+            settings.CustomTheme = CustomThemeBox.SelectedIndex == 0 ? null : _usableThemes[CustomThemeBox.SelectedIndex - 1].Name;
+    }
+
+    private async void OnImportTheme(object? sender, RoutedEventArgs e)
+    {
+        if (_themeSource is not { } settings)
+            return;
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { AllowMultiple = false, FileTypeFilter = [new FilePickerFileType("JSON") { Patterns = ["*.json"] }] });
+        if (files.Count == 0 || files[0].TryGetLocalPath() is not { } path)
+            return;
+        await settings.ImportThemeAsync(path, CancellationToken.None);
+        BuildCustomThemes();
+    }
+
+    private async void OnOpenThemesFolder(object? sender, RoutedEventArgs e)
+    {
+        if (_themeSource?.ThemesDirectory is not { } folder)
+            return;
+        Directory.CreateDirectory(folder);
+        await Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(folder));
     }
 
     private async void OnOpenDataFolder(object? sender, RoutedEventArgs e)

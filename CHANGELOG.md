@@ -8,6 +8,7 @@
 
 ### Added
 
+- Custom themes, in both heads: Settings, Appearance has a `Custom theme` list (presets and the JSON files of the themes folder) that overrides colour tokens over the light or dark theme without a restart, with colour chips, `Import...`, `Open themes folder`, and a note for import errors or low text contrast.
 - Keyboard shortcuts you can change, in both heads: Settings has a `Keyboard shortcuts` page listing every action with its key; click a key, press the new one (`Esc` cancels), see a warning when another action of the same view already uses it, and reset one or all. `Enter`, `Esc`, `Ctrl+C` and `Ctrl+V` are reserved. Menus, chips, tooltips and the command palette show the current keys.
 - Users and roles in the security tab, in both heads: the privilege matrix now also reads MySQL and SQL Server, and `New user`, `New role`, `Edit` and `Drop` open an editor (login, masked password typed twice, engine options, member lists) that adds `CREATE` / `ALTER` / `DROP` statements to the script you review before applying.
 - Test data generator, in both heads: `Generate test data...` on a table opens a window with the row count, a seed, a generator and a NULL share per column and a 10-row preview, then fills the table through the import runner (identity and generated columns skipped, foreign keys drawn from existing parent rows).

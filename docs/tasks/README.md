@@ -519,7 +519,7 @@ Depends on: <card ids, ranges allowed>
 | [P21-80](phase-21/P21-80-avalonia-keymap.md) | Avalonia: keys through the keymap and the Keymap settings page | P21-78, P21-79 | done |
 | [P21-81](phase-21/P21-81-custom-themes-model.md) | Design system, Platform and Presentation: custom themes (token overrides) | none | done |
 | [P21-82](phase-21/P21-82-winui-custom-themes.md) | WinUI: apply custom themes at runtime | P21-81 | done |
-| [P21-83](phase-21/P21-83-avalonia-custom-themes.md) | Avalonia: apply custom themes at runtime | P21-81, P21-82 | todo |
+| [P21-83](phase-21/P21-83-avalonia-custom-themes.md) | Avalonia: apply custom themes at runtime | P21-81, P21-82 | done |
 | [P21-84](phase-21/P21-84-winui-collapsible-properties-panel.md) | Presentation and WinUI: collapsible right properties panel with an icon rail | none | todo |
 | [P21-85](phase-21/P21-85-avalonia-collapsible-properties-panel.md) | Avalonia: collapsible right properties panel with an icon rail | P21-84 | todo |
 | [P21-86](phase-21/P21-86-linux-build-publish-first-run.md) | Linux: first build, Native AOT publish and start of the Avalonia head | none | todo |

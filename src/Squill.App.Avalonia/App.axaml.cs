@@ -16,6 +16,7 @@ using Squill.Platform;
 using Squill.Platform.Settings;
 using Squill.Presentation.Editor;
 using Squill.Platform.Storage;
+using Squill.Presentation.Settings;
 using Squill.App.Avalonia.Controls;
 using Squill.App.Avalonia.Views;
 
@@ -69,7 +70,7 @@ public sealed partial class App : Application
 
     private MainWindow CreateMainWindow(AppServices services)
     {
-        services.Settings.ThemeChanged += (_, _) => ApplyTheme(services.Settings.Theme);
+        services.Settings.ThemeChanged += (_, _) => ApplyTheme(services.Settings);
         services.Settings.LoadCommand.Execute(null);
         var loading = services.Workspace.ConnectionList.LoadCommand.ExecuteAsync(null);
         var window = new MainWindow { DataContext = services.Workspace };
@@ -78,10 +79,20 @@ public sealed partial class App : Application
         return window;
     }
 
-    private void ApplyTheme(ThemeMode mode) => RequestedThemeVariant = mode switch
+    private void ApplyTheme(SettingsViewModel settings)
     {
-        ThemeMode.Light => ThemeVariant.Light,
-        ThemeMode.Dark => ThemeVariant.Dark,
-        _ => ThemeVariant.Default,
-    };
+        var wanted = settings.Theme switch
+        {
+            ThemeMode.Light => ThemeVariant.Light,
+            ThemeMode.Dark => ThemeVariant.Dark,
+            _ => ThemeVariant.Default,
+        };
+        RequestedThemeVariant = wanted;
+        var custom = settings.ThemeOptions.FirstOrDefault(o => o.Name == settings.CustomTheme)?.Result.Theme;
+        if (!ThemeOverrides.Apply(this, custom))
+            return;
+        // Canvases cache colours and repaint on ActualThemeVariantChanged: flip to the other variant and back after the brushes changed.
+        RequestedThemeVariant = ActualThemeVariant == ThemeVariant.Light ? ThemeVariant.Dark : ThemeVariant.Light;
+        RequestedThemeVariant = wanted;
+    }
 }

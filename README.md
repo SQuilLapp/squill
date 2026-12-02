@@ -12,6 +12,8 @@ Updates: nothing is checked until you choose a frequency (the first run asks onc
 
 The interface is French or English (Settings, applied after a restart; `SQUILL_LANGUAGE=fr|en|system` overrides it for one run). Phase 9 restyled both heads after the owner's mockups; per-screen status and known gaps are in [ADR 0006](docs/adr/0006-visual-conformance.md) and [docs/design/visual-spec.md](docs/design/visual-spec.md). No screenshots are included yet; capture them with the tools in [tools/visual](tools/visual/README.md).
 
+Custom themes: Settings, Appearance, `Custom theme` applies a preset (`accent-green`, `accent-orange`, ...) or a JSON file of the themes folder (`Open themes folder`, or `Import...`) over the light or dark theme, live, in both heads. A file lists colour tokens (`{"base":"dark","colors":{"accent":"#FF8800"}}`); an invalid file is reported, a low text contrast only warns.
+
 To add a UI string, add the same key to `UiTextCatalogFr` and `UiTextCatalogEn` (`src/Squill.Presentation/Localization`) and reference it with `{loc:Text}` / `Loc` or `UiText`; the Presentation tests fail on a missing key, an unused key or a hard-coded literal. Decisions: [ADR 0007](docs/adr/0007-localization.md).
 
 ## Supported databases
