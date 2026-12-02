@@ -1,6 +1,6 @@
 # P21-78 - Platform and Presentation: configurable keyboard shortcuts (keymap)
 
-Status: todo
+Status: done
 Depends on: none
 
 ## Goal
@@ -18,7 +18,7 @@ Exists today: shortcuts are hard-coded in each head's key handlers and in the ca
 - Editor-internal keys of LoomEditor / AvaloniaEdit (cursor movement, selection) - not remappable; keymap presets (DataGrip/VS Code) - open point.
 
 ## Tasks
-- [ ] Tests: parse/format, defaults equal today's keys (a test listing every current key), override load/save, conflicts, reserved keys, display per platform.
+- [x] Tests: parse/format, defaults equal today's keys (a test listing every current key), override load/save, conflicts, reserved keys, display per platform.
 
 ## Acceptance criteria
 - Recipe 2 common acceptance.
