@@ -79,6 +79,22 @@ New-Database (Join-Path $Dir 'cmp_target.db') ($seedSql + "`n" + $blocks['cmp_ta
 Add-Profile 'import-target' 'Local' 'M10' 'import_target.db'
 New-Database (Join-Path $Dir 'import_target.db') $blocks['import_target']
 
+# P21-55: a PNG, a JPEG and random bytes in a BLOB column for the hex and image viewer.
+Add-Profile 'binary-samples' 'Local' 'P21-55' 'binary_samples.db'
+Add-Type -AssemblyName System.Drawing
+function Get-ImageHex([string]$format) {
+    $bmp = [System.Drawing.Bitmap]::new(64, 48)
+    for ($x = 0; $x -lt 64; $x++) { for ($y = 0; $y -lt 48; $y++) { $bmp.SetPixel($x, $y, [System.Drawing.Color]::FromArgb(255, $x * 4, $y * 5, 128)) } }
+    $ms = [IO.MemoryStream]::new()
+    $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::$format)
+    $bmp.Dispose()
+    [BitConverter]::ToString($ms.ToArray()).Replace('-', '')
+}
+$random = [byte[]]::new(300)
+[Random]::new(55).NextBytes($random)
+$binarySql = $blocks['binary_samples'] + "INSERT INTO media (label, content) VALUES ('png', X'$(Get-ImageHex 'Png')'), ('jpeg', X'$(Get-ImageHex 'Jpeg')'), ('random', X'$([BitConverter]::ToString($random).Replace('-', ''))');`n"
+New-Database (Join-Path $Dir 'binary_samples.db') $binarySql
+
 $names = 'Éloïse', 'Zoé', 'Hélène', 'François', 'Noël', 'Céline', 'Amélie', 'Étienne'
 $csv = [System.Collections.Generic.List[string]]::new()
 $csv.Add('id;nom;naissance;montant')

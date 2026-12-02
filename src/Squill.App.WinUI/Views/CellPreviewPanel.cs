@@ -27,6 +27,7 @@ public sealed partial class CellPreviewPanel : UserControl
         VerticalAlignment = VerticalAlignment.Stretch,
     };
 
+    private readonly BinaryViewer _binary = new() { Visibility = Visibility.Collapsed };
     private readonly JsonTreeList _tree = new() { Visibility = Visibility.Collapsed };
     private readonly ToggleButton _viewText = new() { Height = 26, MinHeight = 26, Padding = new Thickness(10, 0, 10, 0), VerticalContentAlignment = VerticalAlignment.Center, Content = UiText.Get("json.viewText") };
     private readonly ToggleButton _viewTree = new() { Height = 26, MinHeight = 26, Padding = new Thickness(10, 0, 10, 0), VerticalContentAlignment = VerticalAlignment.Center, Content = UiText.Get("json.viewTree") };
@@ -71,6 +72,7 @@ public sealed partial class CellPreviewPanel : UserControl
         Grid.SetRow(_views, 2);
         Grid.SetRow(_text, 3);
         Grid.SetRow(_tree, 3);
+        Grid.SetRow(_binary, 3);
         Grid.SetRow(_notice, 4);
         Grid.SetRow(_error, 5);
         Grid.SetRow(footer, 6);
@@ -79,6 +81,7 @@ public sealed partial class CellPreviewPanel : UserControl
         root.Children.Add(_views);
         root.Children.Add(_text);
         root.Children.Add(_tree);
+        root.Children.Add(_binary);
         root.Children.Add(_notice);
         root.Children.Add(_error);
         root.Children.Add(footer);
@@ -205,24 +208,27 @@ public sealed partial class CellPreviewPanel : UserControl
                 if (CellPreviewViewModel.NormalizeLineBreaks(_text.Text) != CellPreviewViewModel.NormalizeLineBreaks(m.Text))
                     _text.Text = m.Text;
                 _text.IsReadOnly = !m.CanEdit || m.IsTruncated;
-                var notice = m.IsTreeShown ? null : m.Notice ?? (m is { IsJson: true, Tree: { Status: JsonTreeStatus.TooLarge } big } ? big.Message : null);
+                var binary = m.IsBinary;
+                _binary.Attach(m.Binary);
+                _binary.Visibility = binary ? Visibility.Visible : Visibility.Collapsed;
+                var notice = binary || m.IsTreeShown ? null : m.Notice ?? (m is { IsJson: true, Tree: { Status: JsonTreeStatus.TooLarge } big } ? big.Message : null);
                 _notice.Text = notice ?? "";
                 ToolTipService.SetToolTip(_notice, notice);
                 _notice.Visibility = notice is null ? Visibility.Collapsed : Visibility.Visible;
                 var hasTree = m.IsJson && m.Tree is { Status: JsonTreeStatus.Ready };
-                _views.Visibility = hasTree ? Visibility.Visible : Visibility.Collapsed;
+                _views.Visibility = hasTree && !binary ? Visibility.Visible : Visibility.Collapsed;
                 _viewTree.IsChecked = m.IsTreeShown;
                 _viewText.IsChecked = !m.IsTreeShown;
-                _tree.Attach(m.IsTreeShown ? m.Tree : null);
-                _tree.Visibility = m.IsTreeShown ? Visibility.Visible : Visibility.Collapsed;
+                _tree.Attach(m.IsTreeShown && !binary ? m.Tree : null);
+                _tree.Visibility = m.IsTreeShown && !binary ? Visibility.Visible : Visibility.Collapsed;
                 _tree.SearchBox.Visibility = _tree.Visibility;
-                _text.Visibility = m.IsTreeShown ? Visibility.Collapsed : Visibility.Visible;
+                _text.Visibility = m.IsTreeShown || binary ? Visibility.Collapsed : Visibility.Visible;
                 _error.Text = m.Error ?? "";
                 _error.Visibility = m.HasError ? Visibility.Visible : Visibility.Collapsed;
-                _format.Visibility = m.ShowFormat && !m.IsTreeShown ? Visibility.Visible : Visibility.Collapsed;
+                _format.Visibility = m.ShowFormat && !m.IsTreeShown && !binary ? Visibility.Visible : Visibility.Collapsed;
                 _format.Content = m.FormatLabel;
                 _format.IsEnabled = m.CanFormat;
-                _apply.Visibility = m.ShowApply && !m.IsTreeShown ? Visibility.Visible : Visibility.Collapsed;
+                _apply.Visibility = m.ShowApply && !m.IsTreeShown && !binary ? Visibility.Visible : Visibility.Collapsed;
                 _apply.IsEnabled = m.ApplyCommand.CanExecute(null);
                 _working.Visibility = m.IsWorking ? Visibility.Visible : Visibility.Collapsed;
             }

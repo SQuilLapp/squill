@@ -43,4 +43,21 @@ public class CellPreviewPanelTests
             Assert.Contains(needle, text);
         Assert.DoesNotContain("Tokens.Brush(\"", text);
     }
+
+    [Fact]
+    public void Pane_shows_the_binary_viewer_for_binary_cells()
+    {
+        var text = File.ReadAllText(Path.Combine("Xaml", "CellPreviewPanel.cs"));
+        foreach (var needle in new[] { "_binary.Attach(m.Binary)", "m.IsBinary" })
+            Assert.Contains(needle, text);
+    }
+
+    [Fact]
+    public void Binary_viewer_has_hex_image_toggle_and_decodes_in_memory_with_a_hex_fallback()
+    {
+        var text = File.ReadAllText(Path.Combine("Xaml", "BinaryViewer.cs"));
+        foreach (var needle in new[] { "ListView", "SetSourceAsync", "InMemoryRandomAccessStream", "binary.viewHex", "binary.viewImage", "binary.actualSize", "binary.imageFailed", "Stretch.Uniform", "Stretch.None", "SaveToFileCommand", "LoadFromFileCommand", "ImageWidth", "Tokens.Brush(this, " })
+            Assert.Contains(needle, text);
+        Assert.DoesNotContain("Tokens.Brush(\"", text);
+    }
 }

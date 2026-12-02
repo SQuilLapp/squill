@@ -37,3 +37,10 @@ CREATE TABLE people (
     naissance DATE,
     montant NUMERIC
 );
+
+-- @db binary_samples
+CREATE TABLE media (
+    id INTEGER PRIMARY KEY,
+    label TEXT NOT NULL,
+    content BLOB
+);
