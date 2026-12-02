@@ -1,6 +1,6 @@
 # P21-57 - Presentation: geometry and GeoJSON model for a map-like preview
 
-Status: todo
+Status: done
 Depends on: P21-51
 
 ## Goal
@@ -18,7 +18,7 @@ Exists today: JSON detection and the JSON tree (P21-51); spatial types are "not 
 - Heads (P21-58, P21-59), map tiles / basemaps (would mean network calls: open point), CRS reprojection, WKB.
 
 ## Tasks
-- [ ] Parser tests (every kind, holes, invalid input), bounds, projection choice, vertex cap.
+- [x] Parser tests (every kind, holes, invalid input), bounds, projection choice, vertex cap.
 
 ## Acceptance criteria
 - Recipe 2 common acceptance.

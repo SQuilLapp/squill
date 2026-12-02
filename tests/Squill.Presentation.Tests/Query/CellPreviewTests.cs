@@ -58,6 +58,16 @@ public sealed class CellPreviewTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ShowGeometryCommand_GathersTheColumnValuesAsFeaturesNumberedByRow()
+    {
+        var result = await RunAsync("SELECT '{\"type\":\"Point\",\"coordinates\":[1,2]}' AS g UNION ALL SELECT NULL UNION ALL SELECT 'POINT (3 4)'");
+
+        await result.ShowGeometryCommand.ExecuteAsync(0);
+
+        Assert.Equal(["1", "3"], result.Geometry!.Features.Select(f => f.Id));
+    }
+
+    [Fact]
     public async Task SelectingABinaryValue_OpensThePaneWithTheHexView_AndNullStaysClosed()
     {
         var result = await RunAsync("SELECT * FROM t ORDER BY id");

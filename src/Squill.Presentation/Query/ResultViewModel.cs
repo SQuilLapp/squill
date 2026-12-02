@@ -180,6 +180,26 @@ public sealed partial class ResultViewModel : ViewModelBase
         CopyRequested?.Invoke(new CopyAsRequest(result.Text, result.Capped ? UiText.Format("results.copyAs.capped", RowTextFormats.MaxRows) : null));
     }
 
+    /// <summary>Gets the shapes of the last <see cref="ShowGeometryCommand"/>, or <see langword="null"/>; the head draws them.</summary>
+    [ObservableProperty]
+    public partial GeometryPreviewViewModel? Geometry { get; private set; }
+
+    /// <summary>Reads the loaded values of a column as GeoJSON or WKT, one item per row (the row number is its id), into <see cref="Geometry"/>.</summary>
+    /// <param name="column">The zero-based column index.</param>
+    /// <returns>A task finishing when <see cref="Geometry"/> is set.</returns>
+    [RelayCommand]
+    private async Task ShowGeometryAsync(int column)
+    {
+        if (DisplayGrid is not { } grid || column < 0 || column >= grid.Columns.Count)
+            return;
+        var info = grid.Columns[column];
+        var sources = new List<KeyValuePair<string, string>>();
+        for (var row = 0L; row < grid.RowCount; row++)
+            if (grid.GetCell(row, column) is { } cell && CellFormatter.Format(cell, info) is { Length: > 0 } text)
+                sources.Add(new((row + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), text));
+        Geometry = await GeometryPreviewViewModel.CreateAsync(sources);
+    }
+
     [RelayCommand]
     private async Task ExportAsync(IResultExporter exporter)
     {
