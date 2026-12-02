@@ -87,4 +87,18 @@ public class CellPreviewPanelTests
         Assert.DoesNotContain("ItemsSource", text);
         Assert.Contains("geometry.viewAsMap", File.ReadAllText(Path.Combine("Xaml", "ColumnMenu.cs")));
     }
+
+    [Fact]
+    public void Chart_view_has_option_controls_without_items_source_and_the_canvas_uses_chart_tokens()
+    {
+        var view = File.ReadAllText(Path.Combine("Xaml", "ChartView.cs"));
+        foreach (var needle in new[] { "chart.exportSvg", "ChartExporter.ToSvg", "ChartExporter.ToCsv", "PickSaveFileAsync", "model.RefreshAsync()", "YColumns" })
+            Assert.Contains(needle, view);
+        Assert.DoesNotContain("ItemsSource", view);
+        var canvas = File.ReadAllText(Path.Combine("Xaml", "ChartCanvas.cs"));
+        foreach (var needle in new[] { "CanvasControl", "SquillChart", "DrawPie", "DrawTooltip", "DrawLegend", "PointerMoved" })
+            Assert.Contains(needle, canvas);
+        Assert.DoesNotContain("Application.Current.Resources[", canvas);
+        Assert.Contains("_charts.GetValue(", File.ReadAllText(Path.Combine("Xaml", "QueryTabView.cs")));
+    }
 }

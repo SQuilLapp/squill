@@ -42,6 +42,8 @@
     <Content Include="..\..\src\Squill.App.WinUI\Views\BusyOverlay.cs" Link="Xaml\BusyOverlay.cs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\Squill.App.WinUI\Views\CellPreviewPanel.cs" Link="Xaml\CellPreviewPanel.cs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\Squill.App.WinUI\Views\BinaryViewer.cs" Link="Xaml\BinaryViewer.cs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\Squill.App.WinUI\Views\ChartView.cs" Link="Xaml\ChartView.cs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\Squill.App.WinUI\Controls\ChartCanvas.cs" Link="Xaml\ChartCanvas.cs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\Squill.App.WinUI\Views\GeometryViewer.cs" Link="Xaml\GeometryViewer.cs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\Squill.App.WinUI\Controls\GeometryCanvas.cs" Link="Xaml\GeometryCanvas.cs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\Squill.App.WinUI\Views\ColumnMenu.cs" Link="Xaml\ColumnMenu.cs" CopyToOutputDirectory="PreserveNewest" />

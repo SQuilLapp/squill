@@ -19,6 +19,7 @@ using Squill.Presentation.Localization;
 using Squill.Presentation.Panels;
 using Squill.Presentation.Query;
 using Squill.Presentation.Results;
+using Squill.Presentation.Results.Charts;
 
 namespace Squill.App.WinUI.Views;
 
@@ -99,10 +100,15 @@ public sealed partial class QueryTabView : UserControl
     private ResultEditorViewModel? _editor;
     private QueryTabViewModel? _tab;
     private ResultViewModel? _result;
+    private bool _chartOn;
     private RowTextFormat _lastCopyFormat = RowTextFormat.Csv;
     private ResultViewState? _viewState;
     private readonly ColumnMenu _columnMenu = new();
     private readonly GeometryViewer _mapViewer = new();
+    private readonly ChartView _chartView = new() { Visibility = Visibility.Collapsed };
+    private readonly ToggleButton _showGrid = new() { Content = UiText.Get("chart.grid"), Height = 26, MinHeight = 26, Padding = new Thickness(10, 0, 10, 0), IsChecked = true };
+    private readonly ToggleButton _showChart = new() { Content = UiText.Get("chart.chart"), Height = 26, MinHeight = 26, Padding = new Thickness(10, 0, 10, 0) };
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<IGridDataSource, ChartViewModel> _charts = [];
     private readonly TextBlock _mapTitle = new() { FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly Border _mapHost = new() { Visibility = Visibility.Collapsed, BorderThickness = new Thickness(0, 1, 0, 0) };
 
@@ -173,7 +179,7 @@ public sealed partial class QueryTabView : UserControl
         var body = new Grid
         {
             ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(340), MaxWidth = 0 } },
-            Children = { _grid, _message, _report, _empty },
+            Children = { _grid, _chartView, _message, _report, _empty },
         };
         var previewSplitter = new Splitter(true) { ResizeBefore = false, Visibility = Visibility.Collapsed };
         Grid.SetColumn(previewSplitter, 1);
@@ -252,7 +258,10 @@ public sealed partial class QueryTabView : UserControl
         menu.Items.Add(_exportJson);
         _exportButton.Flyout = menu;
         _marker.Children.Add(_markerText);
-        var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center, Children = { _rowTools, _exportButton } };
+        _showGrid.Click += (_, _) => SetChartMode(false);
+        _showChart.Click += (_, _) => SetChartMode(true);
+        var viewToggle = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Children = { _showGrid, _showChart } };
+        var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center, Children = { viewToggle, _rowTools, _exportButton } };
         Grid.SetColumn(_marker, 1);
         Grid.SetColumn(tools, 2);
         var row = new Grid { ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = GridLength.Auto } } };
@@ -545,7 +554,7 @@ public sealed partial class QueryTabView : UserControl
     public IDialogService? Dialogs
     {
         get => _grid.Dialogs;
-        set => _grid.Dialogs = value;
+        set => _chartView.Dialogs = _grid.Dialogs = value;
     }
 
     /// <summary>Shows another tab, or nothing when <see langword="null"/>.</summary>
@@ -794,6 +803,8 @@ public sealed partial class QueryTabView : UserControl
         var result = _tab?.SelectedResult;
         if (_result is not null)
             _result.CopyRequested -= OnCopyRequested;
+        if (!ReferenceEquals(_result, result))
+            _chartOn = false;
         _result = result;
         if (result is not null)
             result.CopyRequested += OnCopyRequested;
@@ -801,7 +812,7 @@ public sealed partial class QueryTabView : UserControl
         _exportButton.IsEnabled = result?.Kind == ResultKind.Grid;
         ShowGrid();
         ShowEditBar();
-        _grid.Visibility = result?.Kind == ResultKind.Grid ? Visibility.Visible : Visibility.Collapsed;
+        ShowChart();
         var isText = result?.Kind is ResultKind.Message or ResultKind.Messages;
         _message.Visibility = isText ? Visibility.Visible : Visibility.Collapsed;
         _message.Style = result?.Kind == ResultKind.Messages ? Res("MonoTextBlockStyle") : null;
@@ -810,6 +821,28 @@ public sealed partial class QueryTabView : UserControl
         _report.Show(result?.Kind == ResultKind.Script ? result.Report : null);
         _empty.Visibility = result is null ? Visibility.Visible : Visibility.Collapsed;
         RefreshFooter();
+    }
+
+    private void SetChartMode(bool chart)
+    {
+        _chartOn = chart;
+        ShowChart();
+    }
+
+    // The chart replaces the grid in the same cell; its settings live with the grid data they were guessed from, in memory only.
+    private void ShowChart()
+    {
+        var isGrid = _result?.Kind == ResultKind.Grid;
+        var chart = isGrid && _chartOn && _result?.DisplayGrid is not null;
+        _showGrid.IsChecked = !chart;
+        _showChart.IsChecked = chart;
+        _showGrid.Visibility = _showChart.Visibility = isGrid ? Visibility.Visible : Visibility.Collapsed;
+        _grid.Visibility = isGrid && !chart ? Visibility.Visible : Visibility.Collapsed;
+        _chartView.Visibility = chart ? Visibility.Visible : Visibility.Collapsed;
+        if (_result?.DisplayGrid is { } source && chart)
+            _chartView.Attach(_charts.GetValue(source, s => new ChartViewModel(s)), source.Columns.Select(c => c.Name).ToArray());
+        else
+            _chartView.Attach(null, Array.Empty<string>());
     }
 
     private void RefreshFooter()
