@@ -74,6 +74,7 @@ public sealed partial class SettingsWindow : Window
         ChannelBox.SelectedIndex = settings.ChannelOptions.ToList().FindIndex(o => o.Value == settings.UpdateChannel);
         NoDowngradeNote.Visibility = Show(settings.ShowNoDowngradeNote);
         Card(SettingsFormat.ThemeIndex(settings.Theme)).IsChecked = true;
+        BuildCustomThemes();
         _loading = false;
         DataFolderPath.Text = dataDirectory;
         NavAppearance.IsChecked = true;
@@ -84,8 +85,10 @@ public sealed partial class SettingsWindow : Window
         AutomationProperties.SetName(CheckNowButton, UiText.Get("update.button.checkNow"));
         updates.PropertyChanged += OnUpdatesChanged;
         RefreshUpdateStatus();
+        settings.ThemeChanged += OnThemeApplied;
         Closed += (_, _) =>
         {
+            settings.ThemeChanged -= OnThemeApplied;
             updates.PropertyChanged -= OnUpdatesChanged;
             _owner.Activate();
         };
@@ -245,6 +248,80 @@ public sealed partial class SettingsWindow : Window
     {
         if (!_loading)
             _settings.Theme = SettingsFormat.Themes[(RadioButton)sender == ThemeLight ? 1 : (RadioButton)sender == ThemeDark ? 2 : 0];
+    }
+
+    private List<ThemeEntry> _usableThemes = [];
+
+    // Index 0 is "Default" (no custom theme); invalid files are left out, they cannot be applied.
+    private void BuildCustomThemes()
+    {
+        _usableThemes = _settings.ThemeOptions.Where(o => o.Result.Theme is not null).ToList();
+        CustomThemeBox.Items.Clear();
+        CustomThemeBox.Items.Add(UiText.Get("settings.theme.default"));
+        foreach (var entry in _usableThemes)
+            CustomThemeBox.Items.Add(entry.Name);
+        var selected = _usableThemes.ToList().FindIndex(o => o.Name == _settings.CustomTheme);
+        CustomThemeBox.SelectedIndex = selected + 1;
+        OpenThemesButton.Visibility = Show(_settings.ThemesDirectory is not null);
+        var warnings = _usableThemes.FirstOrDefault(o => o.Name == _settings.CustomTheme)?.Result.Warnings ?? [];
+        var note = _settings.ThemeImportError ?? string.Join(" ", warnings);
+        ThemeNote.Text = note;
+        ThemeNote.Visibility = Show(note.Length > 0);
+        BuildThemeChips();
+    }
+
+    // The chips read the application resources, which already hold the applied colours.
+    private void BuildThemeChips()
+    {
+        ThemeChips.Children.Clear();
+        foreach (var key in new[] { "SquillBgSurfaceBrush", "SquillFgBrush", "SquillAccentBrush", "SquillSuccessBrush", "SquillWarningBrush", "SquillDangerBrush" })
+        {
+            ThemeChips.Children.Add(new Border
+            {
+                Width = 28,
+                Height = 14,
+                CornerRadius = new CornerRadius(4),
+                BorderThickness = new Thickness(1),
+                BorderBrush = Tokens.Brush(Root, "SquillBorderBrush"),
+                Background = Tokens.Brush(Root, key),
+            });
+        }
+    }
+
+    private void OnThemeApplied(object? sender, EventArgs e)
+    {
+        _loading = true;
+        BuildCustomThemes();
+        _loading = false;
+    }
+
+    private void OnCustomThemeChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_loading && CustomThemeBox.SelectedIndex >= 0)
+            _settings.CustomTheme = CustomThemeBox.SelectedIndex == 0 ? null : _usableThemes[CustomThemeBox.SelectedIndex - 1].Name;
+    }
+
+    private async void OnImportTheme(object sender, RoutedEventArgs e)
+    {
+        var picker = new Windows.Storage.Pickers.FileOpenPicker();
+        picker.FileTypeFilter.Add(".json");
+        // An unpackaged app must tell the picker which window owns it.
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
+        var file = await picker.PickSingleFileAsync();
+        if (file is null)
+            return;
+        await _settings.ImportThemeAsync(file.Path, CancellationToken.None);
+        _loading = true;
+        BuildCustomThemes();
+        _loading = false;
+    }
+
+    private async void OnOpenThemesFolder(object sender, RoutedEventArgs e)
+    {
+        if (_settings.ThemesDirectory is not { } folder)
+            return;
+        Directory.CreateDirectory(folder);
+        await Launcher.LaunchFolderPathAsync(folder);
     }
 
     private void OnFontSizeChanged(NumberBox sender, NumberBoxValueChangedEventArgs e)

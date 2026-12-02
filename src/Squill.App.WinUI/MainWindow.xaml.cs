@@ -167,6 +167,18 @@ public sealed partial class MainWindow : Window
         };
         // Hand-built visuals read tokens through this theme; Default follows the system one.
         Tokens.Active = Root.RequestedTheme == ElementTheme.Default ? Root.ActualTheme : Root.RequestedTheme;
+        var custom = _settings?.ThemeOptions.FirstOrDefault(o => o.Name == _settings.CustomTheme)?.Result.Theme;
+        if (ThemeOverrides.Apply(Application.Current.Resources, custom))
+            RepaintTheme();
+    }
+
+    // Hand-drawn visuals repaint on ActualThemeChanged, so a flip to the other theme and back after the colours changed re-reads every token.
+    private void RepaintTheme()
+    {
+        var wanted = Root.RequestedTheme;
+        Root.RequestedTheme = Root.ActualTheme == ElementTheme.Light ? ElementTheme.Dark : ElementTheme.Light;
+        Root.RequestedTheme = wanted;
+        Tokens.Active = wanted == ElementTheme.Default ? Root.ActualTheme : wanted;
     }
 
     private void OnEditRequested(object? sender, ConnectionEditorViewModel editor)

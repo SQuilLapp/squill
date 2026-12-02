@@ -518,7 +518,7 @@ Depends on: <card ids, ranges allowed>
 | [P21-79](phase-21/P21-79-winui-keymap.md) | WinUI: keys through the keymap and the Keymap settings page | P21-78 | done |
 | [P21-80](phase-21/P21-80-avalonia-keymap.md) | Avalonia: keys through the keymap and the Keymap settings page | P21-78, P21-79 | done |
 | [P21-81](phase-21/P21-81-custom-themes-model.md) | Design system, Platform and Presentation: custom themes (token overrides) | none | done |
-| [P21-82](phase-21/P21-82-winui-custom-themes.md) | WinUI: apply custom themes at runtime | P21-81 | todo |
+| [P21-82](phase-21/P21-82-winui-custom-themes.md) | WinUI: apply custom themes at runtime | P21-81 | done |
 | [P21-83](phase-21/P21-83-avalonia-custom-themes.md) | Avalonia: apply custom themes at runtime | P21-81, P21-82 | todo |
 | [P21-84](phase-21/P21-84-winui-collapsible-properties-panel.md) | Presentation and WinUI: collapsible right properties panel with an icon rail | none | todo |
 | [P21-85](phase-21/P21-85-avalonia-collapsible-properties-panel.md) | Avalonia: collapsible right properties panel with an icon rail | P21-84 | todo |

@@ -177,6 +177,16 @@
                   </RadioButton.Tag>
                 </RadioButton>
               </Grid>
+              <Grid ColumnDefinitions="*,Auto,8,Auto,8,Auto" MinHeight="40">
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Style="{StaticResource RowTitleStyle}" loc:Loc.Key="settings.customTheme" />
+                  <StackPanel x:Name="ThemeChips" Orientation="Horizontal" Spacing="4" Margin="0,6,0,0" />
+                </StackPanel>
+                <ComboBox x:Name="CustomThemeBox" Grid.Column="1" Width="220" VerticalAlignment="Center" SelectionChanged="OnCustomThemeChanged" />
+                <Button x:Name="ImportThemeButton" Grid.Column="3" VerticalAlignment="Center" Click="OnImportTheme" loc:Loc.Key="settings.theme.import" />
+                <Button x:Name="OpenThemesButton" Grid.Column="5" VerticalAlignment="Center" Click="OnOpenThemesFolder" loc:Loc.Key="settings.theme.openFolder" />
+              </Grid>
+              <TextBlock x:Name="ThemeNote" Style="{StaticResource RowDescStyle}" TextWrapping="Wrap" Visibility="Collapsed" />
             </StackPanel>
           </Border>
         </StackPanel>
