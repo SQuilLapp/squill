@@ -499,7 +499,7 @@ Depends on: <card ids, ranges allowed>
 | [P21-60](phase-21/P21-60-presentation-chart-model.md) | Presentation: chart model from a result set | none | done |
 | [P21-61](phase-21/P21-61-winui-chart-view.md) | WinUI: chart view of a result | P21-60 | done |
 | [P21-62](phase-21/P21-62-avalonia-chart-view.md) | Avalonia: chart view of a result | P21-60, P21-61 | done |
-| [P21-63](phase-21/P21-63-presentation-column-statistics.md) | Presentation: column statistics (count, nulls, distinct, min, max, mean, histogram) | none | todo |
+| [P21-63](phase-21/P21-63-presentation-column-statistics.md) | Presentation: column statistics (count, nulls, distinct, min, max, mean, histogram) | none | done |
 | [P21-64](phase-21/P21-64-heads-column-statistics.md) | WinUI and Avalonia: column statistics in the column menu | P21-63 | todo |
 | [P21-65](phase-21/P21-65-presentation-test-data-generator.md) | Presentation: test data generator for a table | none | todo |
 | [P21-66](phase-21/P21-66-heads-test-data-generator.md) | WinUI and Avalonia: the test data generator dialog | P21-65 | todo |

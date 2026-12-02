@@ -1,6 +1,6 @@
 # P21-63 - Presentation: column statistics (count, nulls, distinct, min, max, mean, histogram)
 
-Status: todo
+Status: done
 Depends on: none
 
 ## Goal
@@ -17,7 +17,7 @@ Exists today: `ColumnValueCounts` (distinct values with counts, used by the colu
 - Heads (P21-64).
 
 ## Tests and tasks
-- [ ] Tests: each statistic per type, nulls, histogram buckets, filtered view, server query text per dialect.
+- [x] Tests: each statistic per type, nulls, histogram buckets, filtered view, server query text per dialect.
 
 ## Acceptance criteria
 - Recipe 2 common acceptance.

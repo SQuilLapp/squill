@@ -225,6 +225,7 @@ internal static class UiTextCatalogFr
         ("results.columnMenu.clearFilter", "Effacer le filtre de la colonne"),
         ("results.columnMenu.copyName", "Copier le nom"),
         ("results.columnMenu.valuesTruncated", "{0} premières valeurs"),
+        ("results.columnMenu.statisticsHeader", "Statistiques sur {0} lignes chargées"),
         ("results.columnMenu.title", "Filtre local sur « {0} »"),
         ("results.columnMenu.valueHeader", "Valeur"),
         ("results.columnMenu.countHeader", "Nombre"),

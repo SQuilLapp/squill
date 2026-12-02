@@ -225,6 +225,7 @@ internal static class UiTextCatalogEn
         ("results.columnMenu.clearFilter", "Clear this column's filter"),
         ("results.columnMenu.copyName", "Copy name"),
         ("results.columnMenu.valuesTruncated", "First {0} values"),
+        ("results.columnMenu.statisticsHeader", "Statistics over {0} loaded rows"),
         ("results.columnMenu.title", "Local filter for '{0}'"),
         ("results.columnMenu.valueHeader", "Value"),
         ("results.columnMenu.countHeader", "Count"),

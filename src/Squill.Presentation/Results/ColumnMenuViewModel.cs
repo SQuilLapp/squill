@@ -35,10 +35,15 @@ public sealed partial class ColumnMenuViewModel : ViewModelBase, IDisposable
     private List<ValueItem> _all = [];
     private IReadOnlyList<ValueItem> _values = [];
     private string _valueSearch = "";
+    private readonly IGridDataSource _grid;
+    private readonly IUiDispatcher _dispatcher;
+    private Task<ColumnStatistics?>? _statisticsTask;
 
     internal ColumnMenuViewModel(ResultViewState state, IGridDataSource grid, int column, IUiDispatcher dispatcher)
     {
         _state = state;
+        _grid = grid;
+        _dispatcher = dispatcher;
         Column = column;
         _info = grid.Columns[column];
         IsLoadingValues = true;
@@ -70,6 +75,17 @@ public sealed partial class ColumnMenuViewModel : ViewModelBase, IDisposable
 
     /// <summary>Gets the hint under a truncated list, or <see langword="null"/>.</summary>
     public string? ValuesHint => ValuesTruncated ? UiText.Format("results.columnMenu.valuesTruncated", ValueCap) : null;
+
+    /// <summary>Gets the statistics of the column, or <see langword="null"/> until <see cref="LoadStatisticsAsync"/> has completed.</summary>
+    [ObservableProperty]
+    public partial ColumnStatistics? Statistics { get; private set; }
+
+    /// <summary>Gets the header of the statistics section; it says the numbers cover the loaded rows only.</summary>
+    public string StatisticsHeader => UiText.Format("results.columnMenu.statisticsHeader", _grid.RowCount);
+
+    /// <summary>Computes <see cref="Statistics"/> off the UI thread the first time it is called (when the user opens the Statistics section).</summary>
+    /// <returns>A task that completes with the statistics, or <see langword="null"/> when the menu was disposed meanwhile.</returns>
+    public Task<ColumnStatistics?> LoadStatisticsAsync() => _statisticsTask ??= ComputeStatisticsAsync();
 
     /// <summary>Gets a task that completes when the value list is ready.</summary>
     public Task ValuesLoaded { get; }
@@ -146,6 +162,25 @@ public sealed partial class ColumnMenuViewModel : ViewModelBase, IDisposable
 
     private List<ValueItem> Narrow(List<ValueItem> all) =>
         _valueSearch.Length == 0 ? all : [.. all.Where(v => v.Text.Contains(_valueSearch, StringComparison.OrdinalIgnoreCase))];
+
+    private async Task<ColumnStatistics?> ComputeStatisticsAsync()
+    {
+        var ct = _cts.Token;
+        try
+        {
+            var stats = await Task.Run(() => ColumnStatistics.Compute(_grid, Column, ct), ct).ConfigureAwait(false);
+            _dispatcher.Post(() =>
+            {
+                if (!ct.IsCancellationRequested)
+                    Statistics = stats;
+            });
+            return stats;
+        }
+        catch (OperationCanceledException)
+        {
+            return null;
+        }
+    }
 
     private async Task LoadAsync(IGridDataSource grid, IUiDispatcher dispatcher)
     {

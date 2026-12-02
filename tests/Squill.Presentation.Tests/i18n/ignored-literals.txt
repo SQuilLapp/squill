@@ -139,6 +139,7 @@ src/Squill.Presentation/Results/CellFormatter.cs|yyyy-MM-dd HH:mm:ss|invariant d
 src/Squill.Presentation/Results/CellValueParser.cs|yyyy-MM-dd HH:mm:ss.FFFFFFF'Z'|invariant data format string
 src/Squill.Presentation/Results/CellValueParser.cs|yyyy-MM-dd HH:mm:ss.FFFFFFFK|invariant data format string
 src/Squill.Presentation/Results/CellValueParser.cs|yyyy-MM-dd HH:mm:ss.FFFFFFFzzz|invariant data format string
+src/Squill.Presentation/Results/ColumnStatistics.cs|MIN({c}) AS min_value, MAX({c}) AS max_value{avg} FROM {from}|SQL text, not shown
 src/Squill.Presentation/Results/CsvResultExporter.cs|The result is still loading and cannot be exported.|developer guard, the view-model checks first
 src/Squill.Presentation/Results/EditableGridDataSource.cs|Rows are still loading.|developer guard, the editor checks first
 src/Squill.Presentation/Results/EditableGridDataSource.cs|The row is marked for deletion.|developer guard, the editor checks first
