@@ -158,5 +158,7 @@ src/Squill.Presentation/Results/SyntheticGridSource.cs|value {row}-{column}|synt
 src/Squill.Presentation/Sessions/ConnectionSession.cs|This session cannot open other databases.|programmer-error exception message
 src/Squill.Presentation/Terminal/TerminalLauncher.cs|Client SDK|install folder name, not display text
 src/Squill.Presentation/Terminal/TerminalLauncher.cs|Microsoft SQL Server|install folder name, not display text
+src/Squill.Presentation/TestData/TestDataGenerator.cs|yyyy-MM-dd HH:mm:ss|invariant data format string
+src/Squill.Presentation/TestData/TestDataViewModel.cs|yyyy-MM-dd HH:mm:ss.FFFFFFF|invariant data format string
 src/Squill.Presentation/Updates/ChangelogSection.cs|_Nothing yet._|changelog placeholder marker, not UI text
 src/Squill.Sql/Analysis/SqlDiagnosticsProvider.cs|SQL0001|diagnostic code, not display text

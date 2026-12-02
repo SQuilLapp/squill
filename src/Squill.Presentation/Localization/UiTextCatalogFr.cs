@@ -1368,6 +1368,8 @@ internal static class UiTextCatalogFr
         ("import.issue.requiredUnmapped", "La colonne {0} est obligatoire mais aucune colonne CSV ne l'alimente"),
         ("import.issue.generatedMapped", "La colonne {0} est générée par la base et ne peut pas être importée"),
         ("import.error.noColumns", "Aucune colonne CSV n'est associée à une colonne de la table"),
+        ("testdata.error.noParentRows", "Aucune ligne dans {0} à référencer depuis {1} : remplissez d'abord la table parente"),
+        ("testdata.error.unsupportedType", "La colonne {0} a le type {1}, que les données de test ne savent pas remplir"),
         ("import.confirm.title", "Importer dans {0} en production ?"),
         ("import.confirm.message", "Les lignes de {0} seront insérées dans {1}."),
         ("import.confirm.button", "Importer"),
