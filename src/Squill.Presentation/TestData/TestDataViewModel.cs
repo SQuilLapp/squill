@@ -85,6 +85,37 @@ public sealed partial class TestDataViewModel : ViewModelBase, IDisposable
     /// <summary>Gets the table to fill.</summary>
     public TableInfo Table { get; }
 
+    /// <summary>Gets the window title.</summary>
+    public string Title => UiText.Format("testdata.title", Table.Name);
+
+    /// <summary>Gets the name of the connection that receives the rows.</summary>
+    public string ConnectionName => _session.Profile.Name;
+
+    /// <summary>Gets the localized generator names, in <see cref="TestDataKind"/> order, for the generator combo box.</summary>
+    /// <returns>One label per generator.</returns>
+    public static IReadOnlyList<string> KindLabels() => [.. Enum.GetValues<TestDataKind>().Select(KindLabel)];
+
+    private static string KindLabel(TestDataKind kind) => kind switch
+    {
+        TestDataKind.Auto => UiText.Get("testdata.kind.Auto"),
+        TestDataKind.WholeNumber => UiText.Get("testdata.kind.WholeNumber"),
+        TestDataKind.DecimalNumber => UiText.Get("testdata.kind.DecimalNumber"),
+        TestDataKind.Text => UiText.Get("testdata.kind.Text"),
+        TestDataKind.Name => UiText.Get("testdata.kind.Name"),
+        TestDataKind.Email => UiText.Get("testdata.kind.Email"),
+        TestDataKind.City => UiText.Get("testdata.kind.City"),
+        TestDataKind.Phone => UiText.Get("testdata.kind.Phone"),
+        TestDataKind.Url => UiText.Get("testdata.kind.Url"),
+        TestDataKind.Date => UiText.Get("testdata.kind.Date"),
+        TestDataKind.Timestamp => UiText.Get("testdata.kind.Timestamp"),
+        TestDataKind.Time => UiText.Get("testdata.kind.Time"),
+        TestDataKind.Boolean => UiText.Get("testdata.kind.Boolean"),
+        TestDataKind.Uuid => UiText.Get("testdata.kind.Uuid"),
+        TestDataKind.Json => UiText.Get("testdata.kind.Json"),
+        TestDataKind.Binary => UiText.Get("testdata.kind.Binary"),
+        _ => kind.ToString(),
+    };
+
     /// <summary>Gets one row per table column.</summary>
     public IReadOnlyList<TestDataColumnViewModel> Columns { get; }
 

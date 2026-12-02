@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
+using Squill.Core;
 using Squill.Presentation.Connections;
 using Squill.Presentation.Explorer;
 using Squill.Presentation.Localization;
@@ -326,6 +327,8 @@ public sealed partial class SidebarView : UserControl
             menu.Items.Add(scriptAs);
             Add(UiText.Get("rename.menu"), () => explorer.RenameCommand.Execute(node));
             menu.Items[^1].IsEnabled = single && ExplorerTreeViewModel.CanRename(node);
+            Add(UiText.Get("explorer.generateTestData"), () => explorer.GenerateTestDataCommand.Execute(node));
+            menu.Items[^1].IsEnabled = single && node.Table?.Kind == TableKind.Table;
             Add(UiText.Get("explorer.exportDdl"), () => explorer.ExportDdlCommand.Execute(node));
             Add(explorer.DropMenuText(node), () => explorer.DropCommand.Execute(node));
             menu.Items[^1].IsEnabled = explorer.CanDropMenu(node);

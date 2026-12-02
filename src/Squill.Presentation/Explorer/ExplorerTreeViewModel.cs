@@ -98,6 +98,9 @@ public sealed partial class ExplorerTreeViewModel : ViewModelBase
     /// <summary>Raised when the user asks to import a CSV file into a table.</summary>
     public event EventHandler<TableRequest>? ImportTableRequested;
 
+    /// <summary>Raised when the user asks to generate test data for a table.</summary>
+    public event EventHandler<TableRequest>? TestDataRequested;
+
     /// <summary>Raised when the user asks to drop a table.</summary>
     public event EventHandler<TableRequest>? DropTableRequested;
 
@@ -378,6 +381,13 @@ public sealed partial class ExplorerTreeViewModel : ViewModelBase
     {
         if (node is { Kind: ExplorerNodeKind.Table, Table: { Kind: TableKind.Table } table, Session: { } session })
             ImportTableRequested?.Invoke(this, new TableRequest(session, table));
+    }
+
+    [RelayCommand]
+    private void GenerateTestData(ExplorerNode? node)
+    {
+        if (node is { Kind: ExplorerNodeKind.Table, Table: { Kind: TableKind.Table } table, Session: { } session })
+            TestDataRequested?.Invoke(this, new TableRequest(session, table));
     }
 
     /// <summary>Gets whether a node can start a dump or an export of its DDL: a table, a schema or a database of an open session.</summary>

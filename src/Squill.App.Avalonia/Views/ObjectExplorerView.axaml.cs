@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using Squill.Core;
 using Squill.Presentation.Explorer;
 using Squill.Presentation.Workspace;
 
@@ -100,6 +101,7 @@ public sealed partial class ObjectExplorerView : UserControl
                 "RefreshItem" => node is { Kind: ExplorerNodeKind.Database, Session: not null },
                 "DefinitionItem" => definition,
                 "RenameItem" => ExplorerTreeViewModel.CanRename(node),
+                "TestDataItem" => node is { Kind: ExplorerNodeKind.Table, Table.Kind: TableKind.Table, Session: not null },
                 "ExportDdlItem" => ExplorerTreeViewModel.CanDump(node),
                 "DumpItem" => database,
                 "RestoreItem" => ExplorerTreeViewModel.CanRestore(node),
@@ -233,6 +235,12 @@ public sealed partial class ObjectExplorerView : UserControl
     {
         if ((sender as Control)?.DataContext is ExplorerNode node)
             Explorer?.ExportDdlCommand.Execute(node);
+    }
+
+    private void OnTestDataClicked(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is ExplorerNode node)
+            Explorer?.GenerateTestDataCommand.Execute(node);
     }
 
     private void OnDumpClicked(object? sender, RoutedEventArgs e)

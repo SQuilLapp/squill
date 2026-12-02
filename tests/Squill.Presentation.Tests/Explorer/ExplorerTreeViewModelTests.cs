@@ -42,6 +42,22 @@ public sealed partial class ExplorerTreeViewModelTests
     private static IEnumerable<ExplorerNode> Descendants(ExplorerNode node) => node.Children.SelectMany(c => Descendants(c).Prepend(c));
 
     [Fact]
+    public void GenerateTestData_RaisesForATableAndNotForAView()
+    {
+        var profile = Profile("p");
+        _list.Profiles.Add(profile);
+        var connection = Connect(profile, Table(null, "t"), Table(null, "v", TableKind.View));
+        var nodes = Descendants(connection).Where(n => n.Kind is ExplorerNodeKind.Table or ExplorerNodeKind.View).ToList();
+        var requests = new List<TableRequest>();
+        _tree.TestDataRequested += (_, r) => requests.Add(r);
+
+        _tree.GenerateTestDataCommand.Execute(nodes.Single(n => n.Table!.Name == "v"));
+        Assert.Empty(requests);
+        _tree.GenerateTestDataCommand.Execute(nodes.Single(n => n.Table!.Name == "t"));
+        Assert.Equal("t", Assert.Single(requests).Table.Name);
+    }
+
+    [Fact]
     public void Roots_GroupByFolder_UngroupedLast_ItemsByName()
     {
         _list.Profiles.Add(Profile("z"));

@@ -134,6 +134,13 @@ internal sealed class AvaloniaDialogService : IDialogService
     }
 
     /// <inheritdoc />
+    public async ValueTask ShowTestDataAsync(Squill.Presentation.TestData.TestDataViewModel testData)
+    {
+        if (Owner is { } owner)
+            await Views.TestDataWindow.ShowAsync(owner, testData);
+    }
+
+    /// <inheritdoc />
     public async ValueTask ShowDumpAsync(Squill.Presentation.Dump.DumpDialogViewModel dump)
     {
         if (Owner is { } owner)

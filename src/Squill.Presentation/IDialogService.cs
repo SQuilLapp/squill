@@ -56,6 +56,11 @@ public interface IDialogService
     /// <returns>A task that completes when the window is closed.</returns>
     ValueTask ShowImportWizardAsync(Import.ImportWizardViewModel wizard) => ValueTask.CompletedTask;
 
+    /// <summary>Shows the test data generator in its own modal window and returns when it is closed.</summary>
+    /// <param name="testData">The view-model to draw. The default implementation, kept until the heads draw it, shows nothing.</param>
+    /// <returns>A task that completes when the window is closed.</returns>
+    ValueTask ShowTestDataAsync(TestData.TestDataViewModel testData) => ValueTask.CompletedTask;
+
     /// <summary>Shows the dump or export DDL dialog in its own modal window and returns when it is closed.</summary>
     /// <param name="dump">The view-model to draw. The default implementation, kept until the heads draw it, shows nothing.</param>
     /// <returns>A task that completes when the window is closed.</returns>

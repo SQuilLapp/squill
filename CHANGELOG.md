@@ -8,6 +8,7 @@
 
 ### Added
 
+- Test data generator, in both heads: `Generate test data...` on a table opens a window with the row count, a seed, a generator and a NULL share per column and a 10-row preview, then fills the table through the import runner (identity and generated columns skipped, foreign keys drawn from existing parent rows).
 - Column statistics, in both heads: a `Statistics` section in the column menu shows rows, nulls, distinct values, min, max, mean, median, deviation or text length range and a histogram over the loaded rows, and `Compute on server` runs one read-only aggregate query on the source table when the result comes from one table.
 - Charts of a result, in both heads: a `Grid | Chart` switch in the result header draws bars, lines, areas, scatter or a pie from the loaded rows (X column, one or more numeric Y columns, optional aggregation, legend, hover tooltip) and exports the chart as SVG or its data as CSV.
 - GeoJSON and WKT values in the cell preview pane, in both heads: a `Map` switch draws the shapes (polygons with holes, lines, points, a scale bar for longitude / latitude data) with wheel zoom, drag to pan, `Fit` and a click to list the properties of an item; `View as map` in the column menu draws every loaded value of a column; very large collections are thinned to 100,000 points.

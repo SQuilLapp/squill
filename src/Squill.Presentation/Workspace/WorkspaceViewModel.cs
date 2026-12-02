@@ -132,6 +132,11 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
             ActiveSession = r.Session;
             _ = ImportOnAsync(r.Session, r.Table);
         };
+        Explorer.TestDataRequested += (_, r) =>
+        {
+            ActiveSession = r.Session;
+            _ = TestDataOnAsync(r.Session, r.Table);
+        };
         Explorer.DumpRequested += (_, r) => _ = DumpOnAsync(r.Session, r.Scope);
         Explorer.RestoreRequested += (_, s) => _ = RestoreOnAsync(s);
         Explorer.RenameRequested += (_, r) => _ = RenameOnAsync(r.Session, r.Target);
@@ -444,6 +449,13 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
         {
             wizard.Dispose();
         }
+    }
+
+    private async Task TestDataOnAsync(ConnectionSession session, TableInfo table)
+    {
+        using var testData = new Squill.Presentation.TestData.TestDataViewModel(session, table, _dialogs, _dispatcher);
+        _ = testData.RefreshPreviewAsync();
+        await _dialogs.ShowTestDataAsync(testData);
     }
 
     private async Task DumpOnAsync(ConnectionSession session, Squill.Presentation.Dump.DumpScope scope)

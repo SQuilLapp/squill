@@ -117,4 +117,13 @@ public sealed class TestDataViewModelTests
         await vm.GenerateAsync();
         Assert.Single(dialogs.ProductionRequests);
     }
+
+    [Fact]
+    public void Labels_haveOneGeneratorNamePerKindAndATitleWithTheTable()
+    {
+        var vm = new TestDataViewModel(Session(new Conn()), Parent, new FakeDialogService());
+        Assert.Equal(Enum.GetValues<TestDataKind>().Length, TestDataViewModel.KindLabels().Count);
+        Assert.Contains("customers", vm.Title, StringComparison.Ordinal);
+        Assert.Equal("dev", vm.ConnectionName);
+    }
 }

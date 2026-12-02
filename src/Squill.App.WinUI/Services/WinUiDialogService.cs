@@ -129,6 +129,16 @@ internal sealed class WinUiDialogService : IDialogService
     }
 
     /// <inheritdoc />
+    public async ValueTask ShowTestDataAsync(Squill.Presentation.TestData.TestDataViewModel testData)
+    {
+        if (_window is null)
+            return;
+        var window = new Views.TestDataWindow(_window, testData);
+        window.Activate();
+        await window.Closure;
+    }
+
+    /// <inheritdoc />
     public async ValueTask ShowDumpAsync(Squill.Presentation.Dump.DumpDialogViewModel dump)
     {
         if (_window is null)
