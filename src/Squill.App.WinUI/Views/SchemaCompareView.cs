@@ -69,6 +69,13 @@ public sealed partial class SchemaCompareView : UserControl
     private readonly ISqlEditor _script = EditorFactory.Create();
     private readonly TextBlock _hint = new() { Margin = new Thickness(16, 8, 16, 8), TextWrapping = TextWrapping.Wrap };
 
+    private readonly StackPanel _reviewRows = new() { Spacing = 6 };
+    private readonly TextBlock _reviewTitle = new() { FontWeight = FontWeights.SemiBold, FontSize = 16 };
+    private readonly TextBlock _reviewHint = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 10) };
+    private readonly Border _review = new() { Visibility = Visibility.Collapsed, Padding = new Thickness(16, 12, 16, 12) };
+    private readonly Dictionary<CrossEngineRowViewModel, Border> _crossRowBorders = [];
+    private bool _crossQueued;
+
     private SchemaCompareViewModel? _vm;
     private bool _syncing;
 
@@ -126,6 +133,8 @@ public sealed partial class SchemaCompareView : UserControl
             {
                 _vm.PropertyChanged -= OnChanged;
                 _vm.Groups.CollectionChanged -= OnGroupsChanged;
+                _vm.CrossRows.CollectionChanged -= OnCrossChanged;
+                _vm.Review.CollectionChanged -= OnCrossChanged;
             }
 
             _vm = value;
@@ -133,6 +142,8 @@ public sealed partial class SchemaCompareView : UserControl
             {
                 _vm.PropertyChanged += OnChanged;
                 _vm.Groups.CollectionChanged += OnGroupsChanged;
+                _vm.CrossRows.CollectionChanged += OnCrossChanged;
+                _vm.Review.CollectionChanged += OnCrossChanged;
             }
 
             Texts();
@@ -170,6 +181,20 @@ public sealed partial class SchemaCompareView : UserControl
     private Brush Brush(string key) => Tokens.Brush(this, key);
 
     private void OnGroupsChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) => DispatcherQueue.TryEnqueue(RebuildList);
+
+    // Clear + Add raise many events: rebuild once per burst.
+    private void OnCrossChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+    {
+        if (_crossQueued)
+            return;
+        _crossQueued = true;
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            _crossQueued = false;
+            RebuildList();
+            RebuildReview();
+        });
+    }
 
     private void OnChanged(object? sender, PropertyChangedEventArgs e) =>
         DispatcherQueue.TryEnqueue(() =>
@@ -224,6 +249,19 @@ public sealed partial class SchemaCompareView : UserControl
         body.Children.Add(center);
         Grid.SetRow(body, 1);
         root.Children.Add(body);
+        var review = new Grid();
+        review.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        review.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        review.RowDefinitions.Add(new RowDefinition());
+        var rows = new ScrollViewer { Content = _reviewRows, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        Grid.SetRow(_reviewHint, 1);
+        Grid.SetRow(rows, 2);
+        review.Children.Add(_reviewTitle);
+        review.Children.Add(_reviewHint);
+        review.Children.Add(rows);
+        _review.Child = review;
+        Grid.SetRow(_review, 1);
+        root.Children.Add(_review);
         return root;
     }
 
@@ -346,6 +384,8 @@ public sealed partial class SchemaCompareView : UserControl
         _copy.Content = UiText.Get("compare.copy");
         _save.Content = UiText.Get("compare.saveSql");
         _open.Content = UiText.Get("compare.openEditor");
+        _reviewTitle.Text = UiText.Get("compare.review.title");
+        _reviewHint.Text = UiText.Get("compare.review.hint");
         _hint.Text = $"F7 {UiText.Get("compare.hint.next")} · Maj+F7 {UiText.Get("compare.hint.previous")}";
     }
 
@@ -357,6 +397,9 @@ public sealed partial class SchemaCompareView : UserControl
         _tabSchema.Foreground = Brush("SquillAccentTextBrush");
         _sourceLabel.Foreground = _targetLabel.Foreground = Brush("SquillFg2Brush");
         _sourceCaption.Foreground = _targetCaption.Foreground = Brush("SquillFg2Brush");
+        _reviewHint.Foreground = Brush("SquillFg2Brush");
+        _reviewTitle.Foreground = Brush("SquillFgBrush");
+        _review.Background = Brush("SquillBgBaseBrush");
         _itemSummary.Foreground = _scriptInfo.Foreground = _hint.Foreground = _empty.Foreground = _scriptTitle.Foreground = Brush("SquillFg2Brush");
         _itemName.Foreground = Brush("SquillFgBrush");
         foreach (var chip in (Border[])[_sourceChip, _targetChip])
@@ -403,6 +446,7 @@ public sealed partial class SchemaCompareView : UserControl
     {
         Paint();
         RebuildList();
+        RebuildReview();
         SyncSelection();
         SyncPanes();
         SyncScript();
@@ -459,8 +503,10 @@ public sealed partial class SchemaCompareView : UserControl
         _message.Text = text;
         _message.Foreground = Brush(color);
         _message.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-        _empty.Text = vm.State switch
+        _review.Visibility = vm.State == CompareState.Reviewing ? Visibility.Visible : Visibility.Collapsed;
+        _empty.Text = vm.PairMessage.Length > 0 ? vm.PairMessage : vm.State switch
         {
+            CompareState.Ready when vm.TotalCount == 0 && vm.CrossRows.Count > 0 => UiText.Get("compare.pickItem"),
             CompareState.Ready when vm.TotalCount == 0 => UiText.Get("compare.noDifferences"),
             CompareState.Ready => UiText.Get("compare.pickItem"),
             _ => UiText.Get("compare.pickEndpoints"),
@@ -472,8 +518,11 @@ public sealed partial class SchemaCompareView : UserControl
     {
         _list.Children.Clear();
         _rows.Clear();
+        _crossRowBorders.Clear();
         if (_vm is not { } vm)
             return;
+        foreach (var row in vm.CrossRows)
+            _list.Children.Add(CrossRow(row));
         foreach (var group in vm.Groups)
         {
             var title = new Grid { Margin = new Thickness(16, 10, 16, 4) };
@@ -518,6 +567,86 @@ public sealed partial class SchemaCompareView : UserControl
         };
         _rows[item] = (box, border);
         return border;
+    }
+
+    // A cross-engine row: the verdict word and the name, muted when nothing is to be done; a tap shows the mapping or the reason in the detail strip.
+    private Border CrossRow(CrossEngineRowViewModel row)
+    {
+        var muted = row.IsMuted;
+        var grid = new Grid { ColumnSpacing = 8 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        var verdict = new TextBlock { Text = row.VerdictText, FontSize = 11, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        verdict.Foreground = Brush(muted ? "SquillFg2Brush" : "SquillAccentTextBrush");
+        var name = new TextBlock { Text = row.Name, FontFamily = (FontFamily)Application.Current.Resources["SquillFontMono"], TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Foreground = Brush(muted ? "SquillFg2Brush" : "SquillFgBrush") };
+        Grid.SetColumn(name, 1);
+        grid.Children.Add(verdict);
+        grid.Children.Add(name);
+        var border = new Border { Child = grid, Padding = new Thickness(16, 6, 16, 6), Opacity = muted ? 0.6 : 1 };
+        border.Tapped += (_, _) =>
+        {
+            foreach (var (r, b) in _crossRowBorders)
+                b.Background = ReferenceEquals(r, row) ? Brush("SquillSelectionBrush") : null;
+            _itemName.Text = row.Name;
+            _itemSummary.Text = row.Detail;
+            _itemSummary.Visibility = Visibility.Visible;
+            _empty.Visibility = Visibility.Collapsed;
+        };
+        _crossRowBorders[row] = border;
+        return border;
+    }
+
+    // The mapping review: one card per lossy column with an accept check and an override combo (plain strings).
+    private TextBlock Loss(string text)
+    {
+        var block = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap };
+        block.Foreground = Brush("SquillWarningBrush");
+        return block;
+    }
+
+    private void RebuildReview()
+    {
+        _reviewRows.Children.Clear();
+        if (_vm is not { } vm)
+            return;
+        var choices = MappingReviewRowViewModel.OverrideChoices;
+        foreach (var row in vm.Review)
+        {
+            var accept = new CheckBox { Content = UiText.Get("compare.review.accept"), IsChecked = row.Accept, MinWidth = 0 };
+            var combo = new ComboBox { MinWidth = 160, PlaceholderText = UiText.Get("compare.review.override") };
+            foreach (var choice in choices)
+                combo.Items.Add(choice);
+            combo.SelectedIndex = row.OverrideType is null ? -1 : choices.ToList().IndexOf(row.OverrideType);
+            accept.Click += (_, _) =>
+            {
+                row.Accept = accept.IsChecked == true;
+                SyncChrome();
+            };
+            combo.SelectionChanged += (_, _) =>
+            {
+                row.OverrideType = combo.SelectedIndex >= 0 ? choices[combo.SelectedIndex] : null;
+                SyncChrome();
+            };
+            var text = new StackPanel
+            {
+                Children =
+                {
+                    new TextBlock { Text = $"{row.Table}.{row.Column}", FontFamily = (FontFamily)Application.Current.Resources["SquillFontMono"], FontWeight = FontWeights.SemiBold, Foreground = Brush("SquillFgBrush") },
+                    new TextBlock { Text = $"{row.SourceType} → {row.ProposedType}", Foreground = Brush("SquillFg2Brush") },
+                    Loss(row.LossText),
+                },
+            };
+            var line = new Grid { ColumnSpacing = 12 };
+            line.ColumnDefinitions.Add(new ColumnDefinition());
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            Grid.SetColumn(accept, 1);
+            Grid.SetColumn(combo, 2);
+            line.Children.Add(text);
+            line.Children.Add(accept);
+            line.Children.Add(combo);
+            _reviewRows.Children.Add(new Border { Child = line, Padding = new Thickness(8, 6, 8, 6), Background = Brush("SquillBgRaisedBrush"), CornerRadius = new CornerRadius(6) });
+        }
     }
 
     private static bool IsInside(DependencyObject? node, DependencyObject ancestor)

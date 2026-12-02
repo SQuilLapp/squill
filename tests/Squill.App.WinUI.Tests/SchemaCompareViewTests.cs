@@ -53,6 +53,20 @@ public class SchemaCompareViewTests
     }
 
     [Fact]
+    public void Compare_view_draws_the_cross_engine_review_and_rows_in_code()
+    {
+        var code = File.ReadAllText("Xaml/SchemaCompareView.cs");
+
+        Assert.Contains("vm.Review", code);
+        Assert.Contains("vm.CrossRows", code);
+        Assert.Contains("MappingReviewRowViewModel.OverrideChoices", code);
+        Assert.Contains("CompareState.Reviewing", code);
+        Assert.Contains("vm.PairMessage", code);
+        Assert.Contains("row.IsMuted", code);
+        Assert.Contains("row.Detail", code);
+    }
+
+    [Fact]
     public void Main_window_hosts_the_compare_tab_and_closes_it_through_its_command()
     {
         var xaml = File.ReadAllText("Xaml/MainWindow.xaml");
