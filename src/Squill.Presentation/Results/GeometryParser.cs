@@ -36,6 +36,31 @@ public static class GeometryParser
         }
     }
 
+    private static readonly string[] WktKeywords = ["POINT", "LINESTRING", "POLYGON", "MULTIPOINT", "MULTILINESTRING", "MULTIPOLYGON", "GEOMETRYCOLLECTION"];
+
+    /// <summary>Tells, from the start of the text only, whether it may be GeoJSON or WKT, so a head can offer the map without parsing a large value.</summary>
+    /// <param name="text">The value.</param>
+    /// <returns><see langword="true"/> for a WKT keyword, or JSON that mentions coordinates, features or geometries in its first 64 KB.</returns>
+    public static bool LooksLikeGeometry(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return false;
+        var span = text.AsSpan().TrimStart();
+        if (span[0] == '{')
+        {
+            var head = span[..Math.Min(span.Length, 65_536)];
+            return head.Contains("\"coordinates\"", StringComparison.Ordinal) || head.Contains("\"features\"", StringComparison.Ordinal)
+                || head.Contains("\"geometries\"", StringComparison.Ordinal) || head.Contains("\"geometry\"", StringComparison.Ordinal);
+        }
+
+        if (span.StartsWith("SRID=", StringComparison.OrdinalIgnoreCase) && span.IndexOf(';') is >= 0 and var semicolon)
+            span = span[(semicolon + 1)..].TrimStart();
+        foreach (var keyword in WktKeywords)
+            if (span.StartsWith(keyword, StringComparison.OrdinalIgnoreCase))
+                return true;
+        return false;
+    }
+
     private static FormatException Bad(string key, params object[] args) => new(UiText.Format(key, args));
 
     private static List<GeoFeature> FromJson(string json)

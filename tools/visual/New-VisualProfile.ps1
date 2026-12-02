@@ -95,6 +95,24 @@ $random = [byte[]]::new(300)
 $binarySql = $blocks['binary_samples'] + "INSERT INTO media (label, content) VALUES ('png', X'$(Get-ImageHex 'Png')'), ('jpeg', X'$(Get-ImageHex 'Jpeg')'), ('random', X'$([BitConverter]::ToString($random).Replace('-', ''))');`n"
 New-Database (Join-Path $Dir 'binary_samples.db') $binarySql
 
+# P21-58: GeoJSON and WKT text for the geometry viewer: a small collection (polygon with a hole, line, points), a FeatureCollection of about 1 MB and a WKT polygon.
+Add-Profile 'geo-samples' 'Local' 'P21-58' 'geo_samples.db'
+$small = '{"type":"FeatureCollection","features":[' +
+    '{"type":"Feature","id":"park","properties":{"name":"Parc","kind":"polygon"},"geometry":{"type":"Polygon","coordinates":[[[2.30,48.84],[2.38,48.84],[2.38,48.89],[2.30,48.89],[2.30,48.84]],[[2.33,48.86],[2.35,48.86],[2.35,48.87],[2.33,48.87],[2.33,48.86]]]}},' +
+    '{"type":"Feature","id":"route","properties":{"name":"Route"},"geometry":{"type":"LineString","coordinates":[[2.25,48.82],[2.32,48.85],[2.40,48.88],[2.45,48.90]]}},' +
+    '{"type":"Feature","id":"depots","properties":{"name":"Depots"},"geometry":{"type":"MultiPoint","coordinates":[[2.31,48.83],[2.36,48.88],[2.42,48.86]]}}]}'
+$rand = [Random]::new(58)
+$features = [System.Collections.Generic.List[string]]::new()
+$inv = [Globalization.CultureInfo]::InvariantCulture
+for ($i = 0; $i -lt 4500; $i++) {
+    $cx = -4 + $rand.NextDouble() * 12; $cy = 42 + $rand.NextDouble() * 9
+    $pts = (0..8 | ForEach-Object { $t = ($_ % 8) * 2 * [Math]::PI / 8; '[{0},{1}]' -f ($cx + 0.03 * [Math]::Cos($t)).ToString('0.00000', $inv), ($cy + 0.03 * [Math]::Sin($t)).ToString('0.00000', $inv) }) -join ','
+    $features.Add('{"type":"Feature","properties":{"n":' + $i + ',"zone":"z' + ($i % 7) + '"},"geometry":{"type":"Polygon","coordinates":[[' + $pts + ']]}}')
+}
+$big = '{"type":"FeatureCollection","features":[' + ($features -join ',') + ']}'
+$geoSql = $blocks['geo_samples'] + "INSERT INTO geo (label, shape) VALUES ('small collection', '$small'), ('big collection', '$big'), ('wkt polygon', 'POLYGON ((0 0, 10 0, 10 6, 0 6, 0 0), (2 2, 4 2, 4 4, 2 4, 2 2))');`n"
+New-Database (Join-Path $Dir 'geo_samples.db') $geoSql
+
 $names = 'Éloïse', 'Zoé', 'Hélène', 'François', 'Noël', 'Céline', 'Amélie', 'Étienne'
 $csv = [System.Collections.Generic.List[string]]::new()
 $csv.Add('id;nom;naissance;montant')

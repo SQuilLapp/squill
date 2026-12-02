@@ -44,3 +44,10 @@ CREATE TABLE media (
     label TEXT NOT NULL,
     content BLOB
 );
+
+-- @db geo_samples
+CREATE TABLE geo (
+    id INTEGER PRIMARY KEY,
+    label TEXT NOT NULL,
+    shape TEXT
+);

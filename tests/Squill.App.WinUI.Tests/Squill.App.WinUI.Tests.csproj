@@ -42,6 +42,9 @@
     <Content Include="..\..\src\Squill.App.WinUI\Views\BusyOverlay.cs" Link="Xaml\BusyOverlay.cs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\Squill.App.WinUI\Views\CellPreviewPanel.cs" Link="Xaml\CellPreviewPanel.cs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\Squill.App.WinUI\Views\BinaryViewer.cs" Link="Xaml\BinaryViewer.cs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\Squill.App.WinUI\Views\GeometryViewer.cs" Link="Xaml\GeometryViewer.cs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\Squill.App.WinUI\Controls\GeometryCanvas.cs" Link="Xaml\GeometryCanvas.cs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\Squill.App.WinUI\Views\ColumnMenu.cs" Link="Xaml\ColumnMenu.cs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\Squill.App.WinUI\Views\JsonTreeList.cs" Link="Xaml\JsonTreeList.cs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\Squill.App.WinUI\Views\SessionsMonitorView.cs" Link="Xaml\SessionsMonitorView.cs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\Squill.App.WinUI\Views\SecurityView.cs" Link="Xaml\SecurityView.cs" CopyToOutputDirectory="PreserveNewest" />

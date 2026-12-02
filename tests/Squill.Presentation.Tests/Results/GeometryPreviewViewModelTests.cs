@@ -217,4 +217,16 @@ public sealed class GeometryPreviewViewModelTests
         Assert.Equal(1, vm.Zoom);
         Assert.Equal(vm.ProjectedBounds.MinX, vm.CenterX);
     }
+
+    [Theory]
+    [InlineData("POINT (1 2)", true)]
+    [InlineData("  srid=4326;MultiPolygon(((0 0,1 0,1 1,0 0)))", true)]
+    [InlineData("{\"type\":\"Point\",\"coordinates\":[1,2]}", true)]
+    [InlineData("{\"type\":\"FeatureCollection\",\"features\":[]}", true)]
+    [InlineData("{\"name\":\"x\"}", false)]
+    [InlineData("hello", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void LooksLikeGeometry_ChecksOnlyTheStartOfTheText(string? text, bool expected) =>
+        Assert.Equal(expected, GeometryParser.LooksLikeGeometry(text));
 }

@@ -17,7 +17,7 @@ namespace Squill.App.WinUI.Views;
 internal sealed class ColumnMenu
 {
     private const double MenuWidth = 320;
-    private const double MenuHeight = 400;
+    private const double MenuHeight = 436;
     private Flyout? _flyout;
     private DataGridCanvas? _grid;
     private ColumnMenuViewModel? _vm;
@@ -30,7 +30,8 @@ internal sealed class ColumnMenu
     /// <param name="vm">The menu state; disposed when the flyout closes.</param>
     /// <param name="hasFilter">Whether the column carries a filter (shows the clear entry).</param>
     /// <param name="anchor">The anchor point in the grid's coordinates.</param>
-    public void Show(DataGridCanvas grid, ColumnMenuViewModel vm, bool hasFilter, Point anchor)
+    /// <param name="viewAsMap">Draws the column as shapes; the menu closes first.</param>
+    public void Show(DataGridCanvas grid, ColumnMenuViewModel vm, bool hasFilter, Point anchor, Action viewAsMap)
     {
         _vm?.Dispose();
         _vm = null;
@@ -47,7 +48,7 @@ internal sealed class ColumnMenu
         var flyout = new Flyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft };
         flyout.Closed += OnClosed;
         _flyout = flyout;
-        flyout.Content = Build(grid, vm, hasFilter, flyout);
+        flyout.Content = Build(grid, vm, hasFilter, flyout, viewAsMap);
         flyout.ShowAt(grid, new FlyoutShowOptions { Position = anchor, Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft });
     }
 
@@ -74,7 +75,7 @@ internal sealed class ColumnMenu
         }
     }
 
-    private static Grid Build(FrameworkElement owner, ColumnMenuViewModel vm, bool hasFilter, Flyout flyout)
+    private static Grid Build(FrameworkElement owner, ColumnMenuViewModel vm, bool hasFilter, Flyout flyout, Action viewAsMap)
     {
         var canChange = vm.CanSort;
         var muted = Brush(owner, "SquillFg3Brush");
@@ -129,6 +130,12 @@ internal sealed class ColumnMenu
         ToolTipService.SetToolTip(apply, vm.BlockedReason);
         var clear = new Button { Content = UiText.Get("results.columnMenu.clearFilter"), Height = 28, MinHeight = 28, HorizontalAlignment = HorizontalAlignment.Left, Visibility = hasFilter ? Visibility.Visible : Visibility.Collapsed, IsEnabled = canChange };
         Grid.SetColumn(apply, 1);
+        var map = new Button { Content = UiText.Get("geometry.viewAsMap"), Height = 28, MinHeight = 28, HorizontalAlignment = HorizontalAlignment.Left };
+        map.Click += (_, _) =>
+        {
+            flyout.Hide();
+            viewAsMap();
+        };
         var footer = new Grid { ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition { Width = GridLength.Auto } }, Children = { clear, apply } };
 
         void SyncAll()
@@ -183,6 +190,7 @@ internal sealed class ColumnMenu
                 new RowDefinition { Height = new GridLength(1, GridUnitType.Star) },
                 new RowDefinition { Height = GridLength.Auto },
                 new RowDefinition { Height = GridLength.Auto },
+                new RowDefinition { Height = GridLength.Auto },
             },
         };
         Place(panel, titleRow, 0);
@@ -191,6 +199,7 @@ internal sealed class ColumnMenu
         Place(panel, scroller, 3);
         Place(panel, new Grid { Height = 18, Children = { hint, loading } }, 4);
         Place(panel, footer, 5);
+        Place(panel, map, 6);
 
         // Tunnelling, so Enter applies before a focused check box sees it; Space toggles a focused check box natively.
         panel.PreviewKeyDown += (_, e) => OnKey(e, vm, apply, flyout);

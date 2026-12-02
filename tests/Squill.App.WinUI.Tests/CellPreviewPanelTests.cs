@@ -60,4 +60,31 @@ public class CellPreviewPanelTests
             Assert.Contains(needle, text);
         Assert.DoesNotContain("Tokens.Brush(\"", text);
     }
+
+    [Fact]
+    public void Pane_offers_a_map_toggle_for_geojson_and_wkt_values()
+    {
+        var text = File.ReadAllText(Path.Combine("Xaml", "CellPreviewPanel.cs"));
+        foreach (var needle in new[] { "GeometryParser.LooksLikeGeometry", "geometry.viewMap", "_map.Attach(", "GeometryPreviewViewModel.CreateAsync" })
+            Assert.Contains(needle, text);
+    }
+
+    [Fact]
+    public void Geometry_canvas_builds_geometry_once_per_model_and_draws_under_a_transform()
+    {
+        var text = File.ReadAllText(Path.Combine("Xaml", "GeometryCanvas.cs"));
+        foreach (var needle in new[] { "CanvasControl", "BuildShapes(", "_shapes ??=", "CanvasFilledRegionDetermination.Alternate", "PointerWheelChanged", "StrokeContainsPoint", "FillContainsPoint", "GeoProjection.WebMercator", "DrawScaleBar", "SelectedFeature", "ZoomBy(" })
+            Assert.Contains(needle, text);
+        Assert.DoesNotContain("Application.Current.Resources[", text);
+    }
+
+    [Fact]
+    public void Geometry_viewer_has_fit_zoom_and_a_property_list_without_items_source()
+    {
+        var text = File.ReadAllText(Path.Combine("Xaml", "GeometryViewer.cs"));
+        foreach (var needle in new[] { "ResetViewCommand", "geometry.fit", "geometry.featureId", "SelectedFeature", "PostgisHint" })
+            Assert.Contains(needle, text);
+        Assert.DoesNotContain("ItemsSource", text);
+        Assert.Contains("geometry.viewAsMap", File.ReadAllText(Path.Combine("Xaml", "ColumnMenu.cs")));
+    }
 }

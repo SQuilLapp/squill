@@ -102,6 +102,9 @@ public sealed partial class QueryTabView : UserControl
     private RowTextFormat _lastCopyFormat = RowTextFormat.Csv;
     private ResultViewState? _viewState;
     private readonly ColumnMenu _columnMenu = new();
+    private readonly GeometryViewer _mapViewer = new();
+    private readonly TextBlock _mapTitle = new() { FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly Border _mapHost = new() { Visibility = Visibility.Collapsed, BorderThickness = new Thickness(0, 1, 0, 0) };
 
     /// <summary>Creates the view.</summary>
     public QueryTabView()
@@ -177,6 +180,16 @@ public sealed partial class QueryTabView : UserControl
         Grid.SetColumn(_preview, 2);
         body.Children.Add(previewSplitter);
         body.Children.Add(_preview);
+        var mapClose = new Button { Height = 26, MinHeight = 26, Content = UiText.Get("preview.close") };
+        mapClose.Click += (_, _) => CloseColumnMap();
+        Grid.SetColumn(mapClose, 1);
+        var mapHeader = new Grid { Margin = new Thickness(12, 6, 6, 6), ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition { Width = GridLength.Auto } }, Children = { _mapTitle, mapClose } };
+        Grid.SetRow(_mapViewer, 1);
+        _mapHost.Child = new Grid { RowDefinitions = { new RowDefinition { Height = GridLength.Auto }, new RowDefinition() }, Children = { mapHeader, _mapViewer } };
+        _mapHost.Background = Brush("SquillBgSurfaceBrush");
+        _mapHost.BorderBrush = Brush("SquillBorderSubtleBrush");
+        Grid.SetColumnSpan(_mapHost, 3);
+        body.Children.Add(_mapHost);
         Grid.SetColumnSpan(_busy, 3);
         body.Children.Add(_busy);
         _grid.BusyChanged += OnBusyChanged;
@@ -857,7 +870,27 @@ public sealed partial class QueryTabView : UserControl
         if (_viewState?.OpenColumnMenu(e.Column) is not { } menu)
             return;
         var hasFilter = _viewState.Filters.Any(c => c.Filter.Column == e.Column);
-        _columnMenu.Show(_grid.Canvas, menu, hasFilter, e.Anchor);
+        _columnMenu.Show(_grid.Canvas, menu, hasFilter, e.Anchor, () => _ = ShowColumnMapAsync(e.Column));
+    }
+
+    // The column's loaded values drawn as shapes over the grid, until the user closes it or another result arrives.
+    private async Task ShowColumnMapAsync(int column)
+    {
+        if (_result is not { DisplayGrid: { } grid } result || column < 0 || column >= grid.Columns.Count)
+            return;
+        _mapTitle.Text = grid.Columns[column].Name;
+        await result.ShowGeometryCommand.ExecuteAsync(column);
+        if (ReferenceEquals(result, _result))
+        {
+            _mapViewer.Attach(result.Geometry);
+            _mapHost.Visibility = Visibility.Visible;
+        }
+    }
+
+    private void CloseColumnMap()
+    {
+        _mapHost.Visibility = Visibility.Collapsed;
+        _mapViewer.Attach(null);
     }
 
     private void OnCopyRequested(CopyAsRequest request)
@@ -1018,6 +1051,7 @@ public sealed partial class QueryTabView : UserControl
         _grid.EditController = result?.EditController;
         _grid.DataSource = result?.DisplayGrid;
         _preview.Attach(result?.Preview);
+        CloseColumnMap();
         ShowFilterBar();
     }
 
