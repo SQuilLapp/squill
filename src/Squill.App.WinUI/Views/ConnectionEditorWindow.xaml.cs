@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Squill.App.WinUI.Services;
 using Squill.Core;
 using Squill.Platform.Profiles;
 using Squill.Presentation.Connections;
@@ -60,7 +61,8 @@ public sealed partial class ConnectionEditorWindow : Window
         BuildTiles();
         PlaceModal(owner);
 
-        Root.KeyboardAccelerators.Add(TestAccelerator());
+        TestChip.Content = KeymapInput.Display("connections.test");
+        new AcceleratorSet(Root).Add("connections.test", args => TestRequested(args));
         Root.ActualThemeChanged += (_, _) => Refresh();
         _list.PropertyChanged += OnListChanged;
         Closed += OnClosed;
@@ -94,16 +96,11 @@ public sealed partial class ConnectionEditorWindow : Window
         tile.Background = background;
     }
 
-    private KeyboardAccelerator TestAccelerator()
+    private void TestRequested(KeyboardAcceleratorInvokedEventArgs args)
     {
-        var accelerator = new KeyboardAccelerator { Key = VirtualKey.Enter, Modifiers = VirtualKeyModifiers.Control };
-        accelerator.Invoked += (_, args) =>
-        {
-            args.Handled = true;
-            if (_editor?.TestCommand.CanExecute(null) == true)
-                _editor.TestCommand.Execute(null);
-        };
-        return accelerator;
+        args.Handled = true;
+        if (_editor?.TestCommand.CanExecute(null) == true)
+            _editor.TestCommand.Execute(null);
     }
 
     private void OnClosed(object sender, WindowEventArgs args)

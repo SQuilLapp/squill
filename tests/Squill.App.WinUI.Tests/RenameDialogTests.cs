@@ -21,7 +21,7 @@ public class RenameDialogTests
     {
         Assert.Contains("RenameCommand", Read("SidebarView.xaml.cs"));
         Assert.Contains("rename.menu", Read("SidebarView.xaml.cs"));
-        Assert.Contains("VirtualKey.F6", Read("QueryTabView.cs"));
+        Assert.Contains("query.rename", Read("QueryTabView.cs"));
         Assert.Contains("RenameCommand", Read("QueryTabView.cs"));
         Assert.Contains("RenameColumnCommand", Read("TableDesignerView.xaml.cs"));
         Assert.Contains("ShowRenameAsync", Read("WinUiDialogService.cs"));

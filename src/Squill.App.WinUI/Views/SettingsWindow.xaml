@@ -115,6 +115,7 @@
       <RadioButton x:Name="NavAppearance" Style="{StaticResource NavItemStyle}" GroupName="Nav" Checked="OnNavChecked" />
       <RadioButton x:Name="NavEditor" Style="{StaticResource NavItemStyle}" GroupName="Nav" Checked="OnNavChecked" />
       <RadioButton x:Name="NavGrid" Style="{StaticResource NavItemStyle}" GroupName="Nav" Checked="OnNavChecked" />
+      <RadioButton x:Name="NavKeymap" Style="{StaticResource NavItemStyle}" GroupName="Nav" Checked="OnNavChecked" />
       <RadioButton x:Name="NavAdvanced" Style="{StaticResource NavItemStyle}" GroupName="Nav" Checked="OnNavChecked" />
     </StackPanel>
 
@@ -226,6 +227,18 @@
               <NumberBox x:Name="MaxRowsBox" Grid.Column="1" Width="180" VerticalAlignment="Center" Minimum="1000" Maximum="10000000" SmallChange="1000"
                          SpinButtonPlacementMode="Inline" ValueChanged="OnMaxRowsChanged" />
             </Grid>
+          </Border>
+        </StackPanel>
+
+        <StackPanel x:Name="PageKeymap" Spacing="12" Visibility="Collapsed">
+          <TextBlock Style="{StaticResource PageTitleStyle}" loc:Loc.Key="settings.keymap" />
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <TextBox x:Name="KeymapFilter" TextChanged="OnKeymapFilterChanged" />
+            <Button x:Name="KeymapResetAll" Grid.Column="1" Click="OnKeymapResetAll" loc:Loc.Key="keymap.resetAll" />
+          </Grid>
+          <TextBlock x:Name="KeymapReservedNote" Style="{StaticResource RowDescStyle}" Foreground="{ThemeResource SquillDangerBrush}" Visibility="Collapsed" loc:Loc.Key="keymap.reserved" />
+          <Border Style="{StaticResource CardStyle}">
+            <StackPanel x:Name="KeymapRows" Margin="20,10" />
           </Border>
         </StackPanel>
 

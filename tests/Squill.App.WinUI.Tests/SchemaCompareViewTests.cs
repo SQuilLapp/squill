@@ -48,7 +48,7 @@ public class SchemaCompareViewTests
 
         Assert.DoesNotContain("ItemsSource", code);
         Assert.Contains("vm.Groups", code);
-        Assert.Contains("VirtualKey.F7", code);
+        Assert.Contains("schema.nextDifference", code);
         Assert.Contains("ExecuteScriptCommand", code);
     }
 

@@ -8,9 +8,11 @@ using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Squill.App.WinUI.Services;
 using Squill.Core;
 using Squill.Presentation;
 using Squill.Presentation.Editing;
+using Squill.Presentation.Keymap;
 using Squill.Presentation.Localization;
 using Squill.Presentation.Results;
 using Windows.ApplicationModel.DataTransfer;
@@ -857,13 +859,15 @@ public sealed partial class DataGridCanvas : Grid
             return;
         }
 
-        if (ctrl && !shift && e.Key == VirtualKey.B)
+        var gesture = KeymapInput.From(e.Key);
+        bool Is(string actionId) => gesture is { } g && KeymapInput.Service.Matches(actionId, g, KeymapScope.Grid);
+        if (Is("grid.followForeignKey"))
         {
             ForeignKeyRequested?.Invoke(this, EventArgs.Empty);
             e.Handled = true;
             return; // the host may have switched the grid to another result: no scroll or repaint on the old layout
         }
-        else if (ctrl && shift && e.Key == VirtualKey.C)
+        else if (Is("grid.copyAgain"))
         {
             CopyAgainRequested?.Invoke(this, EventArgs.Empty);
         }
@@ -876,7 +880,7 @@ public sealed partial class DataGridCanvas : Grid
                 Clipboard.SetContent(package);
             }
         }
-        else if (_edit is { } edit && ApplyEditKey(edit, e.Key, ctrl, shift))
+        else if (_edit is { } edit && gesture is { } pressed && ApplyEditKey(edit, pressed))
         {
             // Handled below, like a navigation key.
         }
@@ -898,28 +902,22 @@ public sealed partial class DataGridCanvas : Grid
         }
     }
 
-    private bool ApplyEditKey(GridEditController edit, VirtualKey key, bool ctrl, bool shift)
+    private bool ApplyEditKey(GridEditController edit, Squill.Presentation.Keymap.KeyGesture gesture)
     {
-        switch (key)
-        {
-            case VirtualKey.F2:
-                return edit.Begin();
-            case VirtualKey.Delete when ctrl:
-                edit.DeleteSelectedRows();
-                return true;
-            case VirtualKey.Delete:
-                edit.ClearSelection();
-                return true;
-            case VirtualKey.Insert when ctrl:
-            case VirtualKey.N when ctrl && shift:
-                edit.AddRow();
-                return true;
-            case VirtualKey.V when ctrl:
-                _ = PasteAsync(edit);
-                return true;
-            default:
-                return false;
-        }
+        bool Is(string actionId) => KeymapInput.Service.Matches(actionId, gesture, KeymapScope.Grid);
+        if (Is("grid.editCell"))
+            return edit.Begin();
+        if (Is("grid.deleteRows"))
+            edit.DeleteSelectedRows();
+        else if (Is("grid.clearCells"))
+            edit.ClearSelection();
+        else if (Is("grid.addRow") || Is("grid.addRowAlt"))
+            edit.AddRow();
+        else if (gesture is { Modifiers: GestureModifiers.Ctrl, Key: "V" })
+            _ = PasteAsync(edit); // paste is a reserved gesture: the keymap cannot move it
+        else
+            return false;
+        return true;
     }
 
     private async Task PasteAsync(GridEditController edit)

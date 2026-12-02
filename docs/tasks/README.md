@@ -515,7 +515,7 @@ Depends on: <card ids, ranges allowed>
 | [P21-76](phase-21/P21-76-winui-role-management.md) | WinUI: user and role editor in the security view | P21-75 | done |
 | [P21-77](phase-21/P21-77-avalonia-role-management.md) | Avalonia: user and role editor in the security view | P21-75, P21-76 | done |
 | [P21-78](phase-21/P21-78-presentation-keymap.md) | Platform and Presentation: configurable keyboard shortcuts (keymap) | none | done |
-| [P21-79](phase-21/P21-79-winui-keymap.md) | WinUI: keys through the keymap and the Keymap settings page | P21-78 | todo |
+| [P21-79](phase-21/P21-79-winui-keymap.md) | WinUI: keys through the keymap and the Keymap settings page | P21-78 | done |
 | [P21-80](phase-21/P21-80-avalonia-keymap.md) | Avalonia: keys through the keymap and the Keymap settings page | P21-78, P21-79 | todo |
 | [P21-81](phase-21/P21-81-custom-themes-model.md) | Design system, Platform and Presentation: custom themes (token overrides) | none | todo |
 | [P21-82](phase-21/P21-82-winui-custom-themes.md) | WinUI: apply custom themes at runtime | P21-81 | todo |

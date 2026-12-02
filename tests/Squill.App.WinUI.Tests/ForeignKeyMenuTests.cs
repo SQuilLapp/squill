@@ -20,7 +20,7 @@ public class ForeignKeyMenuTests
     public void Grid_canvas_draws_the_key_glyph_and_raises_Ctrl_B()
     {
         var canvas = Read("DataGridCanvas.cs");
-        foreach (var text in new[] { "ForeignKeyColumns", "VirtualKey.B", "ForeignKeyRequested", "no scroll or repaint on the old layout" })
+        foreach (var text in new[] { "ForeignKeyColumns", "grid.followForeignKey", "ForeignKeyRequested", "no scroll or repaint on the old layout" })
             Assert.Contains(text, canvas);
     }
 }

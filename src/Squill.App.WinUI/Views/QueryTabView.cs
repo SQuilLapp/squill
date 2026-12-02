@@ -8,6 +8,8 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Squill.App.WinUI.Controls;
 using Squill.App.WinUI.Editors;
+using Squill.App.WinUI.Services;
+using Squill.Presentation.Keymap;
 using ConnectionEnvironment = Squill.Core.ConnectionEnvironment;
 using Squill.Core.Editing;
 using Squill.Core.Transactions;
@@ -147,20 +149,10 @@ public sealed partial class QueryTabView : UserControl
         _deleteRows.Click += (_, _) => _result?.EditController?.DeleteSelectedRows();
         _revertRows.Click += (_, _) => _result?.EditController?.RevertSelectedRows();
         _editBar.Child = BuildBanner();
-        var save = new KeyboardAccelerator { Key = VirtualKey.S, Modifiers = VirtualKeyModifiers.Control };
-        save.Invoked += (_, e) =>
-        {
-            _result?.Editor?.CommitCommand.Execute(null);
-            e.Handled = true;
-        };
-        results.KeyboardAccelerators.Add(save);
-        var find = new KeyboardAccelerator { Key = VirtualKey.F, Modifiers = VirtualKeyModifiers.Control };
-        find.Invoked += (_, e) =>
-        {
-            _filterBar.FocusSearch();
-            e.Handled = true;
-        };
-        results.KeyboardAccelerators.Add(find);
+        var resultKeys = new AcceleratorSet(results);
+        resultKeys.Add("script.save", () => _result?.Editor?.CommitCommand.Execute(null));
+        resultKeys.Add("grid.find", () => _filterBar.FocusSearch());
+        KeymapInput.Changed += (_, _) => RefreshHints();
         _grid.Canvas.ColumnMenuRequested += OnColumnMenuRequested;
         _grid.Canvas.BodyMenuRequested += OnBodyMenuRequested;
         _grid.Canvas.ForeignKeyRequested += (_, _) => OnForeignKeyKey();
@@ -368,17 +360,17 @@ public sealed partial class QueryTabView : UserControl
 
     private Border BuildToolbar()
     {
-        _run.Content = ButtonLabel(UiText.Get("editor.run"), UiText.Get("editor.runShortcut"), chip: false);
-        _script.Content = ButtonLabel(UiText.Get("editor.script"), UiText.Get("editor.scriptShortcut"), chip: true);
+        _run.Content = ButtonLabel(UiText.Get("editor.run"), "query.run", chip: false);
+        _script.Content = ButtonLabel(UiText.Get("editor.script"), "query.runAll", chip: true);
         _explain.Content = UiText.Get("plan.action.explain");
-        _analyze.Content = ButtonLabel(UiText.Get("plan.action.analyze"), UiText.Get("plan.analyzeShortcut"), chip: true);
+        _analyze.Content = ButtonLabel(UiText.Get("plan.action.analyze"), "query.analyze", chip: true);
         _format.Content = Icons.Create("SquillIconFormat", 14, Brush("SquillFg2Brush"));
         _historyToggle.Content = Icons.Create("SquillIconHistory", 14, Brush("SquillFg2Brush"));
-        ToolTipService.SetToolTip(_format, UiText.Get("menu.format"));
+        ToolTipService.SetToolTip(_format, FormatTip());
         ToolTipService.SetToolTip(_historyToggle, UiText.Get("editor.history"));
         _historyToggle.Click += (_, _) => ToggleSidePanel();
-        _txCommit.Content = TransactionLabel("SquillIconCheck", "SquillSuccessBrush", UiText.Get("tx.button.commit"), QueryTabViewModel.CommitShortcut);
-        _txRollback.Content = TransactionLabel("SquillIconUndo", "SquillDangerBrush", UiText.Get("tx.button.rollback"), QueryTabViewModel.RollbackShortcut);
+        _txCommit.Content = TransactionLabel("SquillIconCheck", "SquillSuccessBrush", UiText.Get("tx.button.commit"), "query.commit");
+        _txRollback.Content = TransactionLabel("SquillIconUndo", "SquillDangerBrush", UiText.Get("tx.button.rollback"), "query.rollback");
         ToolTipService.SetToolTip(_txCommit, UiText.Get("tx.tooltip.commit"));
         ToolTipService.SetToolTip(_txRollback, UiText.Get("tx.tooltip.rollback"));
         _pill.Child = _pillText;
@@ -396,19 +388,36 @@ public sealed partial class QueryTabView : UserControl
         return _toolbarBorder = new Border { Height = 38, Padding = new Thickness(8, 0, 8, 0), BorderThickness = new Thickness(0, 0, 0, 1), BorderBrush = Brush("SquillBorderSubtleBrush"), Background = Brush("SquillBgBaseBrush"), Child = row };
     }
 
-    private StackPanel ButtonLabel(string text, string hint, bool chip)
+    private readonly List<(FrameworkElement Element, string ActionId)> _hints = [];
+
+    private static string FormatTip() => $"{UiText.Get("menu.format")} ({KeymapInput.Display("query.format")})";
+
+    private void RefreshHints()
+    {
+        ToolTipService.SetToolTip(_format, FormatTip());
+        foreach (var (element, id) in _hints)
+        {
+            if (element is ContentControl chip)
+                chip.Content = KeymapInput.Display(id);
+            else if (element is TextBlock text)
+                text.Text = KeymapInput.Display(id);
+        }
+    }
+
+    private StackPanel ButtonLabel(string text, string actionId, bool chip)
     {
         var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
         panel.Children.Add(new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center });
         FrameworkElement hintElement = chip
-            ? new ContentControl { Content = hint, Style = Res("KeyboardChipStyle"), VerticalAlignment = VerticalAlignment.Center }
-            : new TextBlock { Text = hint, FontFamily = (Microsoft.UI.Xaml.Media.FontFamily)Application.Current.Resources["SquillFontMono"], FontSize = 11, Opacity = 0.7, VerticalAlignment = VerticalAlignment.Center };
+            ? new ContentControl { Content = KeymapInput.Display(actionId), Style = Res("KeyboardChipStyle"), VerticalAlignment = VerticalAlignment.Center }
+            : new TextBlock { Text = KeymapInput.Display(actionId), FontFamily = (Microsoft.UI.Xaml.Media.FontFamily)Application.Current.Resources["SquillFontMono"], FontSize = 11, Opacity = 0.7, VerticalAlignment = VerticalAlignment.Center };
         _chips.Add(hintElement);
+        _hints.Add((hintElement, actionId));
         panel.Children.Add(hintElement);
         return panel;
     }
 
-    private StackPanel TransactionLabel(string icon, string brush, string text, string hint)
+    private StackPanel TransactionLabel(string icon, string brush, string text, string actionId)
     {
         var glyph = Track(Icons.Create(icon, 14, Brush(brush)), brush);
         glyph.VerticalAlignment = VerticalAlignment.Center;
@@ -417,8 +426,9 @@ public sealed partial class QueryTabView : UserControl
         var label = new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center };
         _txLabels.Add(label);
         panel.Children.Add(label);
-        var chip = new ContentControl { Content = hint, Style = Res("KeyboardChipStyle"), VerticalAlignment = VerticalAlignment.Center };
+        var chip = new ContentControl { Content = KeymapInput.Display(actionId), Style = Res("KeyboardChipStyle"), VerticalAlignment = VerticalAlignment.Center };
         _txChips.Add(chip);
+        _hints.Add((chip, actionId));
         panel.Children.Add(chip);
         return panel;
     }
@@ -690,58 +700,30 @@ public sealed partial class QueryTabView : UserControl
 
     private void OnEditorPreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (_tab is null || e.Key is not (VirtualKey.Enter or VirtualKey.F5 or VirtualKey.F12 or VirtualKey.F11 or VirtualKey.F7 or VirtualKey.F6 or VirtualKey.B or VirtualKey.Escape))
+        if (_tab is null)
             return;
-        var down = Windows.UI.Core.CoreVirtualKeyStates.Down;
-        var ctrl = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(down);
-        var shift = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Shift).HasFlag(down);
-        var alt = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Menu).HasFlag(down);
         if (e.Key == VirtualKey.Escape)
         {
             _tab.ClearHighlightsCommand.Execute(null); // not handled: the editor still closes its own popups
             return;
         }
 
-        if (e.Key == VirtualKey.F12 && !ctrl && !alt)
-        {
-            (shift ? _tab.FindUsagesCommand : _tab.GoToDefinitionCommand).Execute(null);
-            e.Handled = true;
-            return;
-        }
-
-        if (e.Key == VirtualKey.F11 && !ctrl && !alt)
-        {
-            (shift ? _tab.ShowBookmarksCommand : _tab.ToggleBookmarkCommand).Execute(null);
-            e.Handled = true;
-            return;
-        }
-
-        if (e.Key == VirtualKey.F7 && alt && !ctrl && !shift)
-        {
+        bool Is(string actionId) => KeymapInput.Matches(actionId, e, KeymapScope.Editor);
+        if (Is("query.goToDefinition"))
+            _tab.GoToDefinitionCommand.Execute(null);
+        else if (Is("query.findUsages") || Is("query.findUsagesAlt"))
             _tab.FindUsagesCommand.Execute(null);
-            e.Handled = true;
-            return;
-        }
-
-        if (e.Key == VirtualKey.B && ctrl && shift && !alt)
-        {
+        else if (Is("query.toggleBookmark"))
+            _tab.ToggleBookmarkCommand.Execute(null);
+        else if (Is("query.bookmarks"))
+            _tab.ShowBookmarksCommand.Execute(null);
+        else if (Is("query.goToDefinitionInDesigner"))
             _tab.GoToDefinitionInDesignerCommand.Execute(null);
-            e.Handled = true;
-            return;
-        }
-
-        if (e.Key == VirtualKey.F6 && shift && !ctrl && !alt)
-        {
+        else if (Is("query.rename"))
             _tab.RenameCommand.Execute(null);
-            e.Handled = true;
-            return;
-        }
-
-        if (e.Key is VirtualKey.B or VirtualKey.F7 or VirtualKey.F12 or VirtualKey.F6)
-            return;
-        if (e.Key == VirtualKey.F5 || ctrl && !shift)
+        else if (Is("query.run") || Is("query.runAlt"))
             _tab.RunCommand.Execute(null);
-        else if (ctrl)
+        else if (Is("query.runAll"))
             _tab.RunAllCommand.Execute(null);
         else
             return;

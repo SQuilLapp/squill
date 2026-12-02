@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Squill.App.WinUI.Controls;
 using Squill.App.WinUI.Services;
+using Squill.Presentation.Keymap;
 using Squill.App.WinUI.Views;
 using Squill.Platform.Settings;
 using Squill.Presentation;
@@ -36,6 +37,7 @@ public sealed partial class MainWindow : Window
     private IDialogService? _dialogs;
     private SettingsWindow? _settingsWindow;
     private Splitter? _sidebarSplitter;
+    private readonly AcceleratorSet _accelerators;
     private bool _syncing;
     private bool _closeConfirmed;
     private bool _askingToClose;
@@ -44,6 +46,8 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        _accelerators = new AcceleratorSet(Root);
+        RegisterAccelerators();
         InitializeChrome();
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "squill.ico"));
         AppWindow.Closing += OnAppWindowClosing;
@@ -82,7 +86,10 @@ public sealed partial class MainWindow : Window
         _settings = services.Settings;
         _services = services;
         _dataDirectory = dataDirectory;
-        Root.KeyboardAccelerators.Add(SettingsAccelerator());
+        KeymapInput.Service = services.Keymap;
+        KeymapInput.Changed += (_, _) => RefreshHints();
+        _ = services.Keymap.LoadAsync(CancellationToken.None);
+        _accelerators.Add("app.settings", () => OnSettingsClicked(null!, null!));
         services.Settings.ThemeChanged += (_, _) => ApplyTheme(services.Settings.Theme);
         services.Settings.LoadCommand.Execute(null);
         var loading = services.Workspace.ConnectionList.LoadCommand.ExecuteAsync(null);
@@ -104,12 +111,22 @@ public sealed partial class MainWindow : Window
 
     private WorkspaceViewModel Workspace => _workspace!;
 
-    // XAML has no name for the comma key, so Ctrl+, is built from its virtual-key code (VK_OEM_COMMA).
-    private KeyboardAccelerator SettingsAccelerator()
+    // Every window shortcut is read from the keymap and rebuilt when the user changes it.
+    private void RegisterAccelerators()
     {
-        var accelerator = new KeyboardAccelerator { Key = (VirtualKey)188, Modifiers = VirtualKeyModifiers.Control };
-        accelerator.Invoked += (_, args) => Accelerate(args, () => OnSettingsClicked(null!, null!));
-        return accelerator;
+        _accelerators.Add("query.run", a => OnRunAccelerator(null!, a));
+        _accelerators.Add("query.runAlt", a => OnRunAccelerator(null!, a));
+        _accelerators.Add("query.cancel", a => OnCancelAccelerator(null!, a));
+        _accelerators.Add("query.format", a => OnFormatAccelerator(null!, a));
+        _accelerators.Add("workspace.newTab", a => OnNewTabAccelerator(null!, a));
+        _accelerators.Add("workspace.closeTab", a => OnCloseTabAccelerator(null!, a));
+        _accelerators.Add("script.save", a => OnApplyDesignerAccelerator(null!, a));
+        _accelerators.Add("script.saveAs", a => OnSaveAsAccelerator(null!, a));
+        _accelerators.Add("script.open", a => OnOpenScriptAccelerator(null!, a));
+        _accelerators.Add("query.explain", a => OnExplainAccelerator(null!, a));
+        _accelerators.Add("query.analyze", a => OnAnalyzeAccelerator(null!, a));
+        _accelerators.Add("query.commit", a => OnCommitAccelerator(null!, a));
+        _accelerators.Add("query.rollback", a => OnRollbackAccelerator(null!, a));
     }
 
     private void OnSettingsClicked(object sender, RoutedEventArgs e)
@@ -120,7 +137,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        var window = new SettingsWindow(this, _settings!, _dataDirectory!, _services!.Updates);
+        var window = new SettingsWindow(this, _settings!, _dataDirectory!, _services!.Updates, new KeymapViewModel(_services.Keymap));
         _settingsWindow = window;
         window.Closed += (_, _) => _settingsWindow = null;
         window.Activate();

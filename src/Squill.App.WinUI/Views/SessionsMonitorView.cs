@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
+using Squill.App.WinUI.Services;
 using Squill.Presentation.Activity;
 using Squill.Presentation.Localization;
 using Windows.Foundation;
@@ -99,9 +100,10 @@ public sealed partial class SessionsMonitorView : UserControl
         Content = BuildLayout();
         ActualThemeChanged += (_, _) => Paint();
         Loaded += (_, _) => Paint();
-        AddAccelerator(VirtualKey.P, VirtualKeyModifiers.None, TogglePause, typing: false);
-        AddAccelerator(VirtualKey.F, VirtualKeyModifiers.Control, () => _filter.Focus(FocusState.Keyboard), typing: true);
-        AddAccelerator(VirtualKey.Delete, VirtualKeyModifiers.None, () => Run(_vm?.TerminateSessionCommand), typing: false);
+        _keys = new AcceleratorSet(this);
+        AddAccelerator("monitor.pause", TogglePause, typing: false);
+        AddAccelerator("grid.find", () => _filter.Focus(FocusState.Keyboard), typing: true);
+        AddAccelerator("monitor.terminate", () => Run(_vm?.TerminateSessionCommand), typing: false);
         _pause.Click += (_, _) => TogglePause();
         _filter.TextChanged += (_, _) => { if (_vm is { } vm && vm.FilterText != _filter.Text) vm.FilterText = _filter.Text; };
         _hideSystem.Click += (_, _) => { if (_vm is { } vm) vm.HideSystem = _hideSystem.IsChecked == true; };
@@ -147,18 +149,16 @@ public sealed partial class SessionsMonitorView : UserControl
     }
 
     // A letter or Delete accelerator must not steal the keys of a text box that has the focus.
-    private void AddAccelerator(VirtualKey key, VirtualKeyModifiers modifiers, Action action, bool typing)
-    {
-        var accelerator = new KeyboardAccelerator { Key = key, Modifiers = modifiers };
-        accelerator.Invoked += (_, args) =>
+    private readonly AcceleratorSet _keys;
+
+    private void AddAccelerator(string actionId, Action action, bool typing) =>
+        _keys.Add(actionId, args =>
         {
             if (_vm is null || (!typing && FocusManager.GetFocusedElement(XamlRoot) is TextBox))
                 return;
             action();
             args.Handled = true;
-        };
-        KeyboardAccelerators.Add(accelerator);
-    }
+        });
 
     private Brush Brush(string key) => Tokens.Brush(this, key);
 

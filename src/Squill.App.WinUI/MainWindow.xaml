@@ -4,21 +4,6 @@
         xmlns:v="using:Squill.App.WinUI.Views"
         Title="SQuilL">
   <Grid x:Name="Root" Background="{ThemeResource SquillBgBaseBrush}" KeyboardAcceleratorPlacementMode="Hidden">
-    <Grid.KeyboardAccelerators>
-      <KeyboardAccelerator Key="F5" Invoked="OnRunAccelerator" />
-      <KeyboardAccelerator Key="Enter" Modifiers="Control" Invoked="OnRunAccelerator" />
-      <KeyboardAccelerator Key="Escape" Invoked="OnCancelAccelerator" />
-      <KeyboardAccelerator Key="F" Modifiers="Control,Shift" Invoked="OnFormatAccelerator" />
-      <KeyboardAccelerator Key="T" Modifiers="Control" Invoked="OnNewTabAccelerator" />
-      <KeyboardAccelerator Key="W" Modifiers="Control" Invoked="OnCloseTabAccelerator" />
-      <KeyboardAccelerator Key="S" Modifiers="Control" Invoked="OnApplyDesignerAccelerator" />
-      <KeyboardAccelerator Key="S" Modifiers="Control,Shift" Invoked="OnSaveAsAccelerator" />
-      <KeyboardAccelerator Key="O" Modifiers="Control" Invoked="OnOpenScriptAccelerator" />
-      <KeyboardAccelerator Key="E" Modifiers="Control" Invoked="OnExplainAccelerator" />
-      <KeyboardAccelerator Key="E" Modifiers="Control,Shift" Invoked="OnAnalyzeAccelerator" />
-      <KeyboardAccelerator Key="C" Modifiers="Control,Menu" Invoked="OnCommitAccelerator" />
-      <KeyboardAccelerator Key="Z" Modifiers="Control,Menu" Invoked="OnRollbackAccelerator" />
-    </Grid.KeyboardAccelerators>
     <Grid.RowDefinitions>
       <RowDefinition Height="41" />
       <RowDefinition Height="Auto" />

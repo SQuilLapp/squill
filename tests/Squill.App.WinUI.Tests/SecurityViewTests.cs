@@ -52,7 +52,7 @@ public class SecurityViewTests
         Assert.Contains("vm.ToggleCell(", code);
         Assert.Contains("vm.ToggleRow(", code);
         Assert.Contains("VirtualKey.Space", code);
-        Assert.Contains("VirtualKey.S, Modifiers = VirtualKeyModifiers.Control", code);
+        Assert.Contains("\"script.save\"", code);
         Assert.Contains("ApplyCommand", code);
         Assert.Contains("AutomationProperties.SetName(wrap", code);
     }

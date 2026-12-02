@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Squill.App.WinUI.Controls;
 using Squill.App.WinUI.Editors;
+using Squill.App.WinUI.Services;
 using Squill.Core;
 using Squill.Core.Schema.Compare;
 using Squill.Presentation.Compare;
@@ -86,10 +87,11 @@ public sealed partial class SchemaCompareView : UserControl
         VerticalContentAlignment = VerticalAlignment.Stretch;
         Content = BuildLayout();
         ActualThemeChanged += (_, _) => Paint();
-        AddAccelerator(VirtualKey.F7, VirtualKeyModifiers.None, vm => vm.NextDifferenceCommand);
-        AddAccelerator(VirtualKey.F7, VirtualKeyModifiers.Shift, vm => vm.PreviousDifferenceCommand);
-        AddAccelerator(VirtualKey.S, VirtualKeyModifiers.Control, vm => vm.SaveAsCommand);
-        AddAccelerator(VirtualKey.Enter, VirtualKeyModifiers.Control, vm => vm.ExecuteScriptCommand);
+        _keys = new AcceleratorSet(this);
+        AddAccelerator("schema.nextDifference", vm => vm.NextDifferenceCommand);
+        AddAccelerator("schema.previousDifference", vm => vm.PreviousDifferenceCommand);
+        AddAccelerator("script.save", vm => vm.SaveAsCommand);
+        AddAccelerator("query.run", vm => vm.ExecuteScriptCommand);
         _sources.SelectionChanged += (_, _) =>
         {
             if (!_syncing && _vm is { } vm && _sources.SelectedIndex >= 0 && _sources.SelectedIndex < vm.Sources.Count)
@@ -164,19 +166,17 @@ public sealed partial class SchemaCompareView : UserControl
                 Run(command(vm));
         };
 
-    private void AddAccelerator(VirtualKey key, VirtualKeyModifiers modifiers, Func<SchemaCompareViewModel, ICommand> command)
-    {
-        var accelerator = new KeyboardAccelerator { Key = key, Modifiers = modifiers };
-        accelerator.Invoked += (_, args) =>
+    private readonly AcceleratorSet _keys;
+
+    private void AddAccelerator(string actionId, Func<SchemaCompareViewModel, ICommand> command) =>
+        _keys.Add(actionId, args =>
         {
             if (_vm is { } vm)
             {
                 Run(command(vm));
                 args.Handled = true;
             }
-        };
-        KeyboardAccelerators.Add(accelerator);
-    }
+        });
 
     private Brush Brush(string key) => Tokens.Brush(this, key);
 

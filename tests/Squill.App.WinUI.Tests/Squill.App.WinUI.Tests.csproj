@@ -13,6 +13,7 @@
     <Compile Include="..\..\src\Squill.App.WinUI\Controls\GridEditGeometry.cs" Link="GridEditGeometry.cs" />
     <Compile Include="..\..\src\Squill.App.WinUI\Controls\ErDiagramGeometry.cs" Link="ErDiagramGeometry.cs" />
     <Compile Include="..\..\src\Squill.App.WinUI\CrashLog.cs" Link="CrashLog.cs" />
+    <Compile Include="..\..\src\Squill.App.WinUI\Services\KeyCodes.cs" Link="KeyCodes.cs" />
     <Compile Include="..\..\src\Squill.App.WinUI\Views\EditBarFormat.cs" Link="EditBarFormat.cs" />
     <Compile Include="..\..\src\Squill.App.WinUI\Views\ChromeFormat.cs" Link="ChromeFormat.cs" />
     <Compile Include="..\..\src\Squill.App.WinUI\Views\SessionsFormat.cs" Link="SessionsFormat.cs" />

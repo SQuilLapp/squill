@@ -17,6 +17,9 @@ public sealed class PaletteActionRegistry
     /// <summary>Gets or sets a source of rows computed from the typed term (the bookmarks of the active script); its rows join the matching actions.</summary>
     public Func<string, IReadOnlyList<PaletteItem>>? ExtraItems { get; set; }
 
+    /// <summary>Gets or sets the head's lookup of the current shortcut of an action id (the keymap); <see langword="null"/> keeps each action's own <see cref="PaletteAction.Shortcut"/>.</summary>
+    public Func<string, string?>? ShortcutOf { get; set; }
+
     /// <summary>Registers an action.</summary>
     /// <param name="action">The action to add.</param>
     /// <exception cref="ArgumentException">An action with the same id is already registered.</exception>
@@ -48,7 +51,7 @@ public sealed class PaletteActionRegistry
             // A title match always outranks a category-only match.
             var score = byTitle is { } t ? 1000 + t.Score : byCategory!.Score;
             found.Add(new PaletteItem(
-                PaletteItemKind.Action, title, category, null, null, action.Shortcut, action.IconKey,
+                PaletteItemKind.Action, title, category, null, null, ShortcutOf?.Invoke(action.Id) ?? action.Shortcut, action.IconKey,
                 byTitle?.Ranges ?? [], enabled, score,
                 (_, ct) => enabled && action.CanRun() ? run(ct) : ValueTask.CompletedTask));
         }

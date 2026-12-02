@@ -4,9 +4,11 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
+using Squill.App.WinUI.Services;
 using Squill.Core;
 using Squill.Presentation.Connections;
 using Squill.Presentation.Explorer;
+using Squill.Presentation.Keymap;
 using Squill.Presentation.Localization;
 using Squill.Presentation.Panels;
 using Squill.Presentation.Workspace;
@@ -104,7 +106,7 @@ public sealed partial class SidebarView : UserControl
                 _model = [.. native.Where(n => !descendants.Contains(n))];
                 SyncSelection();
             });
-        if (e.Key == VirtualKey.Delete && explorer.DropSelectedTablesCommand.CanExecute(null))
+        if (KeymapInput.Matches("explorer.dropTables", e, KeymapScope.Explorer) && explorer.DropSelectedTablesCommand.CanExecute(null))
         {
             explorer.DropSelectedTablesCommand.Execute(null);
             e.Handled = true;

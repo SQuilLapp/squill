@@ -11,6 +11,18 @@ public enum KeymapScope
 
     /// <summary>While a result grid has the focus.</summary>
     Grid,
+
+    /// <summary>While the table designer has the focus.</summary>
+    Designer,
+
+    /// <summary>While the database explorer tree has the focus.</summary>
+    Explorer,
+
+    /// <summary>While the sessions monitor is shown.</summary>
+    Monitor,
+
+    /// <summary>While a schema comparison is shown.</summary>
+    Compare,
 }
 
 /// <summary>An action that has a keyboard shortcut.</summary>

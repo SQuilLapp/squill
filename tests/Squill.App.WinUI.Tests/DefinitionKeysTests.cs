@@ -10,7 +10,7 @@ public class DefinitionKeysTests
     public void Query_tab_binds_the_definition_and_usage_keys()
     {
         var code = Read("QueryTabView.cs");
-        foreach (var text in new[] { "VirtualKey.F12", "VirtualKey.F7", "VirtualKey.B", "VirtualKey.Escape", "VirtualKey.Menu", "GoToDefinitionCommand", "GoToDefinitionInDesignerCommand", "FindUsagesCommand", "ClearHighlightsCommand", "DefinitionRequested" })
+        foreach (var text in new[] { "query.goToDefinition", "query.findUsages", "query.findUsagesAlt", "query.goToDefinitionInDesigner", "VirtualKey.Escape", "GoToDefinitionCommand", "GoToDefinitionInDesignerCommand", "FindUsagesCommand", "ClearHighlightsCommand", "DefinitionRequested" })
             Assert.Contains(text, code);
     }
 

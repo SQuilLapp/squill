@@ -7,6 +7,8 @@ using Microsoft.UI.Xaml.Media;
 using Squill.Core;
 using Squill.Core.Design;
 using Squill.App.WinUI.Editors;
+using Squill.App.WinUI.Services;
+using Squill.Presentation.Keymap;
 using Squill.Presentation.Designer;
 using Squill.Presentation.Editor;
 using Squill.Presentation.Localization;
@@ -25,6 +27,8 @@ public sealed partial class TableDesignerView : UserControl
     public TableDesignerView()
     {
         InitializeComponent();
+        AddColumnChip.Content = KeymapInput.Display("designer.addColumn");
+        KeymapInput.Changed += (_, _) => AddColumnChip.Content = KeymapInput.Display("designer.addColumn");
         var editor = (IEditorControl)_script;
         editor.IsReadOnly = true;
         ScriptHost.Child = editor.Control;
@@ -158,33 +162,25 @@ public sealed partial class TableDesignerView : UserControl
     {
         if (_viewModel is not { } vm)
             return;
-        var alt = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Menu).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
-        var ctrl = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
-        switch (e.Key)
+        bool Is(string actionId) => KeymapInput.Matches(actionId, e, KeymapScope.Designer);
+        if (Is("designer.addColumn"))
+            vm.AddColumnCommand.Execute(null);
+        else if (Is("designer.moveColumnUp") && vm.SelectedColumn is { } up)
+            vm.MoveColumnUpCommand.Execute(up);
+        else if (Is("designer.moveColumnDown") && vm.SelectedColumn is { } down)
+            vm.MoveColumnDownCommand.Execute(down);
+        else if (Is("designer.renameColumn") && vm.SelectedColumn is { } renamed)
+            vm.RenameColumnCommand.Execute(renamed);
+        else if (Is("designer.editName") && vm.SelectedColumn is { } selected && ColumnRows.ContainerFromItem(selected) is DependencyObject container)
         {
-            case VirtualKey.Insert when ctrl:
-                vm.AddColumnCommand.Execute(null);
-                break;
-            case VirtualKey.Up when alt && vm.SelectedColumn is { } up:
-                vm.MoveColumnUpCommand.Execute(up);
-                break;
-            case VirtualKey.Down when alt && vm.SelectedColumn is { } down:
-                vm.MoveColumnDownCommand.Execute(down);
-                break;
-            case VirtualKey.F6 when InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Shift).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down) && vm.SelectedColumn is { } renamed:
-                vm.RenameColumnCommand.Execute(renamed);
-                break;
-            case VirtualKey.F2 when vm.SelectedColumn is { } selected && ColumnRows.ContainerFromItem(selected) is DependencyObject container:
-                if (FirstTextBox(container) is { } box)
-                {
-                    box.Focus(FocusState.Keyboard);
-                    box.SelectAll();
-                }
-
-                break;
-            default:
-                return;
+            if (FirstTextBox(container) is { } box)
+            {
+                box.Focus(FocusState.Keyboard);
+                box.SelectAll();
+            }
         }
+        else
+            return;
 
         e.Handled = true;
     }

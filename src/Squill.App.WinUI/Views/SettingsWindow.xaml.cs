@@ -2,8 +2,10 @@ using System.ComponentModel;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Squill.App.WinUI.Services;
 using Squill.Core;
 using Squill.Platform.Settings;
+using Squill.Presentation.Keymap;
 using Squill.Presentation.Localization;
 using Squill.Presentation.Settings;
 using Squill.Presentation.Updates;
@@ -21,6 +23,8 @@ public sealed partial class SettingsWindow : Window
     private readonly SettingsViewModel _settings;
     private readonly string _dataDirectory;
     private readonly UpdateViewModel _updates;
+    private readonly KeymapViewModel _keymap;
+    private TaskCompletionSource<KeyGesture?>? _capture;
     private bool _loading;
 
     /// <summary>Creates the window bound to the settings.</summary>
@@ -28,13 +32,20 @@ public sealed partial class SettingsWindow : Window
     /// <param name="settings">The settings to show and edit.</param>
     /// <param name="dataDirectory">The directory holding profiles, settings and history, shown on the Advanced page.</param>
     /// <param name="updates">The update flow behind the status line and the check button.</param>
-    public SettingsWindow(Window owner, SettingsViewModel settings, string dataDirectory, UpdateViewModel updates)
+    /// <param name="keymap">The keyboard shortcuts page's view-model.</param>
+    public SettingsWindow(Window owner, SettingsViewModel settings, string dataDirectory, UpdateViewModel updates, KeymapViewModel keymap)
     {
         InitializeComponent();
         _owner = owner;
         _settings = settings;
         _dataDirectory = dataDirectory;
         _updates = updates;
+        _keymap = keymap;
+        keymap.CaptureGesture = CaptureAsync;
+        keymap.Refresh();
+        KeymapFilter.PlaceholderText = UiText.Get("keymap.filter");
+        BuildKeymapRows();
+        Root.PreviewKeyDown += OnCapturePreviewKeyDown;
         CaptionBar.Follow(this, Root, ((FrameworkElement)owner.Content));
         Title = UiText.Get("settings.title");
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "squill.ico"));
@@ -118,6 +129,7 @@ public sealed partial class SettingsWindow : Window
         Nav(NavAppearance, "SquillIconView", "settings.appearance");
         Nav(NavEditor, "SquillIconSnippets", "settings.editor");
         Nav(NavGrid, "SquillIconTable", "settings.grid");
+        Nav(NavKeymap, "SquillIconSettings", "settings.keymap");
         Nav(NavAdvanced, "SquillIconSettings", "settings.advanced");
     }
 
@@ -141,7 +153,92 @@ public sealed partial class SettingsWindow : Window
         PageAppearance.Visibility = Show(nav == NavAppearance);
         PageEditor.Visibility = Show(nav == NavEditor);
         PageGrid.Visibility = Show(nav == NavGrid);
+        PageKeymap.Visibility = Show(nav == NavKeymap);
         PageAdvanced.Visibility = Show(nav == NavAdvanced);
+    }
+
+    private Task<KeyGesture?> CaptureAsync(CancellationToken ct)
+    {
+        _capture?.TrySetResult(null);
+        var source = _capture = new TaskCompletionSource<KeyGesture?>();
+        ct.Register(() => source.TrySetResult(null));
+        return source.Task;
+    }
+
+    // While a row records, every key goes to the capture: Esc cancels, a modifier alone keeps waiting, any other key is the new gesture.
+    private void OnCapturePreviewKeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
+    {
+        if (_capture is not { } capture)
+            return;
+        e.Handled = true;
+        if (e.Key == VirtualKey.Escape)
+            capture.TrySetResult(null);
+        else if (KeymapInput.From(e.Key) is { } gesture)
+            capture.TrySetResult(gesture);
+    }
+
+    private void OnKeymapFilterChanged(object sender, TextChangedEventArgs e)
+    {
+        _keymap.Filter = KeymapFilter.Text;
+        BuildKeymapRows();
+    }
+
+    private async void OnKeymapResetAll(object sender, RoutedEventArgs e)
+    {
+        await _keymap.ResetAllCommand.ExecuteAsync(null);
+        KeymapReservedNote.Visibility = Visibility.Collapsed;
+        BuildKeymapRows();
+    }
+
+    // Built in code, never through a bound item list: the template path is not AOT-safe in this head.
+    private void BuildKeymapRows()
+    {
+        KeymapRows.Children.Clear();
+        foreach (var row in _keymap.Rows)
+        {
+            var line = new Grid { MinHeight = 48, ColumnSpacing = 12 };
+            line.ColumnDefinitions.Add(new Microsoft.UI.Xaml.Controls.ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            line.ColumnDefinitions.Add(new Microsoft.UI.Xaml.Controls.ColumnDefinition { Width = new GridLength(190) });
+            line.ColumnDefinitions.Add(new Microsoft.UI.Xaml.Controls.ColumnDefinition { Width = new GridLength(110) });
+            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            var title = new TextBlock { Text = row.Title };
+            title.Foreground = Tokens.Brush(Root, "SquillFgBrush");
+            text.Children.Add(title);
+            if (row.HasConflict)
+            {
+                var warning = new TextBlock { Text = UiText.Format("keymap.conflict", string.Join(", ", row.ConflictsWith)), FontSize = 12 };
+                warning.Foreground = Tokens.Brush(Root, "SquillWarningBrush");
+                text.Children.Add(warning);
+            }
+            var record = new Button
+            {
+                Content = row.Shortcut,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Center,
+                FontWeight = row.IsCustom ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal,
+            };
+            AutomationProperties.SetName(record, $"{row.Title}: {row.Shortcut}");
+            record.Click += async (_, _) =>
+            {
+                record.Content = UiText.Get("keymap.recording");
+                await _keymap.RecordCommand.ExecuteAsync(row);
+                _capture = null;
+                KeymapReservedNote.Visibility = Show(_keymap.ReservedRejected);
+                BuildKeymapRows();
+            };
+            var reset = new Button { Content = UiText.Get("keymap.reset"), VerticalAlignment = VerticalAlignment.Center, Visibility = Show(row.IsCustom) };
+            reset.Click += async (_, _) =>
+            {
+                await _keymap.ResetCommand.ExecuteAsync(row);
+                BuildKeymapRows();
+            };
+            Grid.SetColumn(record, 1);
+            Grid.SetColumn(reset, 2);
+            line.Children.Add(text);
+            line.Children.Add(record);
+            line.Children.Add(reset);
+            KeymapRows.Children.Add(line);
+        }
     }
 
     private void OnThemeChecked(object sender, RoutedEventArgs e)

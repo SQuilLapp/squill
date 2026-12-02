@@ -59,6 +59,13 @@ public sealed class KeymapTests
             ["query.commit"] = "Ctrl+Alt+C", ["query.rollback"] = "Ctrl+Alt+Z",
             ["query.toggleBookmark"] = "F11", ["query.bookmarks"] = "Shift+F11",
             ["grid.find"] = "Ctrl+F", ["grid.followForeignKey"] = "Ctrl+B", ["designer.addColumn"] = "Ctrl+Insert", ["connections.test"] = "Ctrl+Enter",
+            ["query.goToDefinition"] = "F12", ["query.findUsages"] = "Shift+F12", ["query.findUsagesAlt"] = "Alt+F7",
+            ["query.goToDefinitionInDesigner"] = "Ctrl+Shift+B", ["query.rename"] = "Shift+F6",
+            ["grid.copyAgain"] = "Ctrl+Shift+C", ["grid.editCell"] = "F2", ["grid.clearCells"] = "Delete", ["grid.deleteRows"] = "Ctrl+Delete",
+            ["grid.addRow"] = "Ctrl+Insert", ["grid.addRowAlt"] = "Ctrl+Shift+N",
+            ["designer.renameColumn"] = "Shift+F6", ["designer.editName"] = "F2", ["designer.moveColumnUp"] = "Alt+Up", ["designer.moveColumnDown"] = "Alt+Down",
+            ["schema.nextDifference"] = "F7", ["schema.previousDifference"] = "Shift+F7",
+            ["monitor.pause"] = "P", ["monitor.terminate"] = "Delete", ["explorer.dropTables"] = "Delete",
         };
         Assert.Equal(expected.Count, KeymapService.Defaults.Count);
         foreach (var (id, text) in expected)

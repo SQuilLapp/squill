@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Squill.App.WinUI.Services;
 using Squill.Core;
 using Squill.Core.Security;
 using Squill.Presentation.Localization;
@@ -72,15 +73,13 @@ public sealed partial class SecurityView : UserControl
         Content = BuildLayout();
         ActualThemeChanged += (_, _) => Paint();
         Loaded += (_, _) => Paint();
-        var save = new KeyboardAccelerator { Key = VirtualKey.S, Modifiers = VirtualKeyModifiers.Control };
-        save.Invoked += (_, args) =>
+        new AcceleratorSet(this).Add("script.save", args =>
         {
             if (_vm is null)
                 return;
             Run(_vm.ApplyCommand);
             args.Handled = true;
-        };
-        KeyboardAccelerators.Add(save);
+        });
         _roleFilter.TextChanged += (_, _) => { if (_vm is { } vm && vm.RoleFilter != _roleFilter.Text) vm.RoleFilter = _roleFilter.Text; };
         _showInherited.Click += (_, _) => { if (_vm is { } vm) vm.ShowInherited = _showInherited.IsChecked == true; };
         _schemas.Flyout.Opening += (_, _) => BuildSchemaFlyout();

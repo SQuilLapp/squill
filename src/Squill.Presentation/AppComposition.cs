@@ -49,6 +49,7 @@ public interface IPlatformServices
 /// <param name="RunKind">How this start relates to the previous one (first run, updated, downgraded or same).</param>
 /// <param name="Updates">The update flow shared by the banner, the dialog and the About view.</param>
 /// <param name="About">The About dialog's view-model.</param>
+/// <param name="Keymap">The keyboard shortcuts of every action, with the user's overrides.</param>
 public sealed record AppServices(
     WorkspaceViewModel Workspace,
     HistoryViewModel History,
@@ -57,7 +58,8 @@ public sealed record AppServices(
     SettingsViewModel Settings,
     RunKind RunKind,
     UpdateViewModel Updates,
-    AboutViewModel About);
+    AboutViewModel About,
+    Squill.Presentation.Keymap.KeymapService Keymap);
 
 /// <summary>Builds the object graph shared by all heads.</summary>
 public static class AppComposition
@@ -120,6 +122,7 @@ public static class AppComposition
             new SettingsViewModel(settings),
             runKind,
             updates,
-            new AboutViewModel(updates, paths.DataDirectory, runKind, previousVersion, currentVersion, AboutViewModel.ReadEmbeddedChangelog()));
+            new AboutViewModel(updates, paths.DataDirectory, runKind, previousVersion, currentVersion, AboutViewModel.ReadEmbeddedChangelog()),
+            new Squill.Presentation.Keymap.KeymapService(new Squill.Platform.Files.JsonKeymapStore(paths), OperatingSystem.IsMacOS()));
     }
 }

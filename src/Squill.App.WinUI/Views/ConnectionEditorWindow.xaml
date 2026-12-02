@@ -264,7 +264,7 @@
             <Button x:Name="TestButton">
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <TextBlock loc:Loc.Key="connections.test" />
-                <ContentControl Style="{StaticResource KeyboardChipStyle}" loc:Loc.Key="connections.testShortcut" />
+                <ContentControl Style="{StaticResource KeyboardChipStyle}" x:Name="TestChip" />
               </StackPanel>
             </Button>
             <Button Click="OnCancel" loc:Loc.Key="connections.cancel" />
