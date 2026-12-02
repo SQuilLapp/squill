@@ -44,6 +44,8 @@ Query parameters (both heads): `:name`, `@name` and `$name` are bound values, `$
 
 Rename a table or column (both heads): `Rename...` on a table or column in the explorer, `Shift+F6` in the query tab (name under the caret) or in the table designer (selected column). A dialog shows the DDL and, for each open query tab and saved snippet, the lines before and after; `Enter` in the name box only refreshes the preview, `Rename` applies it (production confirmation included) and the tabs are edited as one undo step.
 
+Keyboard shortcuts (both heads): `Settings` > `Keyboard shortcuts` lists every action with its key (`Cmd` instead of `Ctrl` on macOS). Click a key and press the new one (`Esc` cancels); an action that shares its key with another one of the same view shows `Also used by: ...`, and `Reset` or `Reset all` restores the defaults. `Enter`, `Esc`, `Ctrl+C` and `Ctrl+V` cannot be assigned, and AltGr characters are never shortcuts. The overrides are stored in `keymap.json` in the data folder; menus, chips, tooltips and the command palette show the current keys.
+
 Running a script (both heads): `Ctrl+Shift+Enter` or the `Script` button runs every statement and shows a `Script report` result with one row per statement (status, line, first line, rows, time; a click selects the statement in the editor, failed rows are red with the error and its position). The chevron of the button sets what happens after a failed statement for this tab: `Stop`, `Continue` or `Ask` (`Enter` in the question stops); the default is in `Settings`.
 
 ## Execution plan

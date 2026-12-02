@@ -1,3 +1,4 @@
+using Squill.App.Avalonia.Services;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using Avalonia;
@@ -29,6 +30,7 @@ public sealed partial class FilterBar : UserControl
         AutomationProperties.SetName(AddFilter, UiText.Get("results.filter.add"));
         AutomationProperties.SetName(Search, UiText.Get("results.filter.search.placeholder"));
         AutomationProperties.SetName(ClearSearch, UiText.Get("results.filter.clear"));
+        KeymapInput.Follow(this, () => KeymapInput.Show(ShortcutText, "grid.find"));
         Search.TextChanged += OnSearchTextChanged;
         Search.KeyDown += (_, e) =>
         {

@@ -13,15 +13,6 @@
         ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="41"
         Icon="avares://Squill.App.Avalonia/Assets/squill.ico"
         Background="{DynamicResource SquillBgBaseBrush}">
-  <Window.KeyBindings>
-    <KeyBinding Gesture="F5" Command="{Binding ActiveTab.RunCommand}" />
-    <KeyBinding Gesture="Ctrl+Enter" Command="{Binding ActiveTab.RunCommand}" />
-    <KeyBinding Gesture="Escape" Command="{Binding ActiveTab.CancelCommand}" />
-    <KeyBinding Gesture="Ctrl+Shift+F" Command="{Binding ActiveTab.FormatDocumentCommand}" />
-    <KeyBinding Gesture="Ctrl+T" Command="{Binding NewTabCommand}" />
-    <KeyBinding Gesture="Ctrl+S" Command="{Binding ActiveDesigner.ApplyCommand}" />
-    <KeyBinding Gesture="Ctrl+W" Command="{Binding CloseTabCommand}" CommandParameter="{Binding ActiveTab}" />
-  </Window.KeyBindings>
   <Window.Styles>
     <Style Selector="Border#UpdateBar.warning">
       <Setter Property="Background" Value="{DynamicResource SquillWarningSoftBrush}" />
@@ -115,16 +106,16 @@
           </Button>
           <Menu Name="MainMenu" VerticalAlignment="Center" FontSize="13">
             <MenuItem Header="{loc:Text menu.file}">
-              <MenuItem Header="{loc:Text menu.newTab}" InputGesture="Ctrl+T" Command="{Binding NewTabCommand}" />
-              <MenuItem Header="{loc:Text menu.openScript}" InputGesture="Ctrl+O" Command="{Binding OpenScriptCommand}" />
+              <MenuItem Name="NewTabMenuItem" Header="{loc:Text menu.newTab}" Command="{Binding NewTabCommand}" />
+              <MenuItem Name="OpenScriptMenuItem" Header="{loc:Text menu.openScript}" Command="{Binding OpenScriptCommand}" />
               <MenuItem Name="RecentMenuItem" Header="{loc:Text menu.openRecent}" />
-              <MenuItem Header="{loc:Text menu.save}" InputGesture="Ctrl+S" Command="{Binding ActiveTab.SaveCommand}" />
-              <MenuItem Header="{loc:Text menu.saveAs}" InputGesture="Ctrl+Shift+S" Command="{Binding ActiveTab.SaveAsCommand}" />
+              <MenuItem Name="SaveMenuItem" Header="{loc:Text menu.save}" Command="{Binding ActiveTab.SaveCommand}" />
+              <MenuItem Name="SaveAsMenuItem" Header="{loc:Text menu.saveAs}" Command="{Binding ActiveTab.SaveAsCommand}" />
               <Separator />
-              <MenuItem Header="{loc:Text menu.closeTab}" InputGesture="Ctrl+W" Command="{Binding CloseTabCommand}"
+              <MenuItem Name="CloseTabMenuItem" Header="{loc:Text menu.closeTab}" Command="{Binding CloseTabCommand}"
                         CommandParameter="{Binding ActiveTab}" />
               <Separator />
-              <MenuItem Name="SettingsMenuItem" Classes="appmenu" Header="{loc:Text menu.settings}" InputGesture="Ctrl+," Click="OnSettingsClicked" />
+              <MenuItem Name="SettingsMenuItem" Classes="appmenu" Header="{loc:Text menu.settings}" Click="OnSettingsClicked" />
               <MenuItem Name="DataFolderMenuItem" Header="{loc:Text menu.openDataFolder}" Click="OnOpenDataFolder" />
             </MenuItem>
             <MenuItem Header="{loc:Text menu.edit}">
@@ -135,11 +126,11 @@
               <MenuItem Header="{loc:Text menu.erDiagram}" Command="{Binding OpenDiagramCommand}" />
             </MenuItem>
             <MenuItem Header="{loc:Text menu.query}">
-              <MenuItem Header="{loc:Text editor.run}" InputGesture="Ctrl+Enter" Command="{Binding ActiveTab.RunCommand}" />
+              <MenuItem Name="RunMenuItem" Header="{loc:Text editor.run}" Command="{Binding ActiveTab.RunCommand}" />
               <MenuItem Header="{loc:Text menu.runScript}" Command="{Binding ActiveTab.RunAllCommand}" />
               <MenuItem Header="{loc:Text editor.stop}" InputGesture="Escape" Command="{Binding ActiveTab.CancelCommand}" />
               <Separator />
-              <MenuItem Header="{loc:Text menu.format}" InputGesture="Ctrl+Shift+F" Command="{Binding ActiveTab.FormatDocumentCommand}" />
+              <MenuItem Name="FormatMenuItem" Header="{loc:Text menu.format}" Command="{Binding ActiveTab.FormatDocumentCommand}" />
             </MenuItem>
             <MenuItem Header="{loc:Text menu.database}">
               <MenuItem Header="{loc:Text menu.newTable}" Command="{Binding NewTableCommand}" />
@@ -162,7 +153,7 @@
                 Margin="12,0" HorizontalAlignment="Stretch" VerticalAlignment="Center" Background="{DynamicResource SquillBgRaisedBrush}"
                 BorderBrush="{DynamicResource SquillBorderBrush}" BorderThickness="1" Padding="8,0">
           <DockPanel>
-            <Border DockPanel.Dock="Right" Classes="kbd"><TextBlock Text="Ctrl+K" /></Border>
+            <Border DockPanel.Dock="Right" Classes="kbd"><TextBlock Name="PaletteChip" /></Border>
             <Path DockPanel.Dock="Left" Classes="icon" Width="14" Height="14" Margin="0,0,8,0" Data="{StaticResource SquillIconSearch}"
                   Stroke="{DynamicResource SquillFg3Brush}" />
             <TextBlock Text="{loc:Text search.placeholder}" Foreground="{DynamicResource SquillFg3Brush}" VerticalAlignment="Center"

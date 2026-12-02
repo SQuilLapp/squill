@@ -122,7 +122,6 @@ public sealed partial class CatalogTests
         "plan.prop.workers", // engine term kept as is
         "tab.plan", // the name is the same word in both languages
         "plan.raw", // the name is the same word in both languages
-        "plan.explainShortcut", // key chord
         "palette.section.actions", // the name is the same word in both languages
         "palette.mode.actions", // the name is the same word in both languages
     ];

@@ -4,9 +4,11 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Media;
+using Squill.App.Avalonia.Services;
 using Squill.Core;
 using Squill.Presentation;
 using Squill.Presentation.Editing;
+using Squill.Presentation.Keymap;
 using Squill.Presentation.Localization;
 using Squill.Presentation.Results;
 
@@ -762,14 +764,14 @@ public sealed class DataGridCanvas : Control
             return;
         }
 
-        if (ctrl && e.Key == Key.B && !e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+        if (KeymapInput.Matches("grid.followForeignKey", e, KeymapScope.Grid))
         {
             ForeignKeyRequested?.Invoke(this, EventArgs.Empty);
             e.Handled = true;
             return;
         }
 
-        if (ctrl && e.Key == Key.C && e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+        if (KeymapInput.Matches("grid.copyAgain", e, KeymapScope.Grid))
         {
             CopyAgainRequested?.Invoke(this, EventArgs.Empty);
             e.Handled = true;
@@ -784,7 +786,7 @@ public sealed class DataGridCanvas : Control
         }
 
         var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
-        if (EditController is { } edit && ApplyEditKey(edit, e.Key, ctrl, shift))
+        if (EditController is { } edit && ApplyEditKey(edit, e, ctrl))
         {
             e.Handled = true;
             EnsureVisible(Selection.ActiveRow, Selection.ActiveColumn);
@@ -810,28 +812,22 @@ public sealed class DataGridCanvas : Control
         }
     }
 
-    private bool ApplyEditKey(GridEditController edit, Key key, bool ctrl, bool shift)
+    private bool ApplyEditKey(GridEditController edit, KeyEventArgs e, bool ctrl)
     {
-        switch (key)
-        {
-            case Key.F2:
-                return edit.Begin();
-            case Key.Delete when ctrl:
-                edit.DeleteSelectedRows();
-                return true;
-            case Key.Delete:
-                edit.ClearSelection();
-                return true;
-            case Key.Insert when ctrl:
-            case Key.N when ctrl && shift:
-                edit.AddRow();
-                return true;
-            case Key.V when ctrl:
-                _ = PasteAsync(edit);
-                return true;
-            default:
-                return false;
-        }
+        bool Is(string actionId) => KeymapInput.Matches(actionId, e, KeymapScope.Grid);
+        if (Is("grid.editCell"))
+            return edit.Begin();
+        if (Is("grid.deleteRows"))
+            edit.DeleteSelectedRows();
+        else if (Is("grid.clearCells"))
+            edit.ClearSelection();
+        else if (Is("grid.addRow") || Is("grid.addRowAlt"))
+            edit.AddRow();
+        else if (e.Key == Key.V && ctrl)
+            _ = PasteAsync(edit); // paste is a reserved gesture: the keymap cannot move it
+        else
+            return false;
+        return true;
     }
 
     private Task PasteAsync(GridEditController edit) =>

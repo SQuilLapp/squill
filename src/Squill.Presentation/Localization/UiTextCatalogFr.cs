@@ -435,8 +435,6 @@ internal static class UiTextCatalogFr
         ("status.errors.other", "{0} erreurs"),
         ("status.warnings.one", "{0} avertissement"),
         ("status.warnings.other", "{0} avertissements"),
-        ("editor.runShortcut", "Ctrl+Entrée"),
-        ("editor.scriptShortcut", "Ctrl+Maj+Entrée"),
 
         // Editor
         ("editor.run", "Exécuter"),
@@ -591,7 +589,6 @@ internal static class UiTextCatalogFr
         ("connections.pickKey", "Sélectionner le fichier de clé privée"),
         ("connections.fileTypeSqlite", "Base SQLite"),
         ("connections.fileTypeAll", "Tous les fichiers"),
-        ("connections.testShortcut", "Ctrl+Entrée"),
         ("connections.newUnsaved", "Nouvelle connexion · non enregistrée"),
         ("connections.productionHint", "Production active la confirmation renforcée et la transaction manuelle par défaut."),
 
@@ -660,7 +657,6 @@ internal static class UiTextCatalogFr
         ("designer.applied.other", "{0} instructions appliquées"),
         ("designer.applyFailed", "Échec de l'application"),
         ("designer.mySqlNoRollback", "MySQL et Oracle n'annulent pas le DDL : les instructions précédant celle qui a échoué ont été appliquées"),
-        ("designer.addColumnShortcut", "Ctrl+Inser"),
         ("er.title", "ER - {0}"),
         ("er.refreshFailed", "Actualisation impossible"),
         ("er.saved", "Enregistré : {0}"),
@@ -889,8 +885,6 @@ internal static class UiTextCatalogFr
         ("plan.action.explain", "Expliquer"),
         ("plan.action.analyze", "Analyser"),
         ("plan.action.rerun", "Relancer"),
-        ("plan.explainShortcut", "Ctrl+E"),
-        ("plan.analyzeShortcut", "Ctrl+Maj+E"),
         ("plan.view.tree", "Arbre"),
         ("plan.view.graph", "Graphique"),
         ("plan.view.text", "Texte"),

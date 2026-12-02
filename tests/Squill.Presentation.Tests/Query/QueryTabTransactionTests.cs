@@ -311,11 +311,4 @@ public sealed class QueryTabTransactionTests
         await r.Tab.SetModeCommand.ExecuteAsync(TransactionMode.AutoCommit);
         Assert.Equal(TransactionMode.AutoCommit, r.Session.Transaction.Mode);
     }
-
-    [Fact]
-    public void Shortcuts_are_the_documented_ones()
-    {
-        Assert.Equal("Ctrl+Alt+C", QueryTabViewModel.CommitShortcut);
-        Assert.Equal("Ctrl+Alt+Z", QueryTabViewModel.RollbackShortcut);
-    }
 }

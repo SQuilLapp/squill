@@ -22,6 +22,7 @@ using Squill.Presentation.Results.Charts;
 using Squill.App.Avalonia.Controls;
 using Squill.App.Avalonia.Editors;
 using Squill.App.Avalonia.Services;
+using Squill.Presentation.Keymap;
 using Squill.Presentation.Panels;
 using Squill.Presentation.Query;
 
@@ -66,16 +67,20 @@ public sealed partial class QueryTabView : UserControl
         ResultGrid.Canvas.CopyAgainRequested += (_, _) => _result?.CopyAsCommand.Execute(_lastCopyFormat);
         ResultGrid.Canvas.ColumnSortRequested += (_, e) => _viewState?.ToggleSort(e.Column);
         EditorHost.AddHandler(KeyDownEvent, OnEditorPreviewKeyDown, RoutingStrategies.Tunnel);
-        ResultsPanel.KeyBindings.Add(new KeyBinding
-        {
-            Gesture = new KeyGesture(Key.S, KeyModifiers.Control),
-            Command = new RelayCommand(() => _result?.Editor?.CommitCommand.Execute(null)),
-        });
-        ResultsPanel.KeyBindings.Add(new KeyBinding
-        {
-            Gesture = new KeyGesture(Key.F, KeyModifiers.Control),
-            Command = new RelayCommand(FilterBar.FocusSearch),
-        });
+        var keys = new KeyBindingSet(ResultsPanel);
+        keys.Add("script.save", () => _result?.Editor?.CommitCommand.Execute(null));
+        keys.Add("grid.find", FilterBar.FocusSearch);
+        new KeyBindingSet(ParametersPanel).AddCommand("query.run", () => _tab?.RunParametersCommand);
+        KeymapInput.Follow(this, ShowShortcuts);
+    }
+
+    private void ShowShortcuts()
+    {
+        KeymapInput.Show(RunChip, "query.run");
+        KeymapInput.Show(ScriptChipText, "query.runAll");
+        KeymapInput.Show(AnalyzeChipText, "query.analyze");
+        KeymapInput.Show(TxCommitChipText, "query.commit");
+        KeymapInput.Show(TxRollbackChipText, "query.rollback");
     }
 
     private AvaloniaSqlEditor? _clickEditor;
@@ -87,24 +92,21 @@ public sealed partial class QueryTabView : UserControl
     {
         if (_tab is not { } tab)
             return;
-        var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
-        var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
-        var alt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
         if (e.Key == Key.Escape)
         {
             tab.ClearHighlightsCommand.Execute(null);
             return;
         }
 
-        var command = e.Key switch
-        {
-            Key.F12 when !ctrl && !alt => shift ? tab.FindUsagesCommand : tab.GoToDefinitionCommand,
-            Key.F7 when alt && !ctrl && !shift => tab.FindUsagesCommand,
-            Key.F6 when shift && !ctrl && !alt => tab.RenameCommand,
-            Key.F11 when !ctrl && !alt => shift ? tab.ShowBookmarksCommand : tab.ToggleBookmarkCommand,
-            Key.B when ctrl && shift && !alt => tab.GoToDefinitionInDesignerCommand,
-            _ => null,
-        };
+        bool Is(string actionId) => KeymapInput.Matches(actionId, e, KeymapScope.Editor);
+        var command =
+            Is("query.goToDefinition") ? tab.GoToDefinitionCommand
+            : Is("query.findUsages") || Is("query.findUsagesAlt") ? tab.FindUsagesCommand
+            : Is("query.rename") ? tab.RenameCommand
+            : Is("query.toggleBookmark") ? tab.ToggleBookmarkCommand
+            : Is("query.bookmarks") ? tab.ShowBookmarksCommand
+            : Is("query.goToDefinitionInDesigner") ? tab.GoToDefinitionInDesignerCommand
+            : (System.Windows.Input.ICommand?)null;
         if (command is null)
             return;
         command.Execute(null);

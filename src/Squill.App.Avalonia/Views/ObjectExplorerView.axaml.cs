@@ -1,3 +1,5 @@
+using Squill.App.Avalonia.Services;
+using Squill.Presentation.Keymap;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -55,7 +57,7 @@ public sealed partial class ObjectExplorerView : UserControl
 
     private void OnTreeKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Delete && Explorer is { } explorer && explorer.DropSelectedTablesCommand.CanExecute(null))
+        if (KeymapInput.Matches("explorer.dropTables", e, KeymapScope.Explorer) && Explorer is { } explorer && explorer.DropSelectedTablesCommand.CanExecute(null))
         {
             explorer.DropSelectedTablesCommand.Execute(null);
             e.Handled = true;

@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using Squill.App.Avalonia.Services;
 using Squill.Core;
 using Squill.Platform.Profiles;
 using Squill.Presentation.Connections;
@@ -35,6 +36,8 @@ public sealed partial class ConnectionEditorWindow : Window
             UiText.Get("connections.passwordSourceStored"), UiText.Get("connections.passwordSourceAsk"), UiText.Get("connections.passwordSourceCommand"),
         };
         ProxyKindBox.ItemsSource = new[] { UiText.Get("connections.proxyNone"), UiText.Get("connections.proxySocks5"), UiText.Get("connections.proxyHttp") };
+        new KeyBindingSet(this).AddCommand("connections.test", () => _editor?.TestCommand);
+        KeymapInput.Follow(this, () => KeymapInput.Show(TestChip, "connections.test"));
         DataContextChanged += (_, _) => Attach();
         Opened += (_, _) => RebuildList();
     }

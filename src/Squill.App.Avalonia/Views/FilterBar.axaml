@@ -26,7 +26,7 @@
         <TextBox.InnerRightContent>
           <Panel>
             <Border Name="Shortcut" Classes="kbd" Margin="0,0,8,0" IsHitTestVisible="False">
-              <TextBlock Text="Ctrl+F" />
+              <TextBlock Name="ShortcutText" />
             </Border>
             <Button Name="ClearSearch" Classes="icon" Width="22" Height="22" MinHeight="22" Padding="0" Margin="0,0,3,0"
                     IsVisible="False" ToolTip.Tip="{loc:Text results.filter.clear}">

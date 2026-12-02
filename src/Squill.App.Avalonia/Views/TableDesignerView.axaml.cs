@@ -5,6 +5,8 @@ using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Squill.App.Avalonia.Editors;
+using Squill.App.Avalonia.Services;
+using Squill.Presentation.Keymap;
 using Squill.Presentation.Designer;
 
 namespace Squill.App.Avalonia.Views;
@@ -19,6 +21,11 @@ public sealed partial class TableDesignerView : UserControl
     public TableDesignerView()
     {
         InitializeComponent();
+        var keys = new KeyBindingSet(this);
+        keys.AddCommand("designer.addColumn", () => _bound?.AddColumnCommand);
+        keys.AddCommand("designer.moveColumnUp", () => _bound?.MoveColumnUpCommand, () => _bound?.SelectedColumn);
+        keys.AddCommand("designer.moveColumnDown", () => _bound?.MoveColumnDownCommand, () => _bound?.SelectedColumn);
+        KeymapInput.Follow(this, () => KeymapInput.Show(AddColumnChip, "designer.addColumn"));
         _script.UseCompactLayout();
         ScriptHost.Child = _script.Control;
         // Focusing a cell of a row selects that row, so the toolbar and the detail card follow the keyboard and the pointer.
@@ -61,14 +68,14 @@ public sealed partial class TableDesignerView : UserControl
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (e is { Key: Key.F6, Handled: false } && e.KeyModifiers == KeyModifiers.Shift && _bound?.SelectedColumn is { } renamed)
+        if (!e.Handled && KeymapInput.Matches("designer.renameColumn", e, KeymapScope.Designer) && _bound?.SelectedColumn is { } renamed)
         {
             _bound.RenameColumnCommand.Execute(renamed);
             e.Handled = true;
             return;
         }
 
-        if (e is { Key: Key.F2, Handled: false } && _bound?.SelectedColumn is { } selected
+        if (!e.Handled && KeymapInput.Matches("designer.editName", e, KeymapScope.Designer) && _bound?.SelectedColumn is { } selected
             && ColumnRows.ContainerFromItem(selected) is { } container
             && container.GetVisualDescendants().OfType<TextBox>().FirstOrDefault() is { } box)
         {

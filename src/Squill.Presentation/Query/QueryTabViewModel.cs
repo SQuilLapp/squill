@@ -123,12 +123,6 @@ public sealed partial class QueryTabViewModel : ViewModelBase
         RefreshPlanState();
     }
 
-    /// <summary>The keyboard shortcut of <see cref="CommitCommand"/>, read by the heads.</summary>
-    public const string CommitShortcut = "Ctrl+Alt+C";
-
-    /// <summary>The keyboard shortcut of <see cref="RollbackCommand"/>, read by the heads.</summary>
-    public const string RollbackShortcut = "Ctrl+Alt+Z";
-
     /// <summary>Gets the transaction of the session, shared with every other tab of it; the heads bind to it directly.</summary>
     public SessionTransaction Transaction => _session.Transaction;
 

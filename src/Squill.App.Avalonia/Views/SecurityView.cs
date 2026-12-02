@@ -1,3 +1,4 @@
+using Squill.App.Avalonia.Services;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Windows.Input;
@@ -56,7 +57,7 @@ public sealed class SecurityView : UserControl
     {
         Content = BuildLayout();
         ActualThemeVariantChanged += (_, _) => Paint();
-        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.S, KeyModifiers.Control), Command = new DelegateCommand(() => Run(_vm?.ApplyCommand)) });
+        new KeyBindingSet(this).Add("script.save", () => Run(_vm?.ApplyCommand));
         _roleFilter.TextChanged += (_, _) => { if (_vm is { } vm && vm.RoleFilter != (_roleFilter.Text ?? "")) vm.RoleFilter = _roleFilter.Text ?? ""; };
         _showInherited.IsCheckedChanged += (_, _) => { if (_vm is { } vm && vm.ShowInherited != (_showInherited.IsChecked == true)) vm.ShowInherited = _showInherited.IsChecked == true; };
         ((Flyout)_schemas.Flyout!).Opening += (_, _) => BuildSchemaFlyout();

@@ -1,3 +1,4 @@
+using Squill.App.Avalonia.Services;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Globalization;
@@ -81,16 +82,18 @@ public sealed class SchemaCompareView : UserControl
 
     private SchemaCompareViewModel? _vm;
     private bool _syncing;
+    private readonly KeyBindingSet _keys;
 
     /// <summary>Creates the view; set <see cref="UserControl.DataContext"/> to a <see cref="SchemaCompareViewModel"/> to draw it.</summary>
     public SchemaCompareView()
     {
         Content = BuildLayout();
         ActualThemeVariantChanged += (_, _) => Paint();
-        KeyBindings.Add(Accelerator(Key.F7, KeyModifiers.None, vm => vm.NextDifferenceCommand));
-        KeyBindings.Add(Accelerator(Key.F7, KeyModifiers.Shift, vm => vm.PreviousDifferenceCommand));
-        KeyBindings.Add(Accelerator(Key.S, KeyModifiers.Control, vm => vm.SaveAsCommand));
-        KeyBindings.Add(Accelerator(Key.Enter, KeyModifiers.Control, vm => vm.ExecuteScriptCommand));
+        _keys = new KeyBindingSet(this);
+        Accelerator("schema.nextDifference", vm => vm.NextDifferenceCommand);
+        Accelerator("schema.previousDifference", vm => vm.PreviousDifferenceCommand);
+        Accelerator("script.save", vm => vm.SaveAsCommand);
+        Accelerator("query.run", vm => vm.ExecuteScriptCommand);
         _sources.SelectionChanged += (_, _) =>
         {
             if (!_syncing && _vm is { } vm && _sources.SelectedIndex >= 0 && _sources.SelectedIndex < vm.Sources.Count)
@@ -162,8 +165,8 @@ public sealed class SchemaCompareView : UserControl
                 Run(command(vm));
         };
 
-    private KeyBinding Accelerator(Key key, KeyModifiers modifiers, Func<SchemaCompareViewModel, ICommand> command) =>
-        new() { Gesture = new KeyGesture(key, modifiers), Command = new DelegateCommand(() => { if (_vm is { } vm) Run(command(vm)); }) };
+    private void Accelerator(string actionId, Func<SchemaCompareViewModel, ICommand> command) =>
+        _keys.Add(actionId, () => { if (_vm is { } vm) Run(command(vm)); });
 
     private async void OnCopyRequested(string text)
     {

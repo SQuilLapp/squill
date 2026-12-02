@@ -49,9 +49,6 @@
     <Style Selector="Border.square.env-dev"><Setter Property="Background" Value="{DynamicResource SquillEnvDevBrush}" /></Style>
     <Style Selector="Border.square.env-local"><Setter Property="Background" Value="{DynamicResource SquillEnvLocalBrush}" /></Style>
   </Window.Styles>
-  <Window.KeyBindings>
-    <KeyBinding Gesture="Ctrl+Enter" Command="{Binding TestCommand}" />
-  </Window.KeyBindings>
 
   <Grid ColumnDefinitions="292,*">
     <Border Background="{DynamicResource SquillBgSurfaceBrush}" BorderBrush="{DynamicResource SquillBorderSubtleBrush}" BorderThickness="0,0,1,0">
@@ -342,7 +339,7 @@
             <Button Name="TestButton" Command="{Binding TestCommand}">
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <TextBlock Text="{loc:Text connections.test}" />
-                <Border Classes="kbd"><TextBlock Text="{loc:Text connections.testShortcut}" /></Border>
+                <Border Classes="kbd"><TextBlock Name="TestChip" /></Border>
               </StackPanel>
             </Button>
             <Button Content="{loc:Text connections.cancel}" Click="OnCancel" />

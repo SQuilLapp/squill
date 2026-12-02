@@ -435,8 +435,6 @@ internal static class UiTextCatalogEn
         ("status.errors.other", "{0} errors"),
         ("status.warnings.one", "{0} warning"),
         ("status.warnings.other", "{0} warnings"),
-        ("editor.runShortcut", "Ctrl+Enter"),
-        ("editor.scriptShortcut", "Ctrl+Shift+Enter"),
 
         // Editor
         ("editor.run", "Run"),
@@ -591,7 +589,6 @@ internal static class UiTextCatalogEn
         ("connections.pickKey", "Select the private key file"),
         ("connections.fileTypeSqlite", "SQLite database"),
         ("connections.fileTypeAll", "All files"),
-        ("connections.testShortcut", "Ctrl+Enter"),
         ("connections.newUnsaved", "New connection · not saved"),
         ("connections.productionHint", "Production enables stronger confirmation and manual transactions by default."),
 
@@ -660,7 +657,6 @@ internal static class UiTextCatalogEn
         ("designer.applied.other", "Applied {0} statements"),
         ("designer.applyFailed", "Apply failed"),
         ("designer.mySqlNoRollback", "MySQL and Oracle do not roll back DDL: statements before the failing one were applied"),
-        ("designer.addColumnShortcut", "Ctrl+Insert"),
         ("er.title", "ER - {0}"),
         ("er.refreshFailed", "Refresh failed"),
         ("er.saved", "Saved {0}"),
@@ -889,8 +885,6 @@ internal static class UiTextCatalogEn
         ("plan.action.explain", "Explain"),
         ("plan.action.analyze", "Analyze"),
         ("plan.action.rerun", "Run again"),
-        ("plan.explainShortcut", "Ctrl+E"),
-        ("plan.analyzeShortcut", "Ctrl+Shift+E"),
         ("plan.view.tree", "Tree"),
         ("plan.view.graph", "Graph"),
         ("plan.view.text", "Text"),
