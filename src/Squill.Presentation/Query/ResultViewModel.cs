@@ -35,6 +35,8 @@ public sealed partial class ResultViewModel : ViewModelBase
     /// <summary>Gets the filters, search and sort of a grid result, or <see langword="null"/> for a message.</summary>
     public ResultViewState? View { get; }
 
+    internal IDialogService Dialogs => _dialogs;
+
     /// <summary>Gets the preview of the selected cell's full value, or <see langword="null"/> for a message.</summary>
     public CellPreviewViewModel? Preview { get; }
 

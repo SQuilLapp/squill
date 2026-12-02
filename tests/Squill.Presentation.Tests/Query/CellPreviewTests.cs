@@ -24,12 +24,13 @@ public sealed class CellPreviewTests : IAsyncLifetime
         _connection = await new SqliteDatabaseProvider().OpenAsync(profile, null, CancellationToken.None);
         foreach (var sql in new[]
         {
-            "CREATE TABLE t (id INTEGER PRIMARY KEY, short TEXT, doc JSON)",
+            "CREATE TABLE t (id INTEGER PRIMARY KEY, short TEXT, doc JSON, bin BLOB)",
             "INSERT INTO t (short, doc) VALUES ('abc', '{\"a\":1,\"b\":[1,2]}'), ('x', NULL), ('y', 'line one' || char(10) || 'line two')",
             "INSERT INTO t (short, doc) VALUES ('z', '" + new string('q', 120) + "')",
             "INSERT INTO t (short, doc) VALUES ('one' || char(13) || char(10) || 'two', NULL)",
             "INSERT INTO t (short, doc) VALUES ('big', '[' || (WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM c WHERE n < 3000) SELECT group_concat('{\"i\":' || n || ',\"p\":\"' || replace(hex(zeroblob(16)), '0', 'x') || '\"}') FROM c) || ']')",
             "INSERT INTO t (short, doc) VALUES (replace(hex(zeroblob(75000)), '0', 'k'), NULL)",
+            "UPDATE t SET bin = x'89504e470d0a1a0a' WHERE id = 1",
         })
             await (await _connection.ExecuteAsync(sql, [], CancellationToken.None)).DisposeAsync();
         var schema = await _connection.ReadSchemaAsync(CancellationToken.None);
@@ -54,6 +55,25 @@ public sealed class CellPreviewTests : IAsyncLifetime
         _editor.Text = sql;
         await _tab.RunCommand.ExecuteAsync(null);
         return _tab.Results[0];
+    }
+
+    [Fact]
+    public async Task SelectingABinaryValue_OpensThePaneWithTheHexView_AndNullStaysClosed()
+    {
+        var result = await RunAsync("SELECT * FROM t ORDER BY id");
+
+        result.Selection!.SelectCell(0, 3, false);
+        var preview = result.Preview!;
+
+        Assert.True(preview.IsOpen);
+        Assert.True(preview.IsBinary);
+        Assert.Equal(BinaryType.Png, preview.Binary!.DetectedType);
+        Assert.Equal(8, preview.Binary.Size);
+
+        result.Selection.SelectCell(1, 3, false);
+        Assert.False(preview.IsOpen);
+        result.Selection.SelectCell(0, 1, false);
+        Assert.False(preview.IsBinary);
     }
 
     [Fact]

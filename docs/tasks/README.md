@@ -490,7 +490,7 @@ Depends on: <card ids, ranges allowed>
 | [P21-51](phase-21/P21-51-presentation-json-tree.md) | Presentation: JSON value as a collapsible, searchable tree | none | done |
 | [P21-52](phase-21/P21-52-winui-json-tree.md) | WinUI: the JSON tree in the preview pane | P21-51 | done |
 | [P21-53](phase-21/P21-53-avalonia-json-tree.md) | Avalonia: the JSON tree in the preview pane | P21-51, P21-52 | done |
-| [P21-54](phase-21/P21-54-presentation-binary-hex-image.md) | Presentation: binary values as a hex dump or an image | none | todo |
+| [P21-54](phase-21/P21-54-presentation-binary-hex-image.md) | Presentation: binary values as a hex dump or an image | none | done |
 | [P21-55](phase-21/P21-55-winui-hex-image-viewer.md) | WinUI: hex and image viewer in the preview pane | P21-54 | todo |
 | [P21-56](phase-21/P21-56-avalonia-hex-image-viewer.md) | Avalonia: hex and image viewer in the preview pane | P21-54, P21-55 | todo |
 | [P21-57](phase-21/P21-57-presentation-geometry-model.md) | Presentation: geometry and GeoJSON model for a map-like preview | P21-51 | todo |
