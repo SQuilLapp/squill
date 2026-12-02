@@ -231,6 +231,16 @@ public sealed partial class SecurityViewModel : ViewModelBase, IDisposable
         CopyScriptCommand.NotifyCanExecuteChanged();
     }
 
+    /// <summary>Tells whether the engine has this privilege to grant: <c>TRUNCATE</c> is not one on MySQL and SQL Server, <c>TRIGGER</c> is not one on SQL Server.</summary>
+    /// <param name="kind">The privilege.</param>
+    /// <returns><see langword="false"/> when a toggle on it would not produce a statement.</returns>
+    public bool IsGrantable(PrivilegeKind kind) => kind switch
+    {
+        PrivilegeKind.Truncate => _profile.Dialect == DatabaseDialect.PostgreSql,
+        PrivilegeKind.Trigger => _profile.Dialect != DatabaseDialect.SqlServer,
+        _ => true,
+    };
+
     /// <summary>Toggles one cell of the matrix; the head calls it on a click or <c>Espace</c>.</summary>
     /// <param name="row">Index into <see cref="Rows"/>.</param>
     /// <param name="column">Index of the privilege, in <see cref="PrivilegeKind"/> order.</param>
@@ -241,6 +251,8 @@ public sealed partial class SecurityViewModel : ViewModelBase, IDisposable
             return null;
         var item = Rows[row];
         var kind = item.Cells[column].Kind;
+        if (!IsGrantable(kind))
+            return null;
         var result = _changes.Toggle(item.Privileges.Key, kind, item.Privileges.StateOf(kind)); // inherited stays inert, shown or not
         if (result != ToggleResult.InheritedCannotRevoke)
             ChangesChanged();
@@ -253,7 +265,7 @@ public sealed partial class SecurityViewModel : ViewModelBase, IDisposable
     {
         if (SelectedRole is null || row < 0 || row >= Rows.Count)
             return;
-        _changes.ToggleRow(Rows[row].Privileges.Key, Rows[row].Privileges.States);
+        _changes.ToggleRow(Rows[row].Privileges.Key, Rows[row].Privileges.States, Enum.GetValues<PrivilegeKind>().Where(IsGrantable));
         ChangesChanged();
     }
 
@@ -291,6 +303,9 @@ public sealed partial class SecurityViewModel : ViewModelBase, IDisposable
     /// <summary>Gets the open user / role editor, or <see langword="null"/> when none is; the head shows it while set.</summary>
     [ObservableProperty]
     public partial RoleEditorViewModel? Editor { get; private set; }
+
+    /// <summary>Gets the names of every role, as the editor lists them for a membership (MySQL <c>name@host</c> when the host is not <c>%</c>).</summary>
+    public IReadOnlyList<string> RoleNames => [.. _roles.Select(RoleKey)];
 
     private void OpenEditor(RoleInfo? existing, bool canLogin) =>
         Editor = new RoleEditorViewModel(_profile.Dialect, existing, canLogin, changes =>
@@ -333,6 +348,7 @@ public sealed partial class SecurityViewModel : ViewModelBase, IDisposable
     private void DiscardChanges()
     {
         _changes.Clear();
+        _roleChanges.Clear();
         ChangesChanged();
     }
 

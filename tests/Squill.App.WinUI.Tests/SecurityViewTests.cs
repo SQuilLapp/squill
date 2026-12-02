@@ -58,6 +58,25 @@ public class SecurityViewTests
     }
 
     [Fact]
+    public void Security_view_drives_the_role_commands_and_the_editor_without_item_sources()
+    {
+        var view = File.ReadAllText("Xaml/SecurityView.cs");
+        var editor = File.ReadAllText("Xaml/SecurityEditorPanel.cs");
+
+        Assert.Contains("NewUserCommand", view);
+        Assert.Contains("NewRoleCommand", view);
+        Assert.Contains("EditRoleCommand", view);
+        Assert.Contains("DropRoleCommand", view);
+        Assert.Contains("new SecurityEditorPanel(", view);
+        Assert.Contains("vm.IsGrantable(", view);
+        Assert.DoesNotContain("ItemsSource", editor);
+        Assert.Contains("PasswordBox", editor);
+        Assert.Contains("AcceptCommand", editor);
+        Assert.Contains("CancelCommand", editor);
+        Assert.Contains("AddMemberOf", editor);
+    }
+
+    [Fact]
     public void Main_window_hosts_the_security_tab_and_closes_it_through_its_command()
     {
         var xaml = File.ReadAllText("Xaml/MainWindow.xaml");

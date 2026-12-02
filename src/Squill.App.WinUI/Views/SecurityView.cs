@@ -51,6 +51,12 @@ public sealed partial class SecurityView : UserControl
     private readonly Button _discard = new();
     private readonly Button _apply = new();
     private readonly List<Border> _panels = [];
+    private readonly Button _newUser = new();
+    private readonly Button _newRole = new();
+    private readonly Button _edit = new();
+    private readonly Button _drop = new();
+    private readonly Border _editorHost = new() { Visibility = Visibility.Collapsed };
+    private RoleEditorViewModel? _shownEditor;
 
     private SecurityViewModel? _vm;
     private int _row;
@@ -80,6 +86,10 @@ public sealed partial class SecurityView : UserControl
         _schemas.Flyout.Opening += (_, _) => BuildSchemaFlyout();
         _copy.Click += (_, _) => Run(_vm?.CopyScriptCommand);
         _discard.Click += (_, _) => Run(_vm?.DiscardChangesCommand);
+        _newUser.Click += (_, _) => Run(_vm?.NewUserCommand);
+        _newRole.Click += (_, _) => Run(_vm?.NewRoleCommand);
+        _edit.Click += (_, _) => Run(_vm?.EditRoleCommand);
+        _drop.Click += (_, _) => Run(_vm?.DropRoleCommand);
         _apply.Click += (_, _) => Run(_vm?.ApplyCommand);
         _matrixBody.Tapped += OnMatrixTapped;
         _matrix.KeyDown += OnMatrixKeyDown;
@@ -160,7 +170,7 @@ public sealed partial class SecurityView : UserControl
         main.ColumnDefinitions.Add(new ColumnDefinition());
         main.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(300) });
         var roles = BuildRoles();
-        var center = BuildCenter();
+        var center = new Grid { Children = { BuildCenter(), _editorHost } };
         var sql = BuildSql();
         Grid.SetColumn(center, 1);
         Grid.SetColumn(sql, 2);
@@ -181,8 +191,26 @@ public sealed partial class SecurityView : UserControl
         var list = new ScrollViewer { Content = _roleList, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(8, 0, 8, 8) };
         var grid = new Grid();
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         grid.RowDefinitions.Add(new RowDefinition());
-        Grid.SetRow(list, 1);
+        var tools = new Grid { Margin = new Thickness(12, 12, 12, 0), ColumnSpacing = 4, RowSpacing = 4 };
+        tools.ColumnDefinitions.Add(new ColumnDefinition());
+        tools.ColumnDefinitions.Add(new ColumnDefinition());
+        tools.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        tools.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var buttons = new[] { _newUser, _newRole, _edit, _drop };
+        for (var i = 0; i < buttons.Length; i++)
+        {
+            buttons[i].HorizontalAlignment = HorizontalAlignment.Stretch;
+            buttons[i].Padding = new Thickness(4, 4, 4, 4);
+            Grid.SetColumn(buttons[i], i % 2);
+            Grid.SetRow(buttons[i], i / 2);
+            tools.Children.Add(buttons[i]);
+        }
+
+        Grid.SetRow(_roleFilter, 1);
+        Grid.SetRow(list, 2);
+        grid.Children.Add(tools);
         grid.Children.Add(_roleFilter);
         grid.Children.Add(list);
         var panel = new Border { BorderThickness = new Thickness(0, 0, 1, 0), Child = grid };
@@ -257,6 +285,10 @@ public sealed partial class SecurityView : UserControl
         _showInherited.Content = UiText.Get("security.showInherited");
         _hint.Text = UiText.Get("security.hint");
         _sqlTitle.Text = UiText.Get("security.sql");
+        _newUser.Content = UiText.Get("security.new.user");
+        _newRole.Content = UiText.Get("security.new.role");
+        _edit.Content = UiText.Get("security.edit");
+        _drop.Content = UiText.Get("security.drop");
         _copy.Content = UiText.Get("security.copy");
         _discard.Content = UiText.Get("security.discard");
         _apply.Content = UiText.Get("security.apply") + "  Ctrl+S";
@@ -286,6 +318,10 @@ public sealed partial class SecurityView : UserControl
         if (_vm is not { } vm)
             return;
         Texts();
+        _editorHost.Background = Brush("SquillBgSurfaceBrush");
+        _edit.IsEnabled = vm.EditRoleCommand.CanExecute(null);
+        _drop.IsEnabled = vm.DropRoleCommand.CanExecute(null);
+        SyncEditor(vm);
         _topLine.Background = vm.Environment == ConnectionEnvironment.Production ? Brush("SquillDangerBrush") : null;
         if (_roleFilter.Text != vm.RoleFilter)
             _roleFilter.Text = vm.RoleFilter;
@@ -293,6 +329,18 @@ public sealed partial class SecurityView : UserControl
         SyncHeader(vm);
         SyncMatrix(vm);
         SyncSql(vm);
+    }
+
+    // The editor replaces the matrix while open; the panel is built once per editor, so typing is not disturbed by the redraws.
+    private void SyncEditor(SecurityViewModel vm)
+    {
+        if (!ReferenceEquals(_shownEditor, vm.Editor))
+        {
+            _shownEditor = vm.Editor;
+            _editorHost.Child = vm.Editor is { } editor ? new SecurityEditorPanel(editor, vm.RoleNames) : null;
+        }
+
+        _editorHost.Visibility = vm.Editor is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void SyncRoles(SecurityViewModel vm)
@@ -403,7 +451,7 @@ public sealed partial class SecurityView : UserControl
             {
                 var cell = row.Cells[c];
                 var ring = _matrixFocused && r == _row && c == _column ? Brush("SquillAccentBrush") : Transparent;
-                var wrap = new Border { BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(4), Margin = new Thickness(1), Child = CellBox(cell.Display, true), BorderBrush = ring };
+                var wrap = new Border { BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(4), Margin = new Thickness(1), Child = vm.IsGrantable(cell.Kind) ? CellBox(cell.Display, true) : null, BorderBrush = ring };
                 var state = UiText.Get(SecurityFormat.StateKey(cell.Display));
                 AutomationProperties.SetName(wrap, $"{row.Schema}.{row.Name} {Kinds[c].ToString().ToUpperInvariant()} {state}");
                 if (cell.Tooltip.Length > 0)

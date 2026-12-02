@@ -183,6 +183,27 @@ public sealed class SecurityViewModelTests : IDisposable
         Assert.Equal(0, vm.ChangeCount);
     }
 
+    [Theory]
+    [InlineData(DatabaseDialect.MySql, PrivilegeKind.Truncate, false)]
+    [InlineData(DatabaseDialect.MySql, PrivilegeKind.Trigger, true)]
+    [InlineData(DatabaseDialect.SqlServer, PrivilegeKind.Truncate, false)]
+    [InlineData(DatabaseDialect.SqlServer, PrivilegeKind.Trigger, false)]
+    [InlineData(DatabaseDialect.PostgreSql, PrivilegeKind.Truncate, true)]
+    public async Task UngrantablePrivileges_AreRefused_AndRowToggleSkipsThem(DatabaseDialect dialect, PrivilegeKind kind, bool grantable)
+    {
+        _reader.Privileges["alice"] = [Table("items")];
+        var vm = Create(dialect: dialect);
+        await vm.LoadAsync();
+        await vm.SelectRoleAsync(Alice);
+
+        Assert.Equal(grantable, vm.IsGrantable(kind));
+        Assert.Equal(grantable ? ToggleResult.Added : null, vm.ToggleCell(0, (int)kind));
+        vm.DiscardChangesCommand.Execute(null);
+        vm.ToggleRow(0);
+        var script = vm.ScriptText; // must not throw
+        Assert.Equal(grantable, script.Contains(kind.ToString().ToUpperInvariant(), StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task ToggleRow_GrantsMissing_ThenRevokesAll()
     {
@@ -310,6 +331,22 @@ public sealed class SecurityViewModelTests : IDisposable
         Assert.Equal(postgres, vm.Editor.ShowPostgresOptions);
         Assert.Equal(limit, vm.Editor.ShowConnectionLimit);
         Assert.Equal(dialect == DatabaseDialect.MySql, vm.Editor.ShowHost);
+    }
+
+    [Fact]
+    public async Task DiscardChanges_AlsoDropsQueuedRoleChanges_AndRoleNamesListEveryRole()
+    {
+        var vm = Create();
+        await vm.LoadAsync();
+        vm.NewRoleCommand.Execute(null);
+        vm.Editor!.Name = "ops";
+        vm.Editor.AcceptCommand.Execute(null);
+        Assert.Equal(1, vm.ChangeCount);
+
+        vm.DiscardChangesCommand.Execute(null);
+
+        Assert.Equal(0, vm.ChangeCount);
+        Assert.Contains("analysts", vm.RoleNames);
     }
 
     [Fact]
