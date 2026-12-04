@@ -7,8 +7,15 @@ namespace Squill.Presentation.Panels;
 /// <param name="title">The tab title.</param>
 /// <param name="head">The committed text (left side).</param>
 /// <param name="current">The text on disk (right side).</param>
-public sealed class GitDiffViewModel(string path, string title, string head, string current) : ViewModelBase
+/// <param name="restore">Puts the left side back as the script text (a local history version); <see langword="null"/> for a diff with nothing to restore.</param>
+public sealed class GitDiffViewModel(string path, string title, string head, string current, Func<Task>? restore = null) : ViewModelBase
 {
+    /// <summary>Gets whether the heads show a Restore button.</summary>
+    public bool CanRestore => restore is not null;
+
+    /// <summary>Gets the command behind the Restore button; does nothing when <see cref="CanRestore"/> is <see langword="false"/>.</summary>
+    public System.Windows.Input.ICommand RestoreCommand { get; } = new CommunityToolkit.Mvvm.Input.AsyncRelayCommand(() => restore?.Invoke() ?? Task.CompletedTask);
+
     /// <summary>Gets the full path of the file.</summary>
     public string Path { get; } = path;
 

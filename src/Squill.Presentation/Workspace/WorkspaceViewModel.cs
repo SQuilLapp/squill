@@ -201,6 +201,7 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
     public void Dispose()
     {
         _elapsedTimer.Dispose();
+        _historyTimer?.Dispose();
         foreach (var monitor in Monitors)
             monitor.Dispose();
         Palette.Dispose();
@@ -1130,6 +1131,7 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
                 : UiText.Format("tab.queryOn", _tabCounters[session], session.Profile.Name, session.Profile.Database),
         };
         tab.BookmarkStore = BookmarkStore;
+        tab.LocalHistoryStore = LocalHistoryStore;
         tab.BookmarksRequested += () => ShowBookmarksCommand.Execute(null);
         tab.FileSaved += OnFileSaved;
         tab.ScriptRequested += script => AddTab(session, script);

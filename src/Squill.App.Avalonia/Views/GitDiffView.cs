@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Squill.Presentation.Localization;
 using Squill.Presentation.Panels;
 
 namespace Squill.App.Avalonia.Views;
@@ -15,8 +16,16 @@ public sealed class GitDiffView : UserControl
     public GitDiffView()
     {
         _text.Bind(TemplatedControl.FontFamilyProperty, _text.GetResourceObservable("SquillFontMono"));
-        Content = _text;
-        DataContextChanged += (_, _) => _text.Text = (DataContext as GitDiffViewModel)?.UnifiedText ?? "";
+        var restore = new Button { Name = "RestoreButton", HorizontalAlignment = HorizontalAlignment.Left, Margin = new global::Avalonia.Thickness(8, 6), Content = UiText.Get("localHistory.restore") };
+        DockPanel.SetDock(restore, Dock.Top);
+        Content = new DockPanel { Children = { restore, _text } };
+        DataContextChanged += (_, _) =>
+        {
+            var vm = DataContext as GitDiffViewModel;
+            _text.Text = vm?.UnifiedText ?? "";
+            restore.IsVisible = vm?.CanRestore == true;
+            restore.Command = vm?.RestoreCommand;
+        };
     }
 
     /// <summary>Gets the text box that shows the diff.</summary>

@@ -77,6 +77,7 @@ public sealed partial class QueryTabViewModel
         Bind(path, text, _lineEnding);
         PersistBookmarks();
         FileSaved?.Invoke(path);
+        await SnapshotLocalHistoryAsync(ct);
         return true;
     }
 

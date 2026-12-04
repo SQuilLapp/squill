@@ -111,6 +111,7 @@ public static class AppComposition
             settings);
         workspace.RecentFilesStore = new Squill.Platform.Files.JsonRecentFilesStore(paths);
         workspace.BookmarkStore = new Squill.Platform.Files.JsonBookmarkStore(paths);
+        workspace.LocalHistoryStore = new Squill.Platform.LocalHistory.FileLocalHistoryStore(paths);
         updates.ConfirmRestartAsync = workspace.ConfirmCloseAsync;
         var snippetStore = new JsonSnippetStore(paths);
         workspace.SnippetStore = snippetStore;

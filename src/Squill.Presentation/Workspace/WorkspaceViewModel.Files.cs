@@ -2,6 +2,8 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Squill.Platform.Files;
+using Squill.Platform.LocalHistory;
+using Squill.Presentation.Compare;
 using Squill.Presentation.Localization;
 using Squill.Presentation.Palette;
 using Squill.Presentation.Query;
@@ -82,6 +84,109 @@ public sealed partial class WorkspaceViewModel
         }
 
         return items;
+    }
+
+    private ITimer? _historyTimer;
+    private ILocalHistoryStore? _localHistoryStore;
+    private (QueryTabViewModel Tab, List<(LocalHistoryVersion Version, string Label)> Rows)? _localVersions;
+
+    /// <summary>Gets or sets where earlier versions of scripts are kept; setting it starts a snapshot of every dirty or scratch tab every 5 minutes.</summary>
+    public ILocalHistoryStore? LocalHistoryStore
+    {
+        get => _localHistoryStore;
+        set
+        {
+            _localHistoryStore = value;
+            _historyTimer?.Dispose();
+            _historyTimer = value is null ? null : _time.CreateTimer(
+                _ => _dispatcher.Post(SnapshotAllTabs), null, TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(5));
+            foreach (var tab in Tabs)
+                tab.LocalHistoryStore = value;
+        }
+    }
+
+    private void SnapshotAllTabs()
+    {
+        foreach (var tab in Tabs.Where(t => t.NeedsSnapshot))
+            _ = tab.SnapshotLocalHistoryAsync(CancellationToken.None);
+    }
+
+    [RelayCommand]
+    private async Task ShowLocalHistoryAsync()
+    {
+        if (ActiveTab is not { LocalHistoryStore: { } store } tab)
+            return;
+        var versions = await store.ListAsync(tab.HistoryKey, CancellationToken.None);
+        if (versions.Count == 0)
+        {
+            tab.ReportNoHistory();
+            return;
+        }
+
+        List<(LocalHistoryVersion, string)> rows = [];
+        foreach (var version in versions.Take(50))
+        {
+            var text = await store.ReadAsync(version, CancellationToken.None);
+            var first = LineDiff.Align(text, tab.Editor.Text).FirstOrDefault(r => r.Mark != LineMark.Same);
+            var label = first is null ? UiText.Get("localHistory.same") : (first.SourceText ?? first.TargetText ?? "").Trim();
+            rows.Add((version, label));
+        }
+
+        _localVersions = (tab, rows);
+        Palette.Open();
+        Palette.Text = UiText.Get("localHistory.search");
+    }
+
+    /// <summary>Lists the local history versions of the tab chosen with <c>Local history...</c> as palette rows; choosing one opens its diff against the current text.</summary>
+    /// <param name="term">The typed text.</param>
+    /// <returns>One row per version, newest first; nothing when the term is empty or no history was requested for the active tab.</returns>
+    internal IReadOnlyList<PaletteItem> LocalHistoryItems(string term)
+    {
+        if (term.Length == 0 || _localVersions is not { } listed || listed.Tab != ActiveTab)
+            return [];
+        List<PaletteItem> items = [];
+        foreach (var (version, label) in listed.Rows)
+        {
+            var title = UiText.Format("localHistory.row", version.Time.ToLocalTime(), version.Size, label);
+            if (FuzzyMatcher.Match(title, term) is { } match)
+            {
+                var chosen = version;
+                items.Add(new PaletteItem(
+                    PaletteItemKind.Action, title, UiText.Get("menu.query"), null, null, null, "action",
+                    match.Ranges, true, match.Score, async (_, ct) => await OpenLocalVersionAsync(listed.Tab, chosen, ct)));
+            }
+        }
+
+        return items;
+    }
+
+    private async ValueTask OpenLocalVersionAsync(QueryTabViewModel tab, LocalHistoryVersion version, CancellationToken ct)
+    {
+        _localVersions = null;
+        string text;
+        try
+        {
+            text = await _localHistoryStore!.ReadAsync(version, ct);
+        }
+        catch (IOException)
+        {
+            tab.ReportNoHistory();
+            return;
+        }
+
+        Squill.Presentation.Panels.GitDiffViewModel? diff = null;
+        diff = new(
+            tab.HistoryKey,
+            UiText.Format("localHistory.diffTitle", version.Time.ToLocalTime()),
+            text,
+            tab.Editor.Text,
+            async () =>
+            {
+                await tab.RestoreTextAsync(text);
+                CloseGitDiff(diff);
+                ActiveTab = tab;
+            });
+        OpenGitDiff(diff);
     }
 
     /// <summary>Gets the paths of the recent script files, newest first, for the File menu and the home page.</summary>

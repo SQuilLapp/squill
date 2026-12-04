@@ -120,6 +120,8 @@ See [ADR 0005](docs/adr/0005-grid-editing.md) for the design and what is not cov
 
 The `Files` panel on the left rail lists script folders you add (`Documents/SQuilL scripts` the first time), with favorites on top, a filter box and a context menu: open, new file or folder, rename, delete (to the recycle bin), reveal, add to favorites. `F11` toggles a bookmark on the caret line (a tint and a bar in the gutter), `Shift+F11` lists the bookmarks; bookmarks of a file tab are kept in `bookmarks.json`.
 
+Local history: each save of a file tab, and every 5 minutes each tab with unsaved changes or a scratch tab with text, keeps a version under `local-history/` in the data folder (same text kept once, 30 days, at most 200 MB). The palette action `Local history...` lists the versions (time, size, first line that differs from the current text); choosing one opens a diff tab with a `Restore this version` button, which replaces the editor text (the text it replaces is kept as a version first). Scratch tabs are not reopened at startup.
+
 The right `Properties` panel (columns and indexes of the selected table or view) can be closed with the button in its header or `Ctrl+Alt+P` (both heads): it folds into a narrow rail on the right edge, and the table button of that rail opens it again. The choice is kept between runs.
 
 When a script folder is inside a Git working tree and `git` is on `PATH`, rows show a status letter (`M` modified, `A` added, `D` deleted, `?` untracked), `Compare with HEAD` opens a read-only diff tab (lines start with `-`, `+` or a space) and `Commit...` opens a dialog with the changed files and a message (`Ctrl+Enter` commits). Nothing else of Git is built; your Git configuration, signing and hooks apply.

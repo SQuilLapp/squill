@@ -92,7 +92,8 @@ public sealed class PaletteActionRegistry
         OnTab("query.nextBookmark", null, "action", t => t.Bookmarks.Count > 0, t => Do(() => t.NextBookmarkCommand.Execute(null)));
         OnTab("query.previousBookmark", null, "action", t => t.Bookmarks.Count > 0, t => Do(() => t.PreviousBookmarkCommand.Execute(null)));
         OnTab("query.bookmarks", "Shift+F11", "action", t => t.Bookmarks.Count > 0, _ => Do(() => workspace.ShowBookmarksCommand.Execute(null)));
-        registry.ExtraItems = workspace.BookmarkItems;
+        OnTab("query.localHistory", null, "action", t => t.LocalHistoryStore is not null, _ => workspace.ShowLocalHistoryCommand.ExecuteAsync(null));
+        registry.ExtraItems = term => [.. workspace.BookmarkItems(term), .. workspace.LocalHistoryItems(term)];
         OnTab("query.commit", null, "check", t => t.CanCommit, t => t.CommitCommand.ExecuteAsync(null));
         OnTab("query.rollback", null, "action", t => t.CanRollback, t => t.RollbackCommand.ExecuteAsync(null));
         registry.Add(new PaletteAction(
