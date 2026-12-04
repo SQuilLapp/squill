@@ -6,6 +6,7 @@ using Squill.Core;
 using Squill.Data;
 using Squill.Data.Sqlite;
 using Squill.Platform;
+using Squill.Platform.Secrets;
 using Squill.Presentation;
 using Squill.Presentation.Compare;
 using Squill.Presentation.Localization;
@@ -36,7 +37,7 @@ public sealed class DataCompareUiTests
             {
                 var providers = new ProviderRegistry();
                 providers.Register(new SqliteDatabaseProvider());
-                var services = AppComposition.Create(new TestPlatform(providers), new AppPaths(dir));
+                var services = AppComposition.Create(new TestPlatform(providers), new AppPaths(dir), secretStore: new InMemorySecretStore());
                 var window = new MainWindow { DataContext = services.Workspace, Width = 1280, Height = 800 };
                 window.Attach(services, dir);
                 window.Show();
