@@ -60,7 +60,7 @@ internal sealed class ProxyTunnel : ISshTunnel
         (_proxy, _secret, _host, _port, _first) = (proxy, secret, host, port, first);
         _listener.Start();
         LocalPort = ((IPEndPoint)_listener.LocalEndpoint).Port;
-        _acceptLoop = Task.Run(AcceptLoopAsync);
+        _acceptLoop = Task.Run(AcceptLoopAsync, _stop.Token);
     }
 
     /// <inheritdoc/>

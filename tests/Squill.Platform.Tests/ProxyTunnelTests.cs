@@ -171,7 +171,11 @@ public sealed class ProxyTunnelTests : IAsyncDisposable
 
         await tunnel.DisposeAsync();
 
-        Assert.Equal(0, await stream.ReadAsync(new byte[1], Ct));
+        // A closed tunnel shows as an end of stream (Windows) or a connection reset (Linux).
+        var closed = false;
+        try { closed = await stream.ReadAsync(new byte[1], Ct) == 0; }
+        catch (IOException ex) when (ex.InnerException is SocketException { SocketErrorCode: SocketError.ConnectionReset }) { closed = true; }
+        Assert.True(closed);
         using var late = new TcpClient();
         await Assert.ThrowsAnyAsync<SocketException>(async () => await late.ConnectAsync(IPAddress.Loopback, port, Ct));
     }

@@ -136,8 +136,9 @@ public sealed class TestDataGenerator
 
         _plans = [.. plans];
         _foreignKeys = [.. ForeignKeysToFill(table, options.Settings).Select(ForeignKeyPlan).OfType<FkPlan>()];
-        foreach (var fk in _foreignKeys.Where(f => f.Values.Count == 0 && f.Indexes.Any(i => !_plans[i].Column.IsNullable)))
-            throw new InvalidOperationException(UiText.Format("testdata.error.noParentRows", fk.Fk.ReferencedTable, fk.Fk.Name));
+        var orphan = _foreignKeys.FirstOrDefault(f => f.Values.Count == 0 && f.Indexes.Any(i => !_plans[i].Column.IsNullable));
+        if (orphan is not null)
+            throw new InvalidOperationException(UiText.Format("testdata.error.noParentRows", orphan.Fk.ReferencedTable, orphan.Fk.Name));
     }
 
     /// <summary>Gets the names of the generated columns, in row order.</summary>

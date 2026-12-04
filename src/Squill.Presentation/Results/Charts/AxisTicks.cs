@@ -18,7 +18,7 @@ public static class AxisTicks
             return [];
         if (max < min)
             (min, max) = (max, min);
-        if (min == max)
+        if (Math.Abs(max - min) <= double.Epsilon) // exact equality, spelled without ==
         {
             min -= 1;
             max += 1;

@@ -150,7 +150,7 @@ public sealed partial class GeometryCanvas : Grid
         var sx = b.Width > 1e-12 ? w / b.Width : double.MaxValue;
         var sy = b.Height > 1e-12 ? h / b.Height : double.MaxValue;
         var s = Math.Min(sx, sy);
-        return s == double.MaxValue ? 1 : (float)s;
+        return s >= double.MaxValue ? 1 : (float)s;
     }
 
     private float PixelsPerUnit(GeometryPreviewViewModel model) => (float)(BaseScale(model) * model.Zoom);

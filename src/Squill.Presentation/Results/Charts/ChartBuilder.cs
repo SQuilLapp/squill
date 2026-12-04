@@ -133,7 +133,7 @@ public static class ChartBuilder
             }
             else
             {
-                if (xMin == xMax)
+                if (Math.Abs(xMax - xMin) <= double.Epsilon) // exact equality, spelled without ==
                     (xMin, xMax) = (xMin - 1, xMax + 1);
                 xTicks = AxisTicks.Dates(xMin, xMax);
             }

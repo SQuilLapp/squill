@@ -90,6 +90,8 @@ public sealed class GitClientTests : IDisposable
         Git("config", "commit.gpgsign", "false");
         var hook = Path.Combine(_dir, ".git", "hooks", "pre-commit");
         File.WriteAllText(hook, "#!/bin/sh\necho hook-says-no >&2\nexit 1\n");
+        if (!OperatingSystem.IsWindows())
+            File.SetUnixFileMode(hook, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute); // git skips non-executable hooks
         var file = Path.Combine(_dir, "x.sql");
         File.WriteAllText(file, "select 1\n");
 
