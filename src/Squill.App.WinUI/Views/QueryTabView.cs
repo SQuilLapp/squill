@@ -190,6 +190,7 @@ public sealed partial class QueryTabView : UserControl
         _grid.Canvas.ColumnMenuRequested += OnColumnMenuRequested;
         _grid.Canvas.BodyMenuRequested += OnBodyMenuRequested;
         _grid.Canvas.ForeignKeyRequested += (_, _) => OnForeignKeyKey();
+        _grid.Canvas.FollowCellRequested += (_, e) => FollowAt(e.Row, e.Column, e.Anchor);
         _grid.Canvas.CopyAgainRequested += (_, _) => _result?.CopyAsCommand.Execute(_lastCopyFormat);
         _grid.Canvas.ColumnSortRequested += (_, e) => _viewState?.ToggleSort(e.Column);
         Grid.SetRow(_filterBar, 1);
@@ -1095,6 +1096,10 @@ public sealed partial class QueryTabView : UserControl
         canvas.SortDescending = _viewState?.Sort?.Descending ?? false;
         canvas.FilteredColumns = _viewState is null ? [] : [.. _viewState.Filters.Select(c => c.Filter.Column)];
         canvas.ForeignKeyColumns = _result?.DisplayGrid is { } grid ? [.. Enumerable.Range(0, grid.Columns.Count).Where(c => _result.ForeignKeysAt(c).Count > 0)] : [];
+        var result = _result?.DisplayGrid is null ? null : _result;
+        canvas.FollowColumns = result is null ? [] : [.. result.NavigableColumns];
+        canvas.CanFollowCell = result is null ? null : result.CanFollowAt;
+        canvas.FollowTip = result is null ? null : (r, c) => result.FollowTipAt(r, c, KeymapInput.Display("grid.followForeignKey"));
     }
 
     private void OnColumnMenuRequested(object? sender, ColumnMenuRequestedEventArgs e)
@@ -1159,38 +1164,53 @@ public sealed partial class QueryTabView : UserControl
         var menu = new MenuFlyout();
         menu.Items.Add(Item(UiText.Get("results.copy"), RowTextFormat.Tsv, false));
         menu.Items.Add(copyAs);
-        AddKeyItems(menu, result, (int)_grid.Canvas.PressedRow, _grid.Canvas.PressedColumn, false);
+        AddKeyItems(menu, result, (int)_grid.Canvas.PressedRow, _grid.Canvas.PressedColumn);
         menu.ShowAt(_grid.Canvas, new FlyoutShowOptions { Position = e.Anchor });
     }
 
-    // Ctrl+B: follow the foreign key of the active cell; a menu when the column belongs to several keys.
+    // Ctrl+B: the same path as the cell button, from the active cell.
     private void OnForeignKeyKey()
     {
-        if (_result is not { } result || !_grid.Canvas.Selection.HasSelection)
+        if (!_grid.Canvas.Selection.HasSelection)
             return;
-        var row = (int)_grid.Canvas.Selection.ActiveRow;
+        var row = _grid.Canvas.Selection.ActiveRow;
         var column = _grid.Canvas.Selection.ActiveColumn;
-        var keys = result.ForeignKeysAt(column);
-        if (keys.Count == 1)
+        FollowAt(row, column, _grid.Canvas.FollowAnchor(row, column) ?? new Windows.Foundation.Point(48, 48));
+    }
+
+    // One key opens the referenced row; several open a menu under the button, one item per key.
+    private void FollowAt(long row, int column, Windows.Foundation.Point anchor)
+    {
+        if (_result is not { } result)
+            return;
+        var choices = result.FollowChoicesAt(row, column);
+        if (choices.Count == 1)
         {
-            var jump = new KeyJump(row, keys[0]);
-            if (result.CanFollow(jump))
-                result.OpenReferencedRowCommand.Execute(jump);
+            result.OpenReferencedRowCommand.Execute(new KeyJump((int)row, choices[0]));
         }
-        else if (keys.Count > 1)
+        else if (choices.Count > 1)
         {
             var menu = new MenuFlyout();
-            AddKeyItems(menu, result, row, column, true);
-            menu.ShowAt(_grid.Canvas, new FlyoutShowOptions { Position = new Windows.Foundation.Point(48, 48) });
+            foreach (var choice in choices)
+            {
+                var item = new MenuFlyoutItem { Text = ResultViewModel.FollowChoiceText(choice) };
+                item.Click += (_, _) => result.OpenReferencedRowCommand.Execute(new KeyJump((int)row, choice));
+                menu.Items.Add(item);
+            }
+
+            var canvas = _grid.Canvas;
+            canvas.FollowMenuCell = (row, column);
+            menu.Closed += (_, _) => canvas.FollowMenuCell = null;
+            menu.ShowAt(canvas, new FlyoutShowOptions { Position = anchor });
         }
     }
 
     // Go to referenced row (a submenu when several keys include the column) and Referencing rows >; code-built, no ItemsSource.
-    private static void AddKeyItems(MenuFlyout menu, ResultViewModel result, int row, int column, bool referencedOnly)
+    private static void AddKeyItems(MenuFlyout menu, ResultViewModel result, int row, int column)
     {
         var keys = result.ForeignKeysAt(column);
-        var referencing = referencedOnly ? [] : result.ReferencingTables(row);
-        if ((keys.Count > 0 && !referencedOnly) || referencing.Count > 0)
+        var referencing = result.ReferencingTables(row);
+        if (keys.Count > 0 || referencing.Count > 0)
             menu.Items.Add(new MenuFlyoutSeparator());
         MenuFlyoutItem Item(string text, KeyJump jump, IRelayCommand command)
         {

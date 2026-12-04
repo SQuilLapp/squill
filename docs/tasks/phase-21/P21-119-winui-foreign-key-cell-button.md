@@ -1,6 +1,6 @@
 # P21-119 - WinUI: a foreign key button inside the grid cell
 
-Status: todo
+Status: done
 Depends on: P21-118
 
 ## Goal
@@ -38,12 +38,12 @@ Exists today:
 - The referencing direction (stays in the context menu, see P21-118), a grid automation peer, `Ctrl+click`, Tab focus stops on buttons, changes to the context menu items.
 
 ## Tasks
-- [ ] Text-check tests first, `tests/Squill.App.WinUI.Tests/ForeignKeyMenuTests.cs` (extend): the canvas contains `GridFollowButton.Box`, `GridFollowButton.TextRoom`, `FollowCellRequested`, `SquillAccentLineColor`, `SquillAccentSoftColor`, `InputSystemCursorShape.Hand`, and no `ForeignKeysAt`; `QueryTabView.cs` contains `FollowChoicesAt`, `FollowChoiceText`, `FollowCellRequested`, `NavigableColumns`, and no `ItemsSource` in `FollowAt`. Link any new source file the test project copies.
-- [ ] Implement the canvas API, drawing, hover, tooltip, click, measure change, and the host changes.
-- [ ] `ThemeLookupScanTests`, `ControlStylesTests` and the existing `ForeignKeyMenuTests` stay green.
-- [ ] AOT publish (`eng/check-aot-warnings.ps1 -Head WinUI`, baseline only) and start the published exe.
-- [ ] Drive on PostgreSQL with real foreign keys (recipe 3), see "Drive" below; read every PNG; write in the Done notes what was driven and `not driven (<why>)` for the rest.
-- [ ] Close the published exe, `rtk pwsh tools/visual/New-PostgresScenario.ps1 -Action Stop`, `rtk dotnet build-server shutdown`.
+- [x] Text-check tests first, `tests/Squill.App.WinUI.Tests/ForeignKeyMenuTests.cs` (extend): the canvas contains `GridFollowButton.Box`, `GridFollowButton.TextRoom`, `FollowCellRequested`, `SquillAccentLineColor`, `SquillAccentSoftColor`, `InputSystemCursorShape.Hand`, and no `ForeignKeysAt`; `QueryTabView.cs` contains `FollowChoicesAt`, `FollowChoiceText`, `FollowCellRequested`, `NavigableColumns`, and no `ItemsSource` in `FollowAt`. Link any new source file the test project copies.
+- [x] Implement the canvas API, drawing, hover, tooltip, click, measure change, and the host changes.
+- [x] `ThemeLookupScanTests`, `ControlStylesTests` and the existing `ForeignKeyMenuTests` stay green.
+- [x] AOT publish (`eng/check-aot-warnings.ps1 -Head WinUI`, baseline only) and start the published exe.
+- [x] Drive on PostgreSQL with real foreign keys (recipe 3), see "Drive" below; read every PNG; write in the Done notes what was driven and `not driven (<why>)` for the rest.
+- [x] Close the published exe, `rtk pwsh tools/visual/New-PostgresScenario.ps1 -Action Stop`, `rtk dotnet build-server shutdown`.
 
 ### Drive
 1. `rtk pwsh tools/visual/New-PostgresScenario.ps1 -Action Start -Dir $d` (profile `pg-visual`, Staging; type the printed password at the connect prompt), `SQUILL_NO_UPDATE_CHECK=1`, `SQUILL_DATA_DIR=$d`; theme through `$d/settings.json` (`tools/visual/README.md`, "Theme").
@@ -86,6 +86,15 @@ Exists today:
 ## Open points (defaults)
 - Button shown on every followable cell of the **hovered row** (not only the hovered cell), plus the active cell. Default: hovered row, for discoverability; the owner may narrow it to the hovered cell.
 - Click acts on press, like the header sort and filter buttons. Default: on press.
+
+## Outcome
+- Claims checked before coding: `DataGridCanvas`, `QueryTabView` and P21-118 members match the card; no deviation.
+- Implemented as specified. Two details beyond the card: (1) the tooltip is a cached `ToolTip` opened explicitly (`IsOpen`), because a tip set with `ToolTipService.SetToolTip` while the pointer is already over the canvas never opened in the drive; it shows above the pointer (`PlacementMode.Mouse`). (2) `tools/visual/Drive-Window.ps1` `Hover` now ends with a real relative mouse move: `SetCursorPos` alone raised no pointer move in WinUI (header hover buttons did not show either).
+- Driven on PostgreSQL 17 (podman, trust authentication through `pg_hba.conf`, so no password prompt), published AOT exe, 2400x1600 screen at scale 1, window 1440x1250: French + Dark and English + Light. Seen and read: no button with the pointer away, muted button on the hovered row, active-cell button after a click (numbers end before it), pill + accent + tooltip ("Ouvrir clients · id (Ctrl+B)" / "Open clients · id (Ctrl+B)", "Choose the row to open: 2 keys (Ctrl+B)"), click opens a new tab on `ventes.clients`, `avoirs.commande_id` button opens a two-item menu (`commandes · id (commande_id)`, `commandes · id, client_id (commande_id, client_id)`) under the button and keeps it lit, both items picked once, `Ctrl+B` on that cell opens the same menu, `avoirs` row 2 (NULL keys) has no button.
+- **Finding on PostgreSQL (not fixed here)**: every opened tab fails with `42883: operator does not exist: integer = text` (`SELECT * FROM "ventes"."clients" WHERE "id" = @p1`; same for `commandes`, single and composite choice). The `@p1` sigil fix (7377844) makes the parameter reach the server, but `ParameterValue` carries text only, so Npgsql binds it as `text` and PostgreSQL refuses `integer = text`. Proposed card: bind the followed values typed (from the referenced column's CLR/DB type) or cast per dialect, with a test on the executed command per dialect and a drive on PostgreSQL. SQLite and the fake connection hide it.
+- Also seen, not investigated: after following a key and returning to the original query tab, that tab's editor stopped accepting typed text in one run (a new tab worked).
+- not driven (no drag action): a narrow column (covered by `TextRoom` tests); not driven (scale): 125 / 150 % (machine at 100 %, both draw and hit-test use the same `Box` in logical units); not driven (time): live theme switch with the grid shown (colours are resolved again after `ActualThemeChanged`, as before), a click on the `avoirs.client_id` button (composite key only, same `FollowAt` path), `Ctrl+B` on a single-key cell (same path as the button); not driven by design: Narrator / UI Automation of the button.
+- The auto-width change re-measures once when `HasSource` arrives: no visible jump in the drive.
 
 ## Suggested commit message
 Follow a foreign key from a button inside the WinUI grid cell

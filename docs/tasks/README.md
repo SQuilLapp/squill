@@ -552,7 +552,7 @@ Depends on: <card ids, ranges allowed>
 | [P21-116](phase-21/P21-116-winui-result-header.md) | WinUI: two-row result header that collapses without wrapping | P21-115 | done |
 | [P21-117](phase-21/P21-117-avalonia-result-header.md) | Avalonia: two-row result header that collapses without wrapping | P21-115, P21-116 | done |
 | [P21-118](phase-21/P21-118-presentation-foreign-key-cell-button.md) | Presentation: which grid cells get a foreign key button, and what it opens | P21-41 | done |
-| [P21-119](phase-21/P21-119-winui-foreign-key-cell-button.md) | WinUI: a foreign key button inside the grid cell | P21-118 | todo |
+| [P21-119](phase-21/P21-119-winui-foreign-key-cell-button.md) | WinUI: a foreign key button inside the grid cell | P21-118 | done |
 | [P21-120](phase-21/P21-120-avalonia-foreign-key-cell-button.md) | Avalonia: a foreign key button inside the grid cell | P21-118, P21-119 | todo |
 
 ### Phase 9 - Visual conformance
