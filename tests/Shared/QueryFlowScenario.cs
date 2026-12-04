@@ -102,6 +102,18 @@ public static class QueryFlowScenario
         await named.WaitAsync(TimeSpan.FromSeconds(30), Ct);
         Assert.Equal(3, Convert.ToInt32(Assert.Single(rig.Tab.Results).Grid!.GetCell(0, 0), CultureInfo.InvariantCulture));
 
+        // P21-123: a panel value with the number hint binds a number, so it compares with an integer column on every engine.
+        rig.Editor.Text = $"select name from {t} where id = {spec.Sigil}n";
+        var typed = rig.Tab.RunCommand.ExecuteAsync(null);
+        await WaitForPanelAsync(rig.Tab);
+        rig.Tab.ParameterRows[0].HintIndex = 1;
+        rig.Tab.ParameterRows[0].Text = "1";
+        rig.Tab.RunParametersCommand.Execute(null);
+        await typed.WaitAsync(TimeSpan.FromSeconds(30), Ct);
+        var byId = Assert.Single(rig.Tab.Results);
+        Assert.True(byId.Kind == ResultKind.Grid, byId.Text);
+        Assert.Equal(1, byId.Grid!.RowCount);
+
         if (spec.Positional is null)
             return;
         rig.Editor.Text = $"select id from {t} where name = {spec.Positional}";

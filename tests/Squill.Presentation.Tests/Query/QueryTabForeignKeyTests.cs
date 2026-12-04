@@ -260,6 +260,34 @@ public sealed class QueryTabForeignKeyTests : IAsyncLifetime
         Assert.Equal("2", Assert.Single(recorder.Calls.Single(c => c.Sql.StartsWith("SELECT * FROM", StringComparison.Ordinal)).Parameters).Value);
     }
 
+    [Fact]
+    public async Task PanelValue_WithNumberHint_BindsLong_AndRemembersTheHint()
+    {
+        var recorder = new RecordingConnection(_connection);
+        var schema = await _connection.ReadSchemaAsync(CancellationToken.None);
+        var profile = new ConnectionProfile(Guid.NewGuid(), "p", DatabaseDialect.Sqlite, null, null, null, null, _file, null);
+        var session = new ConnectionSession(profile, recorder, schema, null);
+        var tab = new QueryTabViewModel(session, new StubSqlEditor(), new History(), new Settings(), new ImmediateDispatcher(), _dialogs);
+        tab.Editor.Text = "SELECT * FROM parent WHERE id = @p1";
+
+        var run = tab.RunCommand.ExecuteAsync(null);
+        for (var i = 0; i < 100 && !tab.IsParametersPanelOpen; i++)
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+        tab.ParameterRows[0].HintIndex = 1;
+        tab.ParameterRows[0].Text = "2";
+        tab.RunParametersCommand.Execute(null);
+        await run;
+
+        Assert.Equal(2L, Assert.Single(recorder.Calls.Single(c => c.Sql.StartsWith("SELECT * FROM", StringComparison.Ordinal)).Parameters).Value);
+
+        var again = tab.RunCommand.ExecuteAsync(null);
+        for (var i = 0; i < 100 && !tab.IsParametersPanelOpen; i++)
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+        Assert.Equal(1, tab.ParameterRows[0].HintIndex);
+        tab.IgnoreParametersCommand.Execute(null);
+        await again;
+    }
+
     private static async Task<ResultViewModel> RunOn(QueryTabViewModel tab, string sql)
     {
         tab.Editor.Text = sql;

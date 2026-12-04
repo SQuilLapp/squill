@@ -11,11 +11,13 @@ public sealed partial class ParameterRowViewModel : ObservableObject
     /// <param name="name">Parameter name without its sigil.</param>
     /// <param name="text">Initial text, usually the value of the previous run.</param>
     /// <param name="isNull">Whether NULL is passed initially.</param>
-    public ParameterRowViewModel(string name, string? text, bool isNull)
+    /// <param name="hintIndex">Initial type hint (0 text, 1 number, 2 date, 3 bool), usually the one of the previous run.</param>
+    public ParameterRowViewModel(string name, string? text, bool isNull, int hintIndex = 0)
     {
         Name = name;
         Text = text;
         IsNull = isNull;
+        HintIndex = hintIndex;
     }
 
     /// <summary>Gets the parameter name without its sigil.</summary>
@@ -46,7 +48,7 @@ public sealed partial class ParameterRowViewModel : ObservableObject
     /// <summary>Gets the badge shown on a text variable row.</summary>
     public string Badge => IsVariable ? UiText.Get("editor.textVariable") : "";
 
-    /// <summary>Gets or sets the type hint (0 text, 1 number, 2 date, 3 bool) used only to validate the input.</summary>
+    /// <summary>Gets or sets the type hint (0 text, 1 number, 2 date, 3 bool) that validates the input and the type the value is bound with.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Error), nameof(HasError))]
     public partial int HintIndex { get; set; }
@@ -80,5 +82,27 @@ public sealed partial class ParameterRowViewModel : ObservableObject
     /// <summary>Gets whether <see cref="Error"/> is set.</summary>
     public bool HasError => Error is not null;
 
-    internal ParameterValue ToValue() => new(Name, Text, IsBound && IsNull);
+    internal ParameterValue ToValue()
+    {
+        var isNull = IsBound && IsNull;
+        object? typed = null;
+        if (IsBound && !isNull && Text is { } text)
+        {
+            typed = HintIndex switch
+            {
+                1 => long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var l) ? l
+                    : decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var m) ? m : null,
+                2 => DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null,
+                3 => text.Trim().ToLowerInvariant() switch { "true" or "1" => true, "false" or "0" => false, _ => null },
+                _ => null,
+            };
+        }
+
+        return new ParameterValue(Name, Text, isNull, typed);
+    }
+
+    /// <summary>Gets the type hint that produces a bound value of the given type again.</summary>
+    /// <param name="value">The value bound by the previous run, or <see langword="null"/>.</param>
+    /// <returns>1 for a number, 2 for a date, 3 for a bool, 0 (text) otherwise.</returns>
+    internal static int HintOf(object? value) => value switch { long or decimal => 1, DateTime => 2, bool => 3, _ => 0 };
 }

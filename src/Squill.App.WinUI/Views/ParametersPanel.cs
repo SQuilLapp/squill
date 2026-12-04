@@ -93,8 +93,12 @@ internal sealed partial class ParametersPanel : UserControl
         var label = new TextBlock { Text = row.Label, VerticalAlignment = VerticalAlignment.Center, Style = (Style)Application.Current.Resources["MonoTextBlockStyle"] };
         var box = new TextBox { Text = row.Text ?? "", FontFamily = (Microsoft.UI.Xaml.Media.FontFamily)Application.Current.Resources["SquillFontMono"], IsEnabled = row.IsValueEnabled };
         var isNull = new CheckBox { Content = UiText.Get("editor.passNull"), IsChecked = row.IsNull, MinWidth = 0 };
-        var hint = new ComboBox { ItemsSource = ParameterRowViewModel.Hints, SelectedIndex = row.HintIndex, MinWidth = 90, Visibility = row.IsBound ? Visibility.Visible : Visibility.Collapsed };
+        var hint = new ComboBox { MinWidth = 90, Visibility = row.IsBound ? Visibility.Visible : Visibility.Collapsed };
         var badge = new TextBlock { Text = row.Badge, FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Visibility = row.IsVariable ? Visibility.Visible : Visibility.Collapsed };
+        // Items added in code: binding this list as the items source throws E_INVALIDARG under Native AOT (P21-123).
+        foreach (var h in ParameterRowViewModel.Hints)
+            hint.Items.Add(h);
+        hint.SelectedIndex = row.HintIndex;
         isNull.Visibility = row.IsBound ? Visibility.Visible : Visibility.Collapsed;
         var error = new TextBlock { FontSize = 12, Margin = new Thickness(128, 0, 0, 0) };
         void Sync()

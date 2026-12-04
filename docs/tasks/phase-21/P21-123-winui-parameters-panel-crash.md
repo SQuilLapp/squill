@@ -1,6 +1,6 @@
 # P21-123 - WinUI crash when the parameters panel opens, then typed panel values
 
-Status: todo
+Status: done
 Depends on: P21-29, P21-121
 
 ## Goal
@@ -30,16 +30,16 @@ Exists today (checked in the code, starting points, not conclusions):
 - Oracle and Informix container runs (large images): covered by the recorded-command test only, write `not run (image size)`.
 
 ## Tasks
-- [ ] Publish both heads (`rtk pwsh eng/check-aot-warnings.ps1 -Head WinUI`, `-Head Avalonia`), start the PostgreSQL scenario (P21-121 "Drive", step 1, trust-auth workaround), run the reproduction matrix, record the table and the evidence.
-- [ ] Tests first (each must fail before its fix):
+- [x] Publish both heads (`rtk pwsh eng/check-aot-warnings.ps1 -Head WinUI`, `-Head Avalonia`), start the PostgreSQL scenario (P21-121 "Drive", step 1, trust-auth workaround), run the reproduction matrix, record the table and the evidence.
+- [x] Tests first (each must fail before its fix):
   - WinUI text check: link `src/Squill.App.WinUI/Views/ParametersPanel.cs` as `Content` (`Xaml\ParametersPanel.cs`, like `QueryTabView.cs`) in `tests/Squill.App.WinUI.Tests/Squill.App.WinUI.Tests.csproj`; new test in `EditorToolbarTests.cs` (or a new `ParametersPanelTests.cs`) asserting the file has no `ItemsSource` (precedent `ForeignKeyMenuTests`, `HomePageTests`). If the cause is elsewhere, pin that fix line instead.
   - Presentation, `tests/Squill.Presentation.Tests/Query/` (next to `ParameterValueTests`): `ToValue` per hint (`"2"` number -> `2L`, `"2.5"` -> `2.5m`, a date -> `DateTime`, `"1"` bool -> `true`, text -> `Value` null and `Bound` `"2"`, NULL -> `Bound` null); the hint index restored from a previous value.
   - `QueryTabForeignKeyTests` (recording connection): choose hint number for `@p1`, type `2`, run, the recorded parameter is `2L`; `PanelValue_StillBindsText` stays green unchanged.
   - Docker-gated, `tests/Shared/QueryFlowScenario.cs` `NamedAndPositionalParameters`: after the existing text case, `select name from {t} where id = {spec.Sigil}n` with hint number and `1`, assert exactly one row. Run `rtk pwsh eng/run-docker-tests.ps1 -Engine postgres` (mandatory; first with the hint left on text to record the `42883` in the Done notes), then `mysql` and `sqlserver`. A skipped Docker test is never reported as verified.
-- [ ] Implement the crash fix and the typed values; XML doc on every new or changed member (grep check).
-- [ ] Recipe 2 and 3 acceptance, WinUI with `Squill.Windows.slnx`; `ThemeLookupScanTests` and existing UI tests green.
-- [ ] Drive the fixed published exes (WinUI, then Avalonia) on PostgreSQL: the matrix variant that crashed no longer crashes; `where id = @id` with hint number and `1` shows client 1; with hint text the error is the server's message in the result, not a crash. Capture dark French and light English, read the PNGs; write `not driven (<why>)` for any step not driven.
-- [ ] Close everything: both published exes, `rtk pwsh tools/visual/New-PostgresScenario.ps1 -Action Stop` (check `podman ps -a`), `rtk dotnet build-server shutdown`.
+- [x] Implement the crash fix and the typed values; XML doc on every new or changed member (grep check).
+- [x] Recipe 2 and 3 acceptance, WinUI with `Squill.Windows.slnx`; `ThemeLookupScanTests` and existing UI tests green.
+- [x] Drive the fixed published exes (WinUI, then Avalonia) on PostgreSQL: the matrix variant that crashed no longer crashes; `where id = @id` with hint number and `1` shows client 1; with hint text the error is the server's message in the result, not a crash. Capture dark French and light English, read the PNGs; write `not driven (<why>)` for any step not driven.
+- [x] Close everything: both published exes, `rtk pwsh tools/visual/New-PostgresScenario.ps1 -Action Stop` (check `podman ps -a`), `rtk dotnet build-server shutdown`.
 
 ## Acceptance criteria
 - Recipe 2 and 3 acceptance ([recipe.md](recipe.md)), both heads, AOT publish at baseline warnings.
@@ -51,6 +51,26 @@ Exists today (checked in the code, starting points, not conclusions):
 - **Not reproducible** on the current build (the two crashes may depend on timing or on the P21-121 build): follow the matrix, including the older build, before concluding.
 - **Number hint and decimals**: a `decimal` compared with an `integer` column works on PostgreSQL (`integer` widens to `numeric`) and the other engines; a `long` against a PostgreSQL `integer` uses the `integer = bigint` operator. Dates bind as `DateTime` (`timestamp` on Npgsql): comparing with a `date` column works on PostgreSQL; record any engine where it does not.
 - **Record equality** of `ParameterValue` now carries a `Value` for panel rows: only tests compare whole records (checked by P21-121).
+
+## Outcome
+- Diagnosis confirmed, with one correction. Evidence (temporary `try` / `catch` + `CrashLog.Write` around `BuildRow`, removed): `System.ArgumentException 0x80070057` (E_INVALIDARG) at `ABI.Microsoft.UI.Xaml.Controls.IItemsControlMethods.set_ItemsSource` from `ParametersPanel.BuildRow`; the plain exe left no crash.log, only event 1000 (`CoreMessagingXP.dll`, `0xc000027b`) and 1001 (`combase.dll`, `80070057`). Fix: items added in code (`hint.Items.Add`), `Hints` unchanged.
+- Wrong in the card: variant 3 (`${name}` only) also crashes. The row hides the ComboBox (`Visibility.Collapsed`) but `ItemsSource` is still set on it, so every panel crashes, not only bound parameters.
+- Reproduction matrix (published exes, PostgreSQL 17 under podman with trust auth, temp `SQUILL_DATA_DIR`):
+
+| Variant | Head | Tries | Crashed | Evidence |
+|---|---|---|---|---|
+| 1 `select * from ventes.clients where id = @id` (PostgreSQL) | WinUI | 3 | yes, 3/3 | event 1000/1001; crash.log with the `set_ItemsSource` stack (instrumented build) |
+| 2 `select * from clients where id = :id` (SQLite `pg-prod-eu`) | WinUI | 2 | yes, 2/2 | same stack |
+| 3 `select * from clients where nom = '${nom}'` (SQLite) | WinUI | 2 | yes, 2/2 | same stack |
+| 4 as variant 1 | Avalonia | 2 | no | panel opens, ":id" row, "texte" hint (screenshot) |
+
+  The older build (`8fa2ef3`) was not tried: the crash reproduced on the current build.
+- Typed values: `ToValue()` binds `long` / `decimal` / `DateTime` / `bool` by hint, text unchanged; `HintOf` restores the hint from the previous value (one optional constructor parameter `hintIndex`). Before the fix the Docker scenario (number hint, `1`, integer column) failed on PostgreSQL 17 with `42883: operator does not exist: integer = text`; it passes after.
+- Tests: `EditorToolbarTests.ParametersPanel_fills_the_hint_combo_in_code_without_ItemsSource` (fails before the fix), `ParameterRowValueTests` (new), `QueryTabForeignKeyTests.PanelValue_WithNumberHint_BindsLong_AndRemembersTheHint`, `QueryFlowScenario.NamedAndPositionalParameters` (number-hint case). Both slnx build with 0 warnings; `Squill.Windows.slnx` tests 5766 passed / 385 skipped / 0 failed, `Squill.slnx` 5602 / 435 / 0. AOT check: only baseline warnings, both heads.
+- Docker (`run-docker-tests.ps1`): PostgreSQL pass (158, 1 unrelated skip). MySQL: the `QueryFlow` test passes; the only remaining failure is `SchemaDumpFlowTests.DumpAndRestore_GivesTheSameSchemaAndRows` (known dump restore bug, P21-124); a first run also showed 34 `DesignerMatrixTests` / fixture failures at 0 ms that did not repeat on the next two runs (container start-up while another container was running). SQL Server: `QueryFlow` passes; one failure `ActivityReaderTests.TerminateSessionAsync_IdleSession_DisappearsAndUnknownIdIsRefused` (2 min timeout, a session-kill test unrelated to parameters, not re-run). Oracle / Informix: not run (image size).
+- Drive on the fixed published exes against PostgreSQL 17: WinUI dark French, `where id = @id`: panel opens (no crash), hint text + `1` shows the server's `42883` in the result; hint "nombre" + `1` runs (0 rows, id 1 absent from the scenario), `10482` shows the client row; the hint is remembered on the next run. WinUI light English: panel with "number", result 1 row. Avalonia light English: the number-hint run returns the `10482` row (the hint was chosen by keyboard, the panel itself was captured only before the fix on Avalonia, dark French). PNGs read.
+- Not done: a text-hint value still fails on PostgreSQL against an integer column (accepted by the card); proposed follow-up card if wanted: bind panel text as an untyped literal or guess the hint from the column type.
+- Left running: nothing (container `squill-visual-pg` removed, build server shut down; the podman machine was already running and was not touched).
 
 ## Suggested commit message
 Fix the WinUI parameters panel crash and bind panel values with their type hint

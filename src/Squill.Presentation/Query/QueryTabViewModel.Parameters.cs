@@ -55,7 +55,7 @@ public sealed partial class QueryTabViewModel
         foreach (var name in names)
         {
             _session.ParameterValues.TryGetValue(name, out var previous);
-            var row = new ParameterRowViewModel(name, previous?.Text, previous?.IsNull ?? false);
+            var row = new ParameterRowViewModel(name, previous?.Text, previous?.IsNull ?? false, ParameterRowViewModel.HintOf(previous?.Value));
             row.PropertyChanged += (_, _) => RunParametersCommand.NotifyCanExecuteChanged();
             ParameterRows.Add(row);
         }
