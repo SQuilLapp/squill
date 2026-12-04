@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-04
+
 ### Added
 
 - Grid, both heads: a small arrow button inside foreign key cells opens the referenced row (a menu when the column belongs to several keys); `Ctrl+B` does the same.
@@ -48,6 +50,9 @@
 
 ### Fixed
 
+- Following a foreign key on PostgreSQL no longer fails with `operator does not exist: integer = text`: the followed value is bound with its column type.
+- WinUI: opening the parameters panel (any query with `@name`, `:name` or `${name}`) no longer crashes the app; typed hints (number, date, boolean) now bind typed values.
+- WinUI: the first query tab's editor no longer stops accepting typed text after another tab is added.
 - MySQL / MariaDB schema dumps now restore into the connected database (names of the dumped database are no longer qualified); dumps made before still point at the source database.
 - Avalonia explorer context menu showed every entry for every node and its clicks found no node (the menu did not get the node as data context before opening).
 - Foreign keys in the grid, in both heads: a key glyph on foreign key column headers, `Go to referenced row` (`Ctrl+B`) and `Referencing rows` in the cell context menu, each opening the matching rows in a new query tab.
