@@ -73,22 +73,54 @@ public sealed partial class QueryTabView : UserControl
     private readonly TextBlock _empty = new() { Margin = new Thickness(12), Text = UiText.Get("results.empty"), Foreground = Brush("SquillFg3Brush") };
     private readonly ProgressBar _progress = new() { IsIndeterminate = true, Height = 2, Visibility = Visibility.Collapsed };
     private readonly StackPanel _resultTabs = new() { Orientation = Orientation.Horizontal, Spacing = 2 };
-    private readonly Button _exportButton = new() { Height = 26, MinHeight = 26, Padding = new Thickness(10, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
+    private readonly Button _exportButton = new() { Style = Res("VariantButtonStyle"), Height = 28, MinHeight = 28, MinWidth = 0, Padding = new Thickness(10, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _exportLabel = Label(UiText.Get("results.export"));
+    private readonly MenuFlyoutItem _moreCsv = new() { Text = UiText.Get("results.export") + " CSV" };
+    private readonly MenuFlyoutItem _moreJson = new() { Text = UiText.Get("results.export") + " JSON" };
+    private readonly MenuFlyoutItem _moreDelete = new() { Text = UiText.Get("results.header.delete") };
+    private readonly MenuFlyoutItem _moreRevert = new() { Text = UiText.Get("results.header.revert") };
+    private readonly Button _viewMore = new() { Style = Res("IconButtonStyle"), Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Button _editMore = new() { Style = Res("IconButtonStyle"), Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };
     private readonly MenuFlyoutItem _exportTitle = new() { IsEnabled = false };
     private readonly MenuFlyoutItem _exportCsv = new() { Text = "CSV", KeyboardAcceleratorTextOverride = UiText.Get("results.exportCsvDetail") };
     private readonly MenuFlyoutItem _exportJson = new() { Text = "JSON", KeyboardAcceleratorTextOverride = UiText.Get("results.exportJsonDetail") };
     private readonly Dictionary<ResultViewModel, (Button Button, TextBlock Count)> _resultButtons = [];
-    private readonly Button _addRow = new() { Style = Res("IconButtonStyle"), Width = 26, Height = 26 };
-    private readonly Button _deleteRows = new() { Style = Res("IconButtonStyle"), Width = 26, Height = 26 };
-    private readonly Button _revertRows = new() { Style = Res("IconButtonStyle"), Width = 26, Height = 26 };
-    private readonly StackPanel _rowTools = new() { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
+    private readonly Button _addRow = HeaderButton("GhostButtonStyle");
+    private readonly Button _deleteRows = HeaderButton("GhostButtonStyle");
+    private readonly Button _revertRows = HeaderButton("GhostButtonStyle");
+    private readonly TextBlock _addLabel = Label(UiText.Get("results.header.addRow"));
+    private readonly TextBlock _deleteLabel = Label(UiText.Get("results.header.delete"));
+    private readonly TextBlock _revertLabel = Label(UiText.Get("results.header.revert"));
+    private readonly TextBlock _gridLabel = Label(UiText.Get("chart.grid"));
+    private readonly TextBlock _chartLabel = Label(UiText.Get("chart.chart"));
+    private readonly TextBlock _stateText = Label("");
+    private readonly TextBlock _keyText = Label("");
+    private readonly TextBlock _reasonText = Label("");
+    private readonly TextBlock _pendingText = Label("");
+    private readonly StackPanel _statePanel = new() { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+    private readonly StackPanel _editButtons = new() { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Border _stateSeparator = new() { Width = 1, Height = 16, VerticalAlignment = VerticalAlignment.Center };
+    private readonly StackPanel _viewToggle = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+    private readonly ResultSearchBox _search = new();
+    private readonly StackPanel _resultsHeader = new();
+    private Border _viewRow = null!;
+    private Border _editRow = null!;
+    private ScrollViewer _chipScroll = null!;
+    private FrameworkElement _gridIcon = null!;
+    private FrameworkElement _chartIcon = null!;
+    private FrameworkElement _exportChevron = null!;
+    private FrameworkElement _unlockIcon = null!;
+    private FrameworkElement _lockIcon = null!;
+    private ResultHeaderWidths? _headerWidths;
+    private bool _editShown;
+    private bool _editable;
+    private bool _chartShown;
+    private GridSelection? _selection;
     private readonly Button _previewSql = new() { Height = 26, MinHeight = 26, Content = UiText.Get("results.previewSql") };
     private readonly Button _commit = new() { Style = Res("PrimaryButtonStyle"), Height = 26, MinHeight = 26, Content = UiText.Get("results.commit") };
     private readonly Button _discard = new() { Height = 26, MinHeight = 26, Content = UiText.Get("results.cancel") };
     private readonly TextBlock _editStatus = new() { VerticalAlignment = VerticalAlignment.Center, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
     private readonly TextBlock _editDetail = new() { VerticalAlignment = VerticalAlignment.Center, FontSize = 12, Foreground = Brush("SquillFg2Brush") };
-    private readonly StackPanel _marker = new() { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
-    private readonly TextBlock _markerText = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
     private readonly FilterBar _filterBar = new();
     private readonly Border _footer = new() { Height = 26, Padding = new Thickness(12, 0, 12, 0), Visibility = Visibility.Collapsed, BorderThickness = new Thickness(0, 1, 0, 0), Background = Brush("SquillBgSurfaceBrush"), BorderBrush = Brush("SquillBorderSubtleBrush") };
     private readonly TextBlock _footerText = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Foreground = Brush("SquillFg2Brush") };
@@ -97,8 +129,6 @@ public sealed partial class QueryTabView : UserControl
     private readonly Border _editBar = new() { Height = 36, Padding = new Thickness(12, 0, 12, 0), Visibility = Visibility.Collapsed, BorderThickness = new Thickness(0, 0, 0, 1), Background = Brush("SquillInfoSoftBrush"), BorderBrush = Brush("SquillBorderSubtleBrush") };
     private readonly List<(FrameworkElement Icon, string Brush)> _icons = [];
     private readonly Grid _results = new() { Background = Brush("SquillBgBaseBrush") };
-    private Border? _resultsHeader;
-    private (string Text, bool Editable)? _markerLook;
     private ResultEditorViewModel? _editor;
     private QueryTabViewModel? _tab;
     private ResultViewModel? _result;
@@ -108,8 +138,8 @@ public sealed partial class QueryTabView : UserControl
     private readonly ColumnMenu _columnMenu = new();
     private readonly GeometryViewer _mapViewer = new();
     private readonly ChartView _chartView = new() { Visibility = Visibility.Collapsed };
-    private readonly ToggleButton _showGrid = new() { Content = UiText.Get("chart.grid"), Height = 26, MinHeight = 26, Padding = new Thickness(10, 0, 10, 0), IsChecked = true };
-    private readonly ToggleButton _showChart = new() { Content = UiText.Get("chart.chart"), Height = 26, MinHeight = 26, Padding = new Thickness(10, 0, 10, 0) };
+    private readonly Button _showGrid = new() { Style = Res("VariantButtonStyle"), MinWidth = 0, Height = 28, MinHeight = 28, Padding = new Thickness(10, 0, 10, 0), CornerRadius = new CornerRadius(6, 0, 0, 6) };
+    private readonly Button _showChart = new() { Style = Res("VariantButtonStyle"), MinWidth = 0, Height = 28, MinHeight = 28, Padding = new Thickness(10, 0, 10, 0), Margin = new Thickness(-1, 0, 0, 0), CornerRadius = new CornerRadius(0, 6, 6, 0) };
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<IGridDataSource, ChartViewModel> _charts = [];
     private readonly TextBlock _mapTitle = new() { FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly Border _mapHost = new() { Visibility = Visibility.Collapsed, BorderThickness = new Thickness(0, 1, 0, 0) };
@@ -143,15 +173,19 @@ public sealed partial class QueryTabView : UserControl
         var strip = BuildResultsHeader();
         _exportCsv.Click += (_, _) => Export(new CsvResultExporter());
         _exportJson.Click += (_, _) => Export(new JsonResultExporter());
+        _moreCsv.Click += (_, _) => Export(new CsvResultExporter());
+        _moreJson.Click += (_, _) => Export(new JsonResultExporter());
         _issuesButton.Flyout = new Flyout { Content = _issueList };
         _issueList.ItemClick += OnIssueClicked;
         _addRow.Click += (_, _) => _result?.EditController?.AddRow();
         _deleteRows.Click += (_, _) => _result?.EditController?.DeleteSelectedRows();
         _revertRows.Click += (_, _) => _result?.EditController?.RevertSelectedRows();
+        _moreDelete.Click += (_, _) => _result?.EditController?.DeleteSelectedRows();
+        _moreRevert.Click += (_, _) => _result?.EditController?.RevertSelectedRows();
         _editBar.Child = BuildBanner();
         var resultKeys = new AcceleratorSet(results);
         resultKeys.Add("script.save", () => _result?.Editor?.CommitCommand.Execute(null));
-        resultKeys.Add("grid.find", () => _filterBar.FocusSearch());
+        resultKeys.Add("grid.find", () => _search.FocusSearch());
         KeymapInput.Changed += (_, _) => RefreshHints();
         _grid.Canvas.ColumnMenuRequested += OnColumnMenuRequested;
         _grid.Canvas.BodyMenuRequested += OnBodyMenuRequested;
@@ -227,46 +261,225 @@ public sealed partial class QueryTabView : UserControl
         ActualThemeChanged += (_, _) => PaintResults();
     }
 
-    private Border BuildResultsHeader()
+    private static TextBlock Label(string text) => new() { Text = text, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.NoWrap };
+
+    private static Button HeaderButton(string style) => new() { Style = Res(style), Height = 28, MinHeight = 28, MinWidth = 0, Padding = new Thickness(10, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
+
+    private static StackPanel IconLabel(params FrameworkElement[] parts)
     {
-        SetIcon(_addRow, "SquillIconPlus", "results.addRow");
-        SetIcon(_deleteRows, "SquillIconTrash", "results.deleteRows");
-        SetIcon(_revertRows, "SquillIconUndo", "results.revertRows");
-        foreach (var tool in new UIElement[] { _addRow, _deleteRows, _revertRows })
-            _rowTools.Children.Add(tool);
-        _exportButton.Content = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 6,
-            Children =
-            {
-                new TextBlock { Text = UiText.Get("results.export"), VerticalAlignment = VerticalAlignment.Center },
-                Track(Icons.Create("SquillIconCollapse", 10, Brush("SquillFg2Brush")), "SquillFg2Brush"),
-            },
-        };
+        var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+        foreach (var part in parts)
+            panel.Children.Add(part);
+        return panel;
+    }
+
+    private FrameworkElement HeaderIcon(string icon, string brush, double size = 14) => Track(Icons.Create(icon, size, Brush(brush)), brush);
+
+    private void SetMore(Button button)
+    {
+        button.Content = HeaderIcon("SquillIconMore", "SquillFg2Brush");
+        ToolTipService.SetToolTip(button, UiText.Get("results.header.more"));
+        AutomationProperties.SetName(button, UiText.Get("results.header.more"));
+    }
+
+    // Two rows (view, edit) that never wrap: LayoutResultHeader() picks how much of their text to show.
+    private StackPanel BuildResultsHeader()
+    {
+        _gridIcon = Icons.Create("SquillIconTable", 14, Brush("SquillFg2Brush"));
+        _chartIcon = Icons.Create("SquillIconChart", 14, Brush("SquillFg2Brush"));
+        _showGrid.Content = IconLabel(_gridIcon, _gridLabel);
+        _showChart.Content = IconLabel(_chartIcon, _chartLabel);
+        ToolTipService.SetToolTip(_showGrid, UiText.Get("chart.grid"));
+        ToolTipService.SetToolTip(_showChart, UiText.Get("chart.chart"));
+        _showGrid.Click += (_, _) => SetChartMode(false);
+        _showChart.Click += (_, _) => SetChartMode(true);
+        _viewToggle.Children.Add(_showGrid);
+        _viewToggle.Children.Add(_showChart);
+        _exportChevron = HeaderIcon("SquillIconCollapse", "SquillFg2Brush", 10);
+        _exportButton.Content = IconLabel(HeaderIcon("SquillIconDownload", "SquillFg2Brush"), _exportLabel, _exportChevron);
+        ToolTipService.SetToolTip(_exportButton, UiText.Get("results.export"));
         var menu = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
         menu.Items.Add(_exportTitle);
         menu.Items.Add(_exportCsv);
         menu.Items.Add(_exportJson);
         _exportButton.Flyout = menu;
-        _marker.Children.Add(_markerText);
-        _showGrid.Click += (_, _) => SetChartMode(false);
-        _showChart.Click += (_, _) => SetChartMode(true);
-        var viewToggle = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Children = { _showGrid, _showChart } };
-        var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center, Children = { viewToggle, _rowTools, _exportButton } };
-        Grid.SetColumn(_marker, 1);
-        Grid.SetColumn(tools, 2);
-        var row = new Grid { ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = GridLength.Auto } } };
-        row.Children.Add(new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalAlignment = VerticalAlignment.Center, Content = _resultTabs });
-        row.Children.Add(_marker);
-        row.Children.Add(tools);
-        return _resultsHeader = new Border { Height = 32, Padding = new Thickness(8, 0, 8, 0), BorderThickness = new Thickness(0, 0, 0, 1), BorderBrush = Brush("SquillBorderSubtleBrush"), Background = Brush("SquillBgBaseBrush"), Child = row };
+        var viewMenu = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
+        viewMenu.Items.Add(_moreCsv);
+        viewMenu.Items.Add(_moreJson);
+        _viewMore.Flyout = viewMenu;
+        SetMore(_viewMore);
+
+        var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = ResultHeaderLayout.ItemSpacing, VerticalAlignment = VerticalAlignment.Center };
+        _chipScroll = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalAlignment = VerticalAlignment.Center, Content = _resultTabs };
+        left.Children.Add(_chipScroll);
+        left.Children.Add(_viewToggle);
+        var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = ResultHeaderLayout.ItemSpacing, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(ResultHeaderLayout.ItemSpacing, 0, 0, 0), Children = { _search, _exportButton, _viewMore } };
+        Grid.SetColumn(right, 2);
+        var viewGrid = new Grid { ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition(), new ColumnDefinition { Width = GridLength.Auto } }, Children = { left, right } };
+        _viewRow = new Border { Padding = new Thickness(ResultHeaderLayout.HorizontalPadding, ResultHeaderLayout.VerticalPadding, ResultHeaderLayout.HorizontalPadding, ResultHeaderLayout.VerticalPadding), BorderThickness = new Thickness(0, 0, 0, 1), BorderBrush = Brush("SquillBorderSubtleBrush"), Background = Brush("SquillBgBaseBrush"), Child = viewGrid };
+        _viewRow.SizeChanged += (_, _) => LayoutResultHeader();
+
+        _unlockIcon = Icons.Create("SquillIconUnlock", 14, Brush("SquillSuccessBrush"));
+        _lockIcon = Icons.Create("SquillIconLock", 14, Brush("SquillFg3Brush"));
+        _statePanel.Children.Add(_unlockIcon);
+        _statePanel.Children.Add(_lockIcon);
+        _stateText.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+        _statePanel.Children.Add(_stateText);
+        _keyText.FontSize = 12;
+        _reasonText.FontSize = 12;
+        _reasonText.TextTrimming = TextTrimming.CharacterEllipsis; // the only header text allowed to trim: a reason is not a label
+        _pendingText.FontSize = 12;
+        _addRow.Content = IconLabel(HeaderIcon("SquillIconPlus", "SquillFg2Brush"), _addLabel);
+        _deleteRows.Content = IconLabel(HeaderIcon("SquillIconTrash", "SquillFg2Brush"), _deleteLabel);
+        _revertRows.Content = IconLabel(HeaderIcon("SquillIconUndo", "SquillFg2Brush"), _revertLabel);
+        var editMenu = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
+        editMenu.Items.Add(_moreDelete);
+        editMenu.Items.Add(_moreRevert);
+        _editMore.Flyout = editMenu;
+        SetMore(_editMore);
+        foreach (var button in new UIElement[] { _addRow, _deleteRows, _revertRows, _editMore })
+            _editButtons.Children.Add(button);
+        SetEditTips();
+        var editLeft = new StackPanel { Orientation = Orientation.Horizontal, Spacing = ResultHeaderLayout.ItemSpacing, VerticalAlignment = VerticalAlignment.Center, Children = { _statePanel, _keyText, _stateSeparator, _editButtons } };
+        _reasonText.Margin = new Thickness(ResultHeaderLayout.ItemSpacing, 0, 0, 0);
+        _pendingText.Margin = new Thickness(ResultHeaderLayout.ItemSpacing, 0, 0, 0);
+        Grid.SetColumn(_reasonText, 1);
+        Grid.SetColumn(_pendingText, 2);
+        var editGrid = new Grid { ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition(), new ColumnDefinition { Width = GridLength.Auto } }, Children = { editLeft, _reasonText, _pendingText } };
+        _editRow = new Border { Visibility = Visibility.Collapsed, Padding = _viewRow.Padding, BorderThickness = new Thickness(0, 0, 0, 1), BorderBrush = Brush("SquillBorderSubtleBrush"), Background = Brush("SquillBgSurfaceBrush"), Child = editGrid };
+        _resultsHeader.Children.Add(_viewRow);
+        _resultsHeader.Children.Add(_editRow);
+        return _resultsHeader;
     }
 
-    private void SetIcon(Button button, string icon, string tooltipKey)
+    private void SetEditTips()
     {
-        button.Content = Track(Icons.Create(icon, 14, Brush("SquillFg2Brush")), "SquillFg2Brush");
-        ToolTipService.SetToolTip(button, UiText.Get(tooltipKey));
+        ToolTipService.SetToolTip(_addRow, ResultHeaderText.WithShortcut(UiText.Get("results.addRow"), KeymapInput.Display("grid.addRow")));
+        ToolTipService.SetToolTip(_deleteRows, ResultHeaderText.WithShortcut(UiText.Get("results.deleteRows"), KeymapInput.Display("grid.deleteRows")));
+        ToolTipService.SetToolTip(_revertRows, ResultHeaderText.WithShortcut(UiText.Get("results.revertRows"), ""));
+    }
+
+    private static double Wide(FrameworkElement element)
+    {
+        var shown = element.Visibility;
+        element.Visibility = Visibility.Visible;
+        element.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+        var width = Math.Ceiling(element.DesiredSize.Width);
+        element.Visibility = shown;
+        return width;
+    }
+
+    private static void ShowLabels(bool shown, params FrameworkElement[] labels)
+    {
+        foreach (var label in labels)
+            label.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    // Measures every group in both forms, each made visible first (a collapsed element measures 0). LayoutResultHeader puts the real state back.
+    private ResultHeaderWidths MeasureHeader()
+    {
+        var chip = _result is not null && _resultButtons.TryGetValue(_result, out var selected) ? Wide(selected.Button) : 0;
+        ShowLabels(true, _gridLabel, _chartLabel, _exportLabel, _exportChevron);
+        var toggleFull = Wide(_viewToggle);
+        var exportFull = Wide(_exportButton);
+        var searchFull = Math.Ceiling(_search.MeasureWidth(false));
+        ShowLabels(false, _gridLabel, _chartLabel, _exportLabel, _exportChevron);
+        var toggleCompact = Wide(_viewToggle);
+        var exportCompact = Wide(_exportButton);
+        var searchCompact = Math.Ceiling(_search.MeasureWidth(true));
+        var more = Wide(_viewMore);
+        EditRowWidths? edit = null;
+        if (_editShown && _editable)
+        {
+            _deleteRows.Visibility = _revertRows.Visibility = Visibility.Visible;
+            _editMore.Visibility = Visibility.Collapsed;
+            ShowLabels(true, _addLabel, _deleteLabel, _revertLabel);
+            var buttonsFull = Wide(_editButtons);
+            ShowLabels(false, _addLabel, _deleteLabel, _revertLabel);
+            edit = new EditRowWidths(Wide(_statePanel), Wide(_keyText), Wide(_stateSeparator), buttonsFull, Wide(_editButtons), Wide(_addRow), Wide(_pendingText));
+        }
+
+        return new ResultHeaderWidths(chip, toggleFull, toggleCompact, searchFull, searchCompact, exportFull, exportCompact, more, edit);
+    }
+
+    private void InvalidateHeader()
+    {
+        _headerWidths = null;
+        LayoutResultHeader();
+    }
+
+    // Runs on every width change and after every change of a measured text: measure once, then only apply the level ResultHeaderLayout picks.
+    private void LayoutResultHeader()
+    {
+        if (_viewRow is null || _viewRow.ActualWidth <= 0)
+            return;
+        var widths = _headerWidths ??= MeasureHeader();
+        var level = ResultHeaderLayout.Choose(_viewRow.ActualWidth, widths);
+        var overflow = level == ResultHeaderLevel.Overflow;
+        var secondary = level < ResultHeaderLevel.NoSecondaryText;
+        ShowLabels(level < ResultHeaderLevel.CompactViewToggle, _gridLabel, _chartLabel);
+        ShowLabels(level < ResultHeaderLevel.CompactViewTools, _exportLabel, _exportChevron);
+        _search.SetCompact(level >= ResultHeaderLevel.CompactViewTools);
+        ShowLabels(level < ResultHeaderLevel.CompactEditButtons, _addLabel, _deleteLabel, _revertLabel);
+        ShowLabels(!overflow, _exportButton, _deleteRows, _revertRows);
+        ShowLabels(overflow, _viewMore, _editMore);
+        ShowLabels(_editable && secondary, _keyText, _pendingText);
+        _chipScroll.MaxWidth = Math.Max(widths.Chip, _viewRow.ActualWidth - (ResultHeaderLayout.ViewRowWidth(widths, level) - widths.Chip));
+    }
+
+    private void RefreshRowButtons()
+    {
+        var controller = _result?.EditController;
+        _deleteRows.IsEnabled = _moreDelete.IsEnabled = controller?.CanDeleteSelectedRows == true;
+        _revertRows.IsEnabled = _moreRevert.IsEnabled = controller?.CanRevertSelectedRows == true;
+    }
+
+    private void OnSelectionChanged(object? sender, EventArgs e) => RefreshRowButtons();
+
+    private void ShowPending()
+    {
+        var count = _editor?.PendingCount ?? 0;
+        var text = ResultHeaderText.Pending(count);
+        _pendingText.Foreground = ThemeBrush(count > 0 ? "SquillInfoBrush" : "SquillFg2Brush");
+        if (_pendingText.Text == text)
+            return;
+        _pendingText.Text = text;
+        InvalidateHeader();
+    }
+
+    private void ShowEditRow()
+    {
+        var isGrid = _result?.Kind == ResultKind.Grid;
+        var filtered = _editor?.Grid.IsViewActive == true; // a filter, search or sort makes the grid read-only (ADR 0014)
+        _editable = isGrid && _editor is not null && !filtered;
+        var reason = isGrid && !_editable ? _result?.ReadOnlyReason : null;
+        _editShown = _editable || reason is not (null or "loading");
+        _editRow.Visibility = _editShown ? Visibility.Visible : Visibility.Collapsed;
+        _unlockIcon.Visibility = _editable ? Visibility.Visible : Visibility.Collapsed;
+        _lockIcon.Visibility = _editable ? Visibility.Collapsed : Visibility.Visible;
+        Icons.SetStroke(_unlockIcon, ThemeBrush("SquillSuccessBrush"));
+        Icons.SetStroke(_lockIcon, ThemeBrush("SquillFg3Brush"));
+        _stateSeparator.Background = ThemeBrush("SquillBorderBrush");
+        _stateText.Text = UiText.Get(_editable ? "results.header.editable" : "results.header.readOnly");
+        _stateText.Foreground = ThemeBrush(_editable ? "SquillFgBrush" : "SquillFg2Brush");
+        _keyText.Text = _editable ? ResultHeaderText.PrimaryKey(_editor!.Target.KeyColumns) : "";
+        _keyText.Foreground = ThemeBrush("SquillFg2Brush");
+        _reasonText.Text = _editable ? "" : reason ?? "";
+        _reasonText.Foreground = ThemeBrush("SquillFg2Brush");
+        ToolTipService.SetToolTip(_reasonText, _reasonText.Text.Length == 0 ? null : _reasonText.Text);
+        _reasonText.Visibility = _reasonText.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        _stateSeparator.Visibility = _editButtons.Visibility = _editable ? Visibility.Visible : Visibility.Collapsed;
+        ShowPending();
+        RefreshRowButtons();
+        InvalidateHeader();
+    }
+
+    private void PaintToggles()
+    {
+        PaintMode(_showGrid, !_chartShown);
+        PaintMode(_showChart, _chartShown);
+        Icons.SetStroke(_gridIcon, ThemeBrush(_chartShown ? "SquillFg2Brush" : "SquillAccentTextBrush"));
+        Icons.SetStroke(_chartIcon, ThemeBrush(_chartShown ? "SquillAccentTextBrush" : "SquillFg2Brush"));
     }
 
     private Grid BuildBanner()
@@ -313,8 +526,10 @@ public sealed partial class QueryTabView : UserControl
         ShowAutoRefresh();
         _parameters.Paint();
         _conflict.Paint();
-        _resultsHeader!.BorderBrush = ThemeBrush("SquillBorderSubtleBrush");
-        _resultsHeader.Background = ThemeBrush("SquillBgBaseBrush");
+        _viewRow.BorderBrush = _editRow.BorderBrush = ThemeBrush("SquillBorderSubtleBrush");
+        _viewRow.Background = ThemeBrush("SquillBgBaseBrush");
+        _editRow.Background = ThemeBrush("SquillBgSurfaceBrush");
+        PaintToggles();
         _editBar.Background = ThemeBrush("SquillInfoSoftBrush");
         _editBar.BorderBrush = ThemeBrush("SquillBorderSubtleBrush");
         _editDetail.Foreground = ThemeBrush("SquillFg2Brush");
@@ -327,7 +542,7 @@ public sealed partial class QueryTabView : UserControl
             count.Foreground = ThemeBrush("SquillFg3Brush");
 
         ShowActiveTab();
-        ShowMarker();
+        ShowEditRow();
         ShowTransaction();
     }
 
@@ -339,22 +554,10 @@ public sealed partial class QueryTabView : UserControl
             button.Background = candidate == _result ? ThemeBrush("SquillBgActiveBrush") : new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
     }
 
-    private void ShowMarker()
-    {
-        _marker.Visibility = _markerLook is null ? Visibility.Collapsed : Visibility.Visible;
-        if (_markerLook is not { } shown)
-            return;
-        _markerText.Text = shown.Text;
-        var brush = ThemeBrush(shown.Editable ? "SquillSuccessBrush" : "SquillFg3Brush");
-        _markerText.Foreground = brush;
-        if (_marker.Children.Count > 1)
-            _marker.Children.RemoveAt(0);
-        _marker.Children.Insert(0, Icons.Create(shown.Editable ? "SquillIconPencil" : "SquillIconLock", 12, brush));
-    }
-
     private void Export(IResultExporter exporter)
     {
         ((MenuFlyout)_exportButton.Flyout).Hide();
+        _viewMore.Flyout.Hide();
         _tab?.SelectedResult?.ExportCommand.Execute(exporter);
     }
 
@@ -395,6 +598,9 @@ public sealed partial class QueryTabView : UserControl
     private void RefreshHints()
     {
         ToolTipService.SetToolTip(_format, FormatTip());
+        _search.RefreshHints();
+        SetEditTips();
+        InvalidateHeader();
         foreach (var (element, id) in _hints)
         {
             if (element is ContentControl chip)
@@ -653,13 +859,14 @@ public sealed partial class QueryTabView : UserControl
         _resultTabs.Children.Clear();
         foreach (var result in _tab?.Results ?? [])
         {
-            var count = new TextBlock { Style = Res("MonoTextBlockStyle"), FontSize = 12, Foreground = Brush("SquillFg3Brush"), VerticalAlignment = VerticalAlignment.Center };
-            var title = new TextBlock { Text = result.Title, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+            var count = new TextBlock { FontSize = 12, Foreground = Brush("SquillFg3Brush"), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.NoWrap };
+            var title = new TextBlock { Text = result.Title, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.NoWrap };
             var button = new Button
             {
                 Style = Res("GhostButtonStyle"),
-                Height = 24,
-                MinHeight = 24,
+                Height = 28,
+                MinHeight = 28,
+                MinWidth = 0,
                 Padding = new Thickness(10, 0, 10, 0),
                 Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { title, count } },
             };
@@ -669,14 +876,18 @@ public sealed partial class QueryTabView : UserControl
             _resultTabs.Children.Add(button);
             ShowCount(result);
         }
+
+        InvalidateHeader();
     }
 
     private void ShowCount(ResultViewModel result)
     {
         var (_, count) = _resultButtons[result];
-        count.Text = result.CountShort;
+        count.Text = result.CountText;
         count.Foreground = ThemeBrush("SquillFg3Brush");
-        count.Visibility = result.CountShort.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        count.Visibility = result.CountText.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        if (result == _result)
+            InvalidateHeader();
     }
 
     private void OnResultPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -785,13 +996,18 @@ public sealed partial class QueryTabView : UserControl
         var result = _tab?.SelectedResult;
         if (_result is not null)
             _result.CopyRequested -= OnCopyRequested;
+        if (_selection is not null)
+            _selection.Changed -= OnSelectionChanged;
         if (!ReferenceEquals(_result, result))
             _chartOn = false;
         _result = result;
         if (result is not null)
             result.CopyRequested += OnCopyRequested;
+        _selection = result?.Selection;
+        if (_selection is not null)
+            _selection.Changed += OnSelectionChanged;
         ShowActiveTab();
-        _exportButton.IsEnabled = result?.Kind == ResultKind.Grid;
+        _exportButton.IsEnabled = _viewMore.IsEnabled = result?.Kind == ResultKind.Grid;
         ShowGrid();
         ShowEditBar();
         ShowChart();
@@ -816,9 +1032,9 @@ public sealed partial class QueryTabView : UserControl
     {
         var isGrid = _result?.Kind == ResultKind.Grid;
         var chart = isGrid && _chartOn && _result?.DisplayGrid is not null;
-        _showGrid.IsChecked = !chart;
-        _showChart.IsChecked = chart;
-        _showGrid.Visibility = _showChart.Visibility = isGrid ? Visibility.Visible : Visibility.Collapsed;
+        _chartShown = chart;
+        PaintToggles();
+        _viewToggle.Visibility = isGrid ? Visibility.Visible : Visibility.Collapsed;
         _grid.Visibility = isGrid && !chart ? Visibility.Visible : Visibility.Collapsed;
         _chartView.Visibility = chart ? Visibility.Visible : Visibility.Collapsed;
         if (_result?.DisplayGrid is { } source && chart)
@@ -857,6 +1073,7 @@ public sealed partial class QueryTabView : UserControl
         }
 
         _filterBar.Attach(state);
+        _search.Attach(state);
         ShowHeaderMarks();
     }
 
@@ -1019,10 +1236,7 @@ public sealed partial class QueryTabView : UserControl
         }
 
         _editor = _result?.Editor;
-        _rowTools.Visibility = _editor is null ? Visibility.Collapsed : Visibility.Visible;
-        var filtered = _editor?.Grid.IsViewActive == true; // a filter, search or sort makes the grid read-only (ADR 0014)
-        _markerLook = EditBarFormat.Marker(filtered ? null : _editor?.Target.KeyColumns, _editor is null || filtered ? _result?.ReadOnlyReason : null);
-        ShowMarker();
+        ShowEditRow();
         _previewSql.Command = _editor?.PreviewScriptCommand;
         _commit.Command = _editor?.CommitCommand;
         _discard.Command = _editor?.DiscardCommand;
@@ -1038,6 +1252,8 @@ public sealed partial class QueryTabView : UserControl
     private void RefreshEditBar()
     {
         _editBar.Visibility = _editor?.HasPendingChanges == true ? Visibility.Visible : Visibility.Collapsed;
+        ShowPending();
+        RefreshRowButtons();
         if (_editor is null)
             return;
         _editStatus.Text = EditBarFormat.Pending(_editor.PendingCount);

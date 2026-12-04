@@ -44,23 +44,6 @@ public class EditBarFormatTests
         Assert.Equal(expected, EditBarFormat.Changes(updates, inserts, deletes));
 
     [Fact]
-    public void Marker_names_the_key_of_an_editable_result()
-    {
-        var marker = EditBarFormat.Marker(["id", "lang"], null);
-        Assert.Equal(("Modifiable · clé primaire id, lang", true), marker);
-    }
-
-    [Fact]
-    public void Marker_gives_the_reason_of_a_read_only_result() =>
-        Assert.Equal(("Lecture seule · no key", false), EditBarFormat.Marker(null, "no key"));
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("loading")]
-    public void Marker_is_absent_without_editor_or_reason(string? reason) =>
-        Assert.Null(EditBarFormat.Marker(null, reason));
-
-    [Fact]
     public void Footer_marks_a_truncated_result_with_a_plus() =>
         Assert.Equal("Lignes 1–5 sur 5+ chargées", EditBarFormat.Footer(5, true));
 }

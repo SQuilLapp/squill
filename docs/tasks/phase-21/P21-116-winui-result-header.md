@@ -1,6 +1,6 @@
 # P21-116 - WinUI: two-row result header that collapses without wrapping
 
-Status: todo
+Status: done
 Depends on: P21-115
 
 ## Goal
@@ -28,16 +28,16 @@ Exists today (`src/Squill.App.WinUI/Views/QueryTabView.cs`): `BuildResultsHeader
 - Avalonia (P21-117), the commit bar `_editBar` (unchanged), new keymap actions, filter chips and the filter editor, chart features, the editor toolbar.
 
 ## Tasks
-- [ ] WinUI text-check tests (style of `EditBarFormatTests` / `PropertiesPanelCollapseTests`): the four new icons exist in `Styles/Icons.xaml`; `QueryTabView.cs` calls `ResultHeaderLayout.Choose`; no `ItemsSource` in the new header code; `ResultSearchBox.cs` keeps the `grid.find` chip. If `tests/Squill.App.WinUI.Tests/Squill.App.WinUI.Tests.csproj` links view sources, link `ResultSearchBox.cs` too.
-- [ ] Implement the two rows, the search move, the overflow menus, `MeasureHeader` / `LayoutResultHeader`, the theme repaint.
-- [ ] `ThemeLookupScanTests` and `ControlStylesTests` stay green.
-- [ ] AOT publish (`eng/check-aot-warnings.ps1 -Head WinUI`, baseline only), start the published exe, open a SQLite seed table as an editable result (`select * from <table with a primary key>`), then drive it with `tools/visual` (`Capture-Window.ps1 -Width/-Height` to set the size, `Drive-Window.ps1 -Action Dump` for bounding rectangles):
+- [x] WinUI text-check tests (style of `EditBarFormatTests` / `PropertiesPanelCollapseTests`): the four new icons exist in `Styles/Icons.xaml`; `QueryTabView.cs` calls `ResultHeaderLayout.Choose`; no `ItemsSource` in the new header code; `ResultSearchBox.cs` keeps the `grid.find` chip. If `tests/Squill.App.WinUI.Tests/Squill.App.WinUI.Tests.csproj` links view sources, link `ResultSearchBox.cs` too.
+- [x] Implement the two rows, the search move, the overflow menus, `MeasureHeader` / `LayoutResultHeader`, the theme repaint.
+- [x] `ThemeLookupScanTests` and `ControlStylesTests` stay green.
+- [x] AOT publish (`eng/check-aot-warnings.ps1 -Head WinUI`, baseline only), start the published exe, open a SQLite seed table as an editable result (`select * from <table with a primary key>`), then drive it with `tools/visual` (`Capture-Window.ps1 -Width/-Height` to set the size, `Drive-Window.ps1 -Action Dump` for bounding rectangles):
   - widths 1600, 1100, 800 and 600 (logical px), each in French (`SQUILL_LANGUAGE=fr`, dark) and English (`SQUILL_LANGUAGE=en`, light): read every PNG; in every `Dump`, each header text element's height is one line (equal to the height of the same element at 1600) and no two header elements overlap.
   - at each width, write the level reached in the Done notes (French collapses at a larger width than English).
   - compact search: click the icon, type, the grid filters, the icon shows active; Ctrl+F (or the remapped gesture) opens it too.
   - overflow: at 600 the "..." menus hold Export / Delete / Revert and they work.
   - Delete and Revert are dimmed with no selection, enabled after selecting a row / editing a cell; a read-only result (`select count(*) from ...`) shows the lock and the reason in the edit row.
-- [ ] Close the published exe and `dotnet build-server shutdown`.
+- [x] Close the published exe and `dotnet build-server shutdown`.
 
 ## Acceptance criteria
 - Recipe 2 and 3 acceptance (WinUI, `Squill.Windows.slnx`).
@@ -55,3 +55,19 @@ Exists today (`src/Squill.App.WinUI/Views/QueryTabView.cs`): `BuildResultsHeader
 
 ## Suggested commit message
 Redesign the WinUI result header into two rows that collapse without wrapping
+
+## Outcome
+Card claims checked against the code: `BuildResultsHeader`, `ShowMarker`, `EditBarFormat.Marker`, the `FilterBar` search members and `KeymapInput` hints were as described; `Icons.Create` lives in `Views/Icons.cs` (not `Styles`). Done as designed (two rows, `ResultSearchBox`, `MeasureHeader` / `LayoutResultHeader`, overflow menus, repaint in `PaintResults`); `CountShort` is no longer used by the WinUI chip (the chip shows `CountText`, only Avalonia still binds `CountShort` until P21-117).
+
+Deviations and notes:
+- `ShowEditRow()` replaces `ShowMarker()` / `_markerLook`; the grid-only rule and the `loading` rule of the old marker are kept.
+- The "..." of the view row only appears in a narrow window band: at Overflow it replaces Export (about 12 px narrower than the compact Export), so it is reached only when the edit row or a width of about 970 to 990 px forces level 5 (French, explorer open).
+- When even Overflow does not fit (pane below about 450 px) the rows clip on the right as the card says, and the selected chip is clipped too (the chip is never shrunk).
+- Tests: `ResultHeaderViewTests` (icons, `Choose` call, no `ItemsSource`, `grid.find` chip, search left `FilterBar`); the three `Marker` tests went with `EditBarFormat.Marker`. Both slnx green, 0 warnings; `eng/check-aot-warnings.ps1 -Head WinUI` baseline only.
+
+Driven with the published AOT exe (`SQUILL_DATA_DIR` in a temp folder, `tools/visual` `Capture-Window` / `Drive-Window`, SQLite `-Scenario Full`, `select * from clients`), window width 1600 / 1100 / 800 / 600, French dark and English light, every PNG read, every `Dump` checked (header texts one line high: 24 to 29 px, no overlap between texts). Level reached (explorer open, so the result pane is about 480 px narrower than the window):
+- French: 1600 = level 1 (no key / pending text), 1500 to 1300 = 2 (Search, Export icon-only), 1200 = 3 (edit buttons icon-only), 1100 and 1000 = 4 (Grid / Chart icons), 980 = 5 (both "..." menus), 800 and 600 = 5 with the rows clipped.
+- English: 1600 = 0 (everything), 1100 = 2, 800 = 5 (edit "..." visible, view row clipped), 600 = 5 clipped.
+- Compact search: click the icon, type, the grid filters ("filter active" read-only reason shown); Ctrl+F opens the flyout. "..." menus: view = Export CSV / JSON, edit = Delete / Revert, both opened and listed (Dump). Delete / Revert dimmed with no selection, Delete enabled after selecting a row, Revert enabled after editing a cell and selecting that row; `select count(*)` shows the lock and the reason.
+
+Not driven: the Export CSV / JSON and Delete / Revert actions from the overflow menus (menus opened and items listed only); French light and English dark combinations; the theme switch repaint at run time; the icon painted accent while a search is active in compact form was seen only as a highlighted icon, not zoomed on.
