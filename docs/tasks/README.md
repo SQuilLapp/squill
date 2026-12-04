@@ -548,7 +548,7 @@ Depends on: <card ids, ranges allowed>
 | [P21-112](phase-21/P21-112-editable-source-reasons-uitext.md) | Editor: localise the read-only reasons of EditableSourceAnalyzer | P21-12 | done |
 | [P21-113](phase-21/P21-113-avalonia-tests-hang.md) | Avalonia tests hang intermittently (DesignerUiTests) | none | done |
 | [P21-114](phase-21/P21-114-workspace-timer-ticks-off-the-ui-thread.md) | Avalonia tests: workspace timer ticks ran off the UI thread | none | done |
-| [P21-115](phase-21/P21-115-result-header-layout-model.md) | Presentation: result header collapse rule, row count and pending texts | P21-112 | todo |
+| [P21-115](phase-21/P21-115-result-header-layout-model.md) | Presentation: result header collapse rule, row count and pending texts | P21-112 | done |
 | [P21-116](phase-21/P21-116-winui-result-header.md) | WinUI: two-row result header that collapses without wrapping | P21-115 | todo |
 | [P21-117](phase-21/P21-117-avalonia-result-header.md) | Avalonia: two-row result header that collapses without wrapping | P21-115, P21-116 | todo |
 | [P21-118](phase-21/P21-118-presentation-foreign-key-cell-button.md) | Presentation: which grid cells get a foreign key button, and what it opens | P21-41 | todo |

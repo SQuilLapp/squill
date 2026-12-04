@@ -257,6 +257,12 @@ public sealed class GridEditController(ResultEditorViewModel editor, GridSelecti
         return row;
     }
 
+    /// <summary>Gets whether the selection covers at least one row that is not already marked for deletion.</summary>
+    public bool CanDeleteSelectedRows => SelectedRows().Any(r => editor.Grid.GetRowState(r) != RowState.Deleted);
+
+    /// <summary>Gets whether at least one selected row carries a pending change.</summary>
+    public bool CanRevertSelectedRows => SelectedRows().Any(r => editor.Grid.GetRowState(r) != RowState.Unchanged);
+
     /// <summary>Marks the selected rows for deletion.</summary>
     public void DeleteSelectedRows() => editor.DeleteRows(SelectedRows());
 

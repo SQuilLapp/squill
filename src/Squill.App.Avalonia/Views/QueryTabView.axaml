@@ -234,7 +234,7 @@
                 <StackPanel Orientation="Horizontal" Spacing="6">
                   <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
                   <TextBlock Classes="mono" FontSize="12" Foreground="{DynamicResource SquillFg3Brush}"
-                             Text="{Binding CountText}" IsVisible="{Binding CountText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                             Text="{Binding CountShort}" IsVisible="{Binding CountShort, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 </StackPanel>
               </DataTemplate>
             </ListBox.ItemTemplate>

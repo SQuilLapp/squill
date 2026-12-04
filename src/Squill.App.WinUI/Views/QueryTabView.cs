@@ -674,9 +674,9 @@ public sealed partial class QueryTabView : UserControl
     private void ShowCount(ResultViewModel result)
     {
         var (_, count) = _resultButtons[result];
-        count.Text = result.CountText;
+        count.Text = result.CountShort;
         count.Foreground = ThemeBrush("SquillFg3Brush");
-        count.Visibility = result.CountText.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        count.Visibility = result.CountShort.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void OnResultPropertyChanged(object? sender, PropertyChangedEventArgs e)

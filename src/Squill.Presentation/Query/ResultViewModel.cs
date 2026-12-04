@@ -48,6 +48,10 @@ public sealed partial class ResultViewModel : ViewModelBase
     [ObservableProperty]
     public partial string CountText { get; private set; } = "";
 
+    /// <summary>Gets the bare loaded row count (grouped digits, <c>+</c> when truncated) for the compact result chip; empty for a message.</summary>
+    [ObservableProperty]
+    public partial string CountShort { get; private set; } = "";
+
     /// <summary>Gets the editor of a single-table result, otherwise <see langword="null"/>.</summary>
     [ObservableProperty]
     public partial ResultEditorViewModel? Editor { get; private set; }
@@ -133,10 +137,11 @@ public sealed partial class ResultViewModel : ViewModelBase
 
     private void UpdateHeader()
     {
-        CountText = Grid is null ? "" : DisplayFormat.Count(Grid.RowCount) + (Grid.IsTruncated ? "+" : "");
+        CountShort = Grid is null ? "" : DisplayFormat.Count(Grid.RowCount) + (Grid.IsTruncated ? "+" : "");
+        CountText = Grid is null ? "" : UiText.FormatPlural("results.rowCount", (int)Math.Min(Grid.RowCount, int.MaxValue), CountShort);
         Header = Grid is null
             ? Title
-            : $"{Title} ({CountText} rows){(HasPendingChanges ? " *" : "")}";
+            : $"{Title} ({CountText}){(HasPendingChanges ? " *" : "")}";
     }
 
     internal static ResultViewModel ForGrid(string title, StreamingGridDataSource grid, IDialogService dialogs, IUiDispatcher? dispatcher = null) => new(ResultKind.Grid, title, grid, "", dialogs, dispatcher);

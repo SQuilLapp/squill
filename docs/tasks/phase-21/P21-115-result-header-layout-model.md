@@ -1,6 +1,6 @@
 # P21-115 - Presentation: result header collapse rule, row count and pending texts
 
-Status: todo
+Status: done
 Depends on: P21-112
 
 ## Goal
@@ -41,11 +41,11 @@ Exists today:
 - Any head change (P21-116 WinUI, P21-117 Avalonia), the commit bar, new keymap actions (Revert has no shortcut today and gets none), filter or chart features.
 
 ## Tasks
-- [ ] Tests first, `tests/Squill.Presentation.Tests/Query/ResultHeaderLayoutTests.cs`: each threshold (a width 1 px below / exactly at the needed width of each level), `Edit == null` ignores the edit-row-only levels, read-only behaves as `Edit == null`, monotonic (a wider `available` never gives a higher level, checked over a range), `Overflow` when nothing fits, `available <= 0` gives `Full`, the same `available` gives a higher level with French-sized widths than with English-sized ones, `ViewRowWidth` / `EditRowWidth` sums per level (spacing counted once per gap).
-- [ ] Tests for `ResultHeaderText` (pending 0 / 1 / 5 in both languages with `UiText.Override`, primary key with one and two columns, `WithShortcut` with and without a gesture) and for `CountText` / `Header` (1 row, 2 rows, truncated, French and English); update the existing tests that asserted the bare count.
-- [ ] Tests for `CanDeleteSelectedRows` / `CanRevertSelectedRows` in `tests/Squill.Presentation.Tests/Editing/` (no selection, unchanged rows, a modified row, an inserted row, an already deleted row).
-- [ ] Implement; both catalogs; catalog parity, used-keys and string scanner green (new keys used only by the heads print as "unused" warnings until P21-116, which is expected).
-- [ ] XML doc on every new public type and member (grep check).
+- [x] Tests first, `tests/Squill.Presentation.Tests/Query/ResultHeaderLayoutTests.cs`: each threshold (a width 1 px below / exactly at the needed width of each level), `Edit == null` ignores the edit-row-only levels, read-only behaves as `Edit == null`, monotonic (a wider `available` never gives a higher level, checked over a range), `Overflow` when nothing fits, `available <= 0` gives `Full`, the same `available` gives a higher level with French-sized widths than with English-sized ones, `ViewRowWidth` / `EditRowWidth` sums per level (spacing counted once per gap).
+- [x] Tests for `ResultHeaderText` (pending 0 / 1 / 5 in both languages with `UiText.Override`, primary key with one and two columns, `WithShortcut` with and without a gesture) and for `CountText` / `Header` (1 row, 2 rows, truncated, French and English); update the existing tests that asserted the bare count.
+- [x] Tests for `CanDeleteSelectedRows` / `CanRevertSelectedRows` in `tests/Squill.Presentation.Tests/Editing/` (no selection, unchanged rows, a modified row, an inserted row, an already deleted row).
+- [x] Implement; both catalogs; catalog parity, used-keys and string scanner green (new keys used only by the heads print as "unused" warnings until P21-116, which is expected).
+- [x] XML doc on every new public type and member (grep check).
 
 ## Acceptance criteria
 - Recipe 2 acceptance ([recipe.md](recipe.md)); `ResultHeaderLayoutTests` cover every level boundary.
@@ -59,3 +59,9 @@ Exists today:
 
 ## Suggested commit message
 Add the result header collapse rule and its texts to Presentation
+
+## Outcome
+Card claims checked against the code: header layout, `CountText` / `Header`, existing keys and `SelectedRows()` are as described. Two deviations, both forced by the code:
+- `EditRowWidth` takes a third parameter `more` (the width of the "..." button): the card's `EditRowWidths` has no `More` field but the Overflow level needs it. `Choose` passes `ResultHeaderWidths.More`.
+- Making `CountText` the long plural text ("1 ligne") clipped the count chip in the Avalonia head (`LayoutOverlapTests`, French 720x600). Added `ResultViewModel.CountShort` (the old bare count) and pointed the two heads' result chip at it (`QueryTabView.axaml`, WinUI `ShowCount`); P21-116 / P21-117 replace the chip and may drop it. `CanDeleteSelectedRows` / `CanRevertSelectedRows` reuse `SelectedRows()`, so a whole-column selection counts only the active row.
+Tests: `ResultHeaderLayoutTests`, `ResultHeaderTextTests`, `CanDeleteAndCanRevert_...`, `CountText_IsTheLoadedRowCount`; both slnx green (5557 and 5715 passed, 0 failed), 0 warnings.
