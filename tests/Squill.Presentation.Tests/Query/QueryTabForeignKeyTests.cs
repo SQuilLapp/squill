@@ -128,7 +128,7 @@ public sealed class QueryTabForeignKeyTests : IAsyncLifetime
         var request = Follow(result, new KeyJump(0, fk), false);
 
         Assert.Equal("SELECT * FROM \"main\".\"parent\" WHERE \"id\" = @p1", request.Sql);
-        Assert.Equal(new ParameterValue("p1", "1", false), Assert.Single(request.Values));
+        Assert.Equal(new ParameterValue("p1", "1", false, 1L), Assert.Single(request.Values));
     }
 
     [Fact]
@@ -218,10 +218,13 @@ public sealed class QueryTabForeignKeyTests : IAsyncLifetime
 
         var parent = await RunOn(source, "SELECT * FROM parent ORDER BY id");
         var child = parent.ReferencingTables(0).Single(r => r.Child.Name == "child");
-        foreach (var request in new[]
+        var cchild = await RunOn(source, "SELECT * FROM cchild");
+        var cfk = Assert.Single(cchild.ForeignKeysAt(2));
+        foreach (var (request, expected) in new[]
         {
-            Follow(result, new KeyJump(0, fk), false),
-            Follow(parent, new KeyJump(0, child.Key, child.Child), true),
+            (Follow(result, new KeyJump(0, fk), false), new[] { 1L }),
+            (Follow(parent, new KeyJump(0, child.Key, child.Child), true), new[] { 1L }),
+            (Follow(cchild, new KeyJump(0, cfk), false), new[] { 1L, 2L }),
         })
         {
             var editor = new StubSqlEditor { Text = request.Sql };
@@ -234,10 +237,27 @@ public sealed class QueryTabForeignKeyTests : IAsyncLifetime
 
             Assert.False(tab.IsParametersPanelOpen);
             var call = Assert.Single(recorder.Calls, c => c.Sql.StartsWith("SELECT * FROM", StringComparison.Ordinal));
-            Assert.DoesNotContain(":p1", call.Sql, StringComparison.Ordinal);
+            Assert.DoesNotContain(":p", call.Sql, StringComparison.Ordinal);
             Assert.Contains("= @p1", call.Sql, StringComparison.Ordinal);
-            Assert.Equal(new QueryParameter("p1", "1"), Assert.Single(call.Parameters));
+            Assert.Equal(expected.Select((v, i) => new QueryParameter($"p{i + 1}", v)), call.Parameters);
+            Assert.All(call.Parameters, p => Assert.IsNotType<string>(p.Value));
         }
+    }
+
+    [Fact]
+    public async Task PanelValue_StillBindsText()
+    {
+        var recorder = new RecordingConnection(_connection);
+        var schema = await _connection.ReadSchemaAsync(CancellationToken.None);
+        var profile = new ConnectionProfile(Guid.NewGuid(), "p", DatabaseDialect.Sqlite, null, null, null, null, _file, null);
+        var tab = new QueryTabViewModel(new ConnectionSession(profile, recorder, schema, null), new StubSqlEditor(), new History(), new Settings(), new ImmediateDispatcher(), _dialogs)
+        {
+            PresetValues = new() { ["p1"] = new ParameterValue("p1", "2", false) },
+        };
+
+        await RunOn(tab, "SELECT * FROM parent WHERE id = @p1");
+
+        Assert.Equal("2", Assert.Single(recorder.Calls.Single(c => c.Sql.StartsWith("SELECT * FROM", StringComparison.Ordinal)).Parameters).Value);
     }
 
     private static async Task<ResultViewModel> RunOn(QueryTabViewModel tab, string sql)

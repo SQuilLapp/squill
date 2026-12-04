@@ -285,7 +285,7 @@ public sealed partial class QueryTabViewModel : ViewModelBase
             var dialect = _session.Profile.Dialect;
             List<QueryParameter> parameters = [];
             foreach (var name in ParameterScanner.Scan(original, dialect))
-                parameters.Add(new QueryParameter(name, values.TryGetValue(name, out var v) && !v.IsNull ? v.Text : null));
+                parameters.Add(new QueryParameter(name, values.TryGetValue(name, out var v) ? v.Bound : null));
             estimate = (await ImpactEstimator.EstimateAsync(_session, ParameterScanner.Rewrite(original, dialect), parameters, ct))?.Rows;
         }
 
@@ -389,7 +389,7 @@ public sealed partial class QueryTabViewModel : ViewModelBase
             var sql = ParameterScanner.Rewrite(original, dialect);
             List<QueryParameter> parameters = [];
             foreach (var name in ParameterScanner.Scan(original, dialect))
-                parameters.Add(new QueryParameter(name, values.TryGetValue(name, out var v) && !v.IsNull ? v.Text : null));
+                parameters.Add(new QueryParameter(name, values.TryGetValue(name, out var v) ? v.Bound : null));
             var (plan, message) = await LoadPlanAsync(sql, parameters, mode, cts.Token);
             if (_planTab is null)
                 _planTab = new PlanTabViewModel(this, plan, sql, parameters, mode, message);
@@ -515,7 +515,7 @@ public sealed partial class QueryTabViewModel : ViewModelBase
         var sql = ParameterScanner.Rewrite(original, dialect);
         List<QueryParameter> parameters = [];
         foreach (var name in ParameterScanner.Scan(original, dialect))
-            parameters.Add(new QueryParameter(name, values.TryGetValue(name, out var v) && !v.IsNull ? v.Text : null));
+            parameters.Add(new QueryParameter(name, values.TryGetValue(name, out var v) ? v.Bound : null));
         var clock = Stopwatch.StartNew();
         long? rows = null;
         var succeeded = false;

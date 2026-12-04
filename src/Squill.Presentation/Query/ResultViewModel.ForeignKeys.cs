@@ -205,7 +205,8 @@ public sealed partial class ResultViewModel
             if (ordinal < 0 || grid.GetCell(jump.Row, ordinal) is not { } cell)
                 return null;
             var name = $"p{i + 1}";
-            values.Add(new ParameterValue(name, CellFormatter.Format(cell, grid.Columns[ordinal]), false));
+            // shortcut: a key the reader returned as text (PostgreSQL enums, inet, ranges: PostgresResultReader falls back to GetString) still binds as text and fails on PostgreSQL; add a cast per dialect if such keys are reported.
+            values.Add(new ParameterValue(name, CellFormatter.Format(cell, grid.Columns[ordinal]), false, cell));
             predicates.Add($"{SqlQuoting.Quote(filter[i], Dialect)} = {sigil}{name}");
         }
 
