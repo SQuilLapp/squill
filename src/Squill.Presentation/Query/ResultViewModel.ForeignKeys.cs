@@ -96,6 +96,8 @@ public sealed partial class ResultViewModel
             return null;
         List<ParameterValue> values = [];
         List<string> predicates = [];
+        // The sigil must be one the dialect's tokenizer reads as a parameter, or the text reaches the server unbound (":p1" is a syntax error on PostgreSQL, MySQL and SQL Server).
+        var sigil = Dialect is DatabaseDialect.Oracle or DatabaseDialect.Informix ? ':' : '@';
         for (var i = 0; i < read.Count; i++)
         {
             var ordinal = OrdinalOf(read[i]);
@@ -103,7 +105,7 @@ public sealed partial class ResultViewModel
                 return null;
             var name = $"p{i + 1}";
             values.Add(new ParameterValue(name, CellFormatter.Format(cell, grid.Columns[ordinal]), false));
-            predicates.Add($"{SqlQuoting.Quote(filter[i], Dialect)} = :{name}");
+            predicates.Add($"{SqlQuoting.Quote(filter[i], Dialect)} = {sigil}{name}");
         }
 
         return new FollowRequest($"SELECT * FROM {SqlQuoting.QualifiedName(target.Schema, target.Name, Dialect)} WHERE {string.Join(" AND ", predicates)}", values);

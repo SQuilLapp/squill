@@ -115,7 +115,7 @@ public sealed class QueryTabForeignKeyTests : IAsyncLifetime
         Assert.Null(result.Editor);
         var fk = Assert.Single(result.ForeignKeysAt(0));
         var request = Follow(result, new KeyJump(0, fk), false);
-        Assert.Equal("SELECT * FROM \"main\".\"parent\" WHERE \"id\" = :p1", request.Sql);
+        Assert.Equal("SELECT * FROM \"main\".\"parent\" WHERE \"id\" = @p1", request.Sql);
         Assert.Equal("2", Assert.Single(request.Values).Text);
     }
 
@@ -127,7 +127,7 @@ public sealed class QueryTabForeignKeyTests : IAsyncLifetime
 
         var request = Follow(result, new KeyJump(0, fk), false);
 
-        Assert.Equal("SELECT * FROM \"main\".\"parent\" WHERE \"id\" = :p1", request.Sql);
+        Assert.Equal("SELECT * FROM \"main\".\"parent\" WHERE \"id\" = @p1", request.Sql);
         Assert.Equal(new ParameterValue("p1", "1", false), Assert.Single(request.Values));
     }
 
@@ -139,7 +139,7 @@ public sealed class QueryTabForeignKeyTests : IAsyncLifetime
 
         var request = Follow(result, new KeyJump(0, fk), false);
 
-        Assert.Equal("SELECT * FROM \"main\".\"cparent\" WHERE \"a\" = :p1 AND \"b\" = :p2", request.Sql);
+        Assert.Equal("SELECT * FROM \"main\".\"cparent\" WHERE \"a\" = @p1 AND \"b\" = @p2", request.Sql);
         Assert.Equal(["1", "2"], request.Values.Select(v => v.Text));
     }
 
@@ -163,7 +163,7 @@ public sealed class QueryTabForeignKeyTests : IAsyncLifetime
         var child = refs.Single(r => r.Child.Name == "child");
         var request = Follow(result, new KeyJump(0, child.Key, child.Child), true);
 
-        Assert.Equal("SELECT * FROM \"main\".\"child\" WHERE \"parent_id\" = :p1", request.Sql);
+        Assert.Equal("SELECT * FROM \"main\".\"child\" WHERE \"parent_id\" = @p1", request.Sql);
         Assert.Equal("1", Assert.Single(request.Values).Text);
     }
 
@@ -182,7 +182,7 @@ public sealed class QueryTabForeignKeyTests : IAsyncLifetime
         result.Dialect = DatabaseDialect.SqlServer;
         var fk = result.ForeignKeysAt(1)[0];
 
-        Assert.Equal("SELECT * FROM [main].[parent] WHERE [id] = :p1", Follow(result, new KeyJump(0, fk), false).Sql);
+        Assert.Equal("SELECT * FROM [main].[parent] WHERE [id] = @p1", Follow(result, new KeyJump(0, fk), false).Sql);
     }
 
     [Fact]
@@ -190,11 +190,80 @@ public sealed class QueryTabForeignKeyTests : IAsyncLifetime
     {
         _tab.PresetValues = new() { ["p1"] = new ParameterValue("p1", "2", false) };
 
-        var result = await RunAsync("SELECT * FROM parent WHERE id = :p1");
+        var result = await RunAsync("SELECT * FROM parent WHERE id = @p1");
 
         Assert.False(_tab.IsParametersPanelOpen);
         Assert.Equal(1, result.Grid!.RowCount);
         Assert.Equal("two", result.Grid.GetCell(0, 1));
+    }
+
+    [Theory]
+    [InlineData(DatabaseDialect.PostgreSql)]
+    [InlineData(DatabaseDialect.MySql)]
+    [InlineData(DatabaseDialect.SqlServer)]
+    [InlineData(DatabaseDialect.Sqlite)]
+    [InlineData(DatabaseDialect.Oracle)]
+    [InlineData(DatabaseDialect.Informix)]
+    public async Task FollowedKeys_ExecuteWithBoundParameters_ForEveryDialect(DatabaseDialect dialect)
+    {
+        var recorder = new RecordingConnection(_connection);
+        var profile = new ConnectionProfile(Guid.NewGuid(), "p", dialect, null, null, null, null, _file, null);
+        var schema = await _connection.ReadSchemaAsync(CancellationToken.None);
+        var session = new ConnectionSession(profile, recorder, schema, null);
+        var source = new QueryTabViewModel(session, new StubSqlEditor(), new History(), new Settings(), new ImmediateDispatcher(), _dialogs);
+        source.Editor.Text = "SELECT * FROM child";
+        await source.RunCommand.ExecuteAsync(null);
+        var result = source.Results[0];
+        var fk = result.ForeignKeysAt(1)[0];
+
+        var parent = await RunOn(source, "SELECT * FROM parent ORDER BY id");
+        var child = parent.ReferencingTables(0).Single(r => r.Child.Name == "child");
+        foreach (var request in new[]
+        {
+            Follow(result, new KeyJump(0, fk), false),
+            Follow(parent, new KeyJump(0, child.Key, child.Child), true),
+        })
+        {
+            var editor = new StubSqlEditor { Text = request.Sql };
+            var tab = new QueryTabViewModel(session, editor, new History(), new Settings(), new ImmediateDispatcher(), _dialogs)
+            {
+                PresetValues = request.Values.ToDictionary(v => v.Name),
+            };
+            recorder.Calls.Clear();
+            await tab.RunCommand.ExecuteAsync(null);
+
+            Assert.False(tab.IsParametersPanelOpen);
+            var call = Assert.Single(recorder.Calls, c => c.Sql.StartsWith("SELECT * FROM", StringComparison.Ordinal));
+            Assert.DoesNotContain(":p1", call.Sql, StringComparison.Ordinal);
+            Assert.Contains("= @p1", call.Sql, StringComparison.Ordinal);
+            Assert.Equal(new QueryParameter("p1", "1"), Assert.Single(call.Parameters));
+        }
+    }
+
+    private static async Task<ResultViewModel> RunOn(QueryTabViewModel tab, string sql)
+    {
+        tab.Editor.Text = sql;
+        await tab.RunCommand.ExecuteAsync(null);
+        return tab.Results[0];
+    }
+
+    private sealed class RecordingConnection(IDatabaseConnection inner) : IDatabaseConnection
+    {
+        public List<(string Sql, IReadOnlyList<QueryParameter> Parameters)> Calls { get; } = [];
+
+        public string ServerVersion => inner.ServerVersion;
+
+        public ValueTask<IResultReader> ExecuteAsync(string sql, IReadOnlyList<QueryParameter> parameters, CancellationToken cancellationToken)
+        {
+            Calls.Add((sql, parameters));
+            return inner.ExecuteAsync(sql, parameters, cancellationToken);
+        }
+
+        public ValueTask<SchemaSnapshot> ReadSchemaAsync(CancellationToken cancellationToken) => inner.ReadSchemaAsync(cancellationToken);
+
+        public ValueTask<IReadOnlyList<string>> ListDatabasesAsync(CancellationToken cancellationToken) => inner.ListDatabasesAsync(cancellationToken);
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
     private sealed class History : IQueryHistoryStore

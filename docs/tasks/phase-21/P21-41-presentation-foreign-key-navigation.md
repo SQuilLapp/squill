@@ -32,7 +32,13 @@ Exists today: `SchemaSnapshot` with foreign keys (`ForeignKeyInfo`, composite ke
 ## Done notes
 - `EditableSourceAnalyzer.MapSource` (new, no key required) feeds `ResultViewModel.SetSource`; `ForeignKeysAt`, `ReferencingTables`, `OpenReferencedRowCommand`, `OpenReferencingRowsCommand` and `FollowRequested` live in `ResultViewModel.ForeignKeys.cs`. The workspace opens a tab and runs it with `QueryTabViewModel.PresetValues` (no parameter prompt, session values untouched).
 - Table names are schema-qualified whenever the table has a schema (as `SqlSnippets.SelectTop`), so SQLite gives `"main"."parent"`.
-- Tests: `QueryTabForeignKeyTests` (12). Heads untouched (P21-42), so nothing to drive.
+- Tests: `QueryTabForeignKeyTests`. Heads untouched (P21-42), so nothing to drive.
 
 ## Suggested commit message
 Follow foreign keys from a grid cell to the referenced and referencing rows
+
+## Outcome (bug fix after manual test on PostgreSQL)
+- Symptom: "Aller à la ligne référencée" opened `... WHERE "id" = :p1` and PostgreSQL answered `42601 syntax error at or near ":"`.
+- Root cause: `ResultViewModel.Build` always wrote `:pN`, but only the Oracle, Informix and SQLite tokenizers read `:name` as a parameter. The PostgreSQL, MySQL and SQL Server tokenizers only know `@name`, so `ParameterScanner` found no parameter, `PresetValues` was never consulted and the text went to the server verbatim. SQLite-only tests hid it.
+- Fix: the generated text uses `@pN` (`:pN` for Oracle and Informix), a sigil the dialect's tokenizer binds. Shared code only; both heads unchanged (P21-42 needs no change).
+- Tests: `FollowedKeys_ExecuteWithBoundParameters_ForEveryDialect` (all six dialects, referenced and referencing commands) runs the real tab path over a recording connection and asserts the executed text has `@p1` (no `:p1`) and one bound `QueryParameter("p1", "1")`. It failed for PostgreSQL, MySQL and SQL Server before the fix. Not driven on a real PostgreSQL container or the published exe.
