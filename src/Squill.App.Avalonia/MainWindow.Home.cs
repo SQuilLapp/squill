@@ -59,5 +59,6 @@ public sealed partial class MainWindow
         Sidebar.IsVisible = !home;
         SidebarSplitter.IsVisible = !home;
         MainArea.IsVisible = !home;
+        SyncPropertiesHost();
     }
 }

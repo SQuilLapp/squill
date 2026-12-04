@@ -21,4 +21,12 @@ public class GridCellPreviewTests
         Assert.Contains("CanvasTextTrimmingGranularity.Character", code);
         Assert.Contains("WordWrapping = CanvasWordWrapping.NoWrap", code);
     }
+
+    [Theory]
+    [InlineData("DataGridCanvas.cs")]
+    [InlineData("DataGridView.cs")]
+    public void Grid_panels_have_a_transparent_background_so_the_wheel_reaches_the_empty_area(string file)
+    {
+        Assert.Matches(@"Background = new (Microsoft\.UI\.Xaml\.Media\.)?SolidColorBrush\(Microsoft\.UI\.Colors\.Transparent\)", File.ReadAllText(Path.Combine("Xaml", file)));
+    }
 }

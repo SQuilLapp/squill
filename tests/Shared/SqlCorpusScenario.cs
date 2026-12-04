@@ -13,18 +13,22 @@ internal static class SqlCorpusScenario
     /// <param name="file">Corpus file prefix.</param>
     /// <param name="begin">Statement that opens a transaction.</param>
     /// <param name="rollback">Statement that rolls it back.</param>
+    /// <param name="skip">Optional filter for entries the engine variant under test does not support (for example MariaDB without the JSON arrow operators).</param>
     /// <returns>One line per rejected entry; empty when the server accepted everything.</returns>
-    public static async Task<List<string>> RunAsync(IDatabaseConnection connection, DatabaseDialect dialect, string file, string begin, string rollback)
+    public static async Task<List<string>> RunAsync(IDatabaseConnection connection, DatabaseDialect dialect, string file, string begin, string rollback, Func<CorpusEntry, bool>? skip = null)
     {
         var failures = new List<string>();
         foreach (var entry in SqlCorpus.Load(file, "valid"))
         {
+            if (skip?.Invoke(entry) == true)
+                continue;
+
             // Transaction control would nest inside the wrapping transaction: not executed.
             if (entry.Sql.StartsWith("begin", StringComparison.OrdinalIgnoreCase) || entry.Sql.StartsWith("start transaction", StringComparison.OrdinalIgnoreCase))
                 continue;
 
             // GO and DELIMITER are client directives: the pieces the splitter finds are sent one by one, anything else as one batch (a T-SQL DECLARE must reach its SELECT).
-            var pieces = HasDirective(entry.Sql)
+            var pieces = HasDirective(entry.Sql) || (dialect is DatabaseDialect.Oracle or DatabaseDialect.Informix && entry.Statements > 1)
                 ? SqlStatementSplitter.Split(entry.Sql, dialect).Select(s => entry.Sql.Substring(s.Start, s.Length)).ToList()
                 : [entry.Sql];
             await RunQuietlyAsync(connection, begin);
@@ -47,7 +51,7 @@ internal static class SqlCorpusScenario
     }
 
     private static bool HasDirective(string sql) =>
-        sql.ReplaceLineEndings("\n").Split('\n').Any(l => l.Trim().Equals("go", StringComparison.OrdinalIgnoreCase) || l.TrimStart().StartsWith("delimiter ", StringComparison.OrdinalIgnoreCase));
+        sql.ReplaceLineEndings("\n").Split('\n').Any(l => l.Trim().Equals("go", StringComparison.OrdinalIgnoreCase) || l.Trim() == "/" || l.TrimStart().StartsWith("delimiter ", StringComparison.OrdinalIgnoreCase));
 
     private static async Task RunQuietlyAsync(IDatabaseConnection connection, string sql)
     {

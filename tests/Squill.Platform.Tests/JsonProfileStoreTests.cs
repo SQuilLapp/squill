@@ -37,6 +37,15 @@ public sealed class JsonProfileStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task SaveAsync_InformixProfile_RoundTrips()
+    {
+        var profile = new ConnectionProfile(Guid.NewGuid(), "ifx", DatabaseDialect.Informix, "localhost", 9089, "sysmaster", "informix", null, null);
+        await NewStore().SaveAsync(profile, "pw", null, _ct);
+
+        Assert.Equal([profile], await NewStore().ListAsync(_ct));
+    }
+
+    [Fact]
     public async Task ListAsync_FileFromPreviousVersion_LoadsWithDefaults()
     {
         Directory.CreateDirectory(_dir);
@@ -102,6 +111,22 @@ public sealed class JsonProfileStoreTests : IDisposable
         var text = await File.ReadAllTextAsync(Path.Combine(_dir, "profiles.json"), _ct);
         Assert.DoesNotContain("s3cret", text);
         Assert.False(File.Exists(Path.Combine(_dir, "profiles.json.tmp")));
+    }
+
+    [Fact]
+    public async Task Proxy_RoundTripsInTheFile_AndItsPasswordOnlyInTheSecretStore()
+    {
+        var profile = Profile() with { Proxy = new ProxySettings(ProxyKind.HttpConnect, "proxy.corp", 3128, "me") };
+        var store = NewStore();
+        await store.SaveAsync(profile, null, null, _ct);
+        await store.SaveProxySecretAsync(profile.Id, "px-s3cret", _ct);
+
+        Assert.Equal([profile], await NewStore().ListAsync(_ct));
+        Assert.Equal("px-s3cret", await store.GetProxySecretAsync(profile.Id, _ct));
+        Assert.DoesNotContain("px-s3cret", await File.ReadAllTextAsync(Path.Combine(_dir, "profiles.json"), _ct));
+
+        await store.DeleteAsync(profile.Id, _ct);
+        Assert.Null(await store.GetProxySecretAsync(profile.Id, _ct));
     }
 
     [Fact]

@@ -1,9 +1,10 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Squill.Core;
 using Squill.Core.Design;
 using Squill.Core.Schema.Compare;
+using Squill.Core.Schema.CrossEngine;
 using Squill.Core.Transactions;
 using Squill.Presentation.Localization;
 using Squill.Presentation.Safety;
@@ -23,6 +24,9 @@ public enum CompareState
 
     /// <summary>Both schemas are being read and compared.</summary>
     Comparing,
+
+    /// <summary>The schemas are read and the SQLite to PostgreSQL mapping review waits for the user (cross-engine only).</summary>
+    Reviewing,
 
     /// <summary>The differences are listed.</summary>
     Ready,
@@ -155,17 +159,19 @@ public sealed partial class SchemaCompareViewModel : ViewModelBase, IDisposable
         if (!_swapping)
             RefreshTargets();
         OnPropertyChanged(nameof(Session));
+        RaisePair();
     }
 
     partial void OnTargetChanged(CompareEndpoint? value)
     {
         OnPropertyChanged(nameof(Session));
         OnPropertyChanged(nameof(Environment));
+        RaisePair();
     }
 
     private void RefreshTargets()
     {
-        Targets = Source is null ? [] : [.. Sources.Where(e => e.Dialect == Source.Dialect && !Same(e, Source))];
+        Targets = Source is null ? [] : [.. Sources.Where(e => (e.Dialect == Source.Dialect || IsPair(Source, e)) && !Same(e, Source))];
         if (Target is null || !Targets.Any(e => Same(e, Target)))
             Target = Targets.Count > 0 ? Targets[0] : null;
     }
@@ -206,7 +212,7 @@ public sealed partial class SchemaCompareViewModel : ViewModelBase, IDisposable
     /// <summary>Gets how long reading and comparing took.</summary>
     public TimeSpan Duration { get; private set; }
 
-    /// <summary>Gets <c>Comparé il y a 12 s · 1,4 s</c>; call <see cref="RefreshComparedText"/> to move the age on.</summary>
+    /// <summary>Gets <c>ComparÃ© il y a 12 s Â· 1,4 s</c>; call <see cref="RefreshComparedText"/> to move the age on.</summary>
     public string ComparedText => ComparedAt is { } at
         ? UiText.Format("compare.compared", Age(_time.GetUtcNow() - at), UiText.Format("compare.duration", Duration.TotalSeconds.ToString("0.0", UiText.Culture)))
         : "";
@@ -219,23 +225,32 @@ public sealed partial class SchemaCompareViewModel : ViewModelBase, IDisposable
         : age.TotalHours < 1 ? UiText.Format("compare.age.minutes", (int)age.TotalMinutes)
         : UiText.Format("compare.age.hours", (int)age.TotalHours);
 
-    private bool CanCompare() => Source is not null && Target is not null && State != CompareState.Comparing && !IsExecuting;
+    private bool CanCompare() => Source is not null && Target is not null && PairMessage.Length == 0 && State != CompareState.Comparing && !IsExecuting
+        && (State != CompareState.Reviewing || ReviewResolved());
 
-    /// <summary>Reads both schemas in parallel and lists the differences (<c>Comparer à nouveau</c> when a result is already shown).</summary>
+    /// <summary>Reads both schemas in parallel and lists the differences (<c>Comparer Ã  nouveau</c> when a result is already shown).</summary>
     [RelayCommand(CanExecute = nameof(CanCompare))]
     private async Task CompareAsync()
     {
         if (Source is not { } source || Target is not { } target)
             return;
+        var previous = State is CompareState.Ready or CompareState.Reviewing ? State : CompareState.Idle;
+        var started = _time.GetTimestamp();
+        if (previous == CompareState.Reviewing && _readSource is not null && _readTarget is not null && Same(source, _comparedSource) && Same(target, _comparedTarget))
+        {
+            // The review is complete: compare what was already read.
+            ShowCross(_time.GetElapsedTime(started));
+            return;
+        }
+
         if (_compareCts is { } previousCompare)
             await previousCompare.CancelAsync();
         using var cts = new CancellationTokenSource();
         _compareCts = cts;
         var ct = cts.Token;
-        var previous = State == CompareState.Ready ? CompareState.Ready : CompareState.Idle;
+
         State = CompareState.Comparing;
         FailureText = "";
-        var started = _time.GetTimestamp();
         try
         {
             var s = await Resolve(source, ct);
@@ -246,8 +261,20 @@ public sealed partial class SchemaCompareViewModel : ViewModelBase, IDisposable
                 Task.Run(() => t.Connection.ReadSchemaAsync(ct).AsTask(), ct),
             };
             var snapshots = await Task.WhenAll(reading);
+            ct.ThrowIfCancellationRequested();
+            if (IsPair(source, target))
+            {
+                _sourceSession = s;
+                _targetSession = t;
+                _comparedSource = source;
+                _comparedTarget = target;
+                ContinueCross(snapshots[0], snapshots[1], _time.GetElapsedTime(started));
+                return;
+            }
+
             var comparison = await Task.Run(() => SchemaComparer.Compare(snapshots[0], snapshots[1]), ct);
             ct.ThrowIfCancellationRequested();
+            ClearCross();
             _sourceSession = s;
             _targetSession = t;
             _comparedSource = source;
@@ -281,6 +308,7 @@ public sealed partial class SchemaCompareViewModel : ViewModelBase, IDisposable
     private void Reset()
     {
         _comparison = null;
+        ClearCross();
         _sourceSnapshot = _targetSnapshot = null;
         _items.Clear();
         State = CompareState.Idle;
@@ -383,10 +411,10 @@ public sealed partial class SchemaCompareViewModel : ViewModelBase, IDisposable
     /// <summary>Gets the number of differences found.</summary>
     public int TotalCount => _items.Count;
 
-    /// <summary>Gets <c>Tout inclure · 7 sur 8 sélectionnés</c>.</summary>
+    /// <summary>Gets <c>Tout inclure Â· 7 sur 8 sÃ©lectionnÃ©s</c>.</summary>
     public string SelectionText => UiText.Format("compare.selection", IncludedCount, TotalCount);
 
-    /// <summary>Gets <c>8 différences · 7 incluses</c> for the status bar.</summary>
+    /// <summary>Gets <c>8 diffÃ©rences Â· 7 incluses</c> for the status bar.</summary>
     public string DifferencesText => UiText.FormatPlural("compare.differences", TotalCount, IncludedCount);
 
     /// <summary>Gets <c>STAGING -&gt; PRODUCTION</c> for the status bar, empty when neither side has an environment.</summary>
@@ -401,10 +429,10 @@ public sealed partial class SchemaCompareViewModel : ViewModelBase, IDisposable
     /// <summary>Gets the server version of the target for the status bar.</summary>
     public string TargetServerVersion => _targetSession?.Connection.ServerVersion ?? "";
 
-    /// <summary>Gets <c>Source · &lt;connection&gt;</c>.</summary>
+    /// <summary>Gets <c>Source Â· &lt;connection&gt;</c>.</summary>
     public string SourceCaption => _comparedSource is { } s ? UiText.Format("compare.sourceCaption", s.Label) : "";
 
-    /// <summary>Gets <c>Cible · &lt;connection&gt;</c>.</summary>
+    /// <summary>Gets <c>Cible Â· &lt;connection&gt;</c>.</summary>
     public string TargetCaption => _comparedTarget is { } t ? UiText.Format("compare.targetCaption", t.Label) : "";
 
     private static string EnvironmentName(ConnectionEnvironment e) =>
@@ -591,28 +619,41 @@ public sealed partial class SchemaCompareViewModel : ViewModelBase, IDisposable
 
     private void BuildScript(bool immediate, bool replaceEdits)
     {
-        if (_comparison is not { } comparison || _sourceSnapshot is not { } source || _targetSnapshot is not { } target
-            || _comparedSource is not { } src || _comparedTarget is not { } tgt)
+        if (_sourceSnapshot is not { } source || _targetSnapshot is not { } target || _comparedSource is not { } src || _comparedTarget is not { } tgt)
             return;
+        Func<MigrationScript> make;
+        if (_crossComparison is { } cross)
+        {
+            var accepted = Review.Where(r => r.Accept).Select(r => r.SourceType).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var crossOptions = new CrossEngineScriptOptions(src.Label, tgt.Label, _time.GetLocalNow().DateTime);
+            make = () => CrossEngineScriptBuilder.Build(source, target, new CrossEngineNames(), cross, accepted, crossOptions);
+        }
+        else if (_comparison is { } comparison)
+        {
+            var included = _items.Where(i => i.IsIncluded).Select(i => i.Key).ToHashSet();
+            var options = new MigrationOptions(src.Label, tgt.Label, _time.GetLocalNow().DateTime);
+            make = () => _build(src.Dialect, source, target, comparison, included, options);
+        }
+        else
+        {
+            return;
+        }
+
         var version = ++_buildVersion;
         _buildCts?.Cancel();
         _buildCts?.Dispose();
         var cts = _buildCts = new CancellationTokenSource();
-        var included = _items.Where(i => i.IsIncluded).Select(i => i.Key).ToHashSet();
-        var options = new MigrationOptions(src.Label, tgt.Label, _time.GetLocalNow().DateTime);
         IsBuilding = true;
-        ScriptTask = BuildAsync(version, immediate, replaceEdits, src.Dialect, source, target, comparison, included, options, cts.Token);
+        ScriptTask = BuildAsync(version, immediate, replaceEdits, make, cts.Token);
     }
 
-    private async Task BuildAsync(
-        int version, bool immediate, bool replaceEdits, DatabaseDialect dialect,
-        SchemaSnapshot source, SchemaSnapshot target, SchemaComparison comparison, IReadOnlySet<ObjectKey> included, MigrationOptions options, CancellationToken ct)
+    private async Task BuildAsync(int version, bool immediate, bool replaceEdits, Func<MigrationScript> make, CancellationToken ct)
     {
         try
         {
             if (!immediate && _debounce > TimeSpan.Zero)
                 await Task.Delay(_debounce, _time, ct);
-            var script = await Task.Run(() => _build(dialect, source, target, comparison, included, options), ct);
+            var script = await Task.Run(make, ct);
             if (version != _buildVersion)
                 return; // a newer build owns the result
             _generated = script;
@@ -645,7 +686,7 @@ public sealed partial class SchemaCompareViewModel : ViewModelBase, IDisposable
             _ => "compare.note.sqliteRebuild",
         }, note.Subject);
 
-    /// <summary>Replaces the edited script with the one generated for the current inclusion (<c>Régénérer</c>).</summary>
+    /// <summary>Replaces the edited script with the one generated for the current inclusion (<c>RÃ©gÃ©nÃ©rer</c>).</summary>
     [RelayCommand(CanExecute = nameof(IsScriptEdited))]
     private void Regenerate()
     {
@@ -703,9 +744,9 @@ public sealed partial class SchemaCompareViewModel : ViewModelBase, IDisposable
 
     private List<string> Statements()
     {
-        if (_comparedSource is not { } src)
+        if (_comparedTarget is not { } tgt)
             return [];
-        var dialect = src.Dialect;
+        var dialect = tgt.Dialect; // the script is written in the target's dialect
         var list = new List<string>();
         foreach (var span in SqlStatementSplitter.Split(Script, dialect))
         {
@@ -723,7 +764,7 @@ public sealed partial class SchemaCompareViewModel : ViewModelBase, IDisposable
     private static bool IsPragma(string sql) => sql.AsSpan().TrimStart().StartsWith("PRAGMA", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Runs the script on the target (<c>Exécuter sur la cible</c>). A production target always asks the typed confirmation of phase 15 first;
+    /// Runs the script on the target (<c>ExÃ©cuter sur la cible</c>). A production target always asks the typed confirmation of phase 15 first;
     /// an open transaction of the target is respected through a savepoint; success reads the target again and compares anew.
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanExecuteScript))]

@@ -107,6 +107,8 @@ public sealed class KeywordCompletionProvider : ISqlCompletionProvider
                 DatabaseDialect.PostgreSql => ["EXPLAIN", "TRUNCATE", "VALUES"],
                 DatabaseDialect.MySql => ["REPLACE", "SHOW", "USE", "TRUNCATE"],
                 DatabaseDialect.SqlServer => ["EXEC", "MERGE", "USE", "DECLARE", "TRUNCATE"],
+                DatabaseDialect.Oracle => ["MERGE", "DECLARE", "TRUNCATE", "EXPLAIN PLAN FOR", "GRANT"],
+                DatabaseDialect.Informix => ["EXECUTE PROCEDURE", "TRUNCATE", "SET", "GRANT", "LOCK TABLE"],
                 _ => ["REPLACE", "PRAGMA", "VACUUM"],
             });
             return words;
@@ -115,7 +117,7 @@ public sealed class KeywordCompletionProvider : ISqlCompletionProvider
         // a source (table, alias, closing parenthesis) just ended, so the next word continues the clause
         var afterSource = previous.Value.Kind is TokenKind.Identifier or TokenKind.QuotedIdentifier
             || previous.Value.Text == ")";
-        var limit = dialect == DatabaseDialect.SqlServer ? "OFFSET" : "LIMIT";
+        var limit = dialect switch { DatabaseDialect.SqlServer => "OFFSET", DatabaseDialect.Oracle => "FETCH FIRST", _ => "LIMIT" };
         switch (clause)
         {
             case ClauseKind.Select:
@@ -123,6 +125,10 @@ public sealed class KeywordCompletionProvider : ISqlCompletionProvider
                 if (dialect == DatabaseDialect.SqlServer)
                 {
                     words.Add("TOP");
+                }
+                else if (dialect == DatabaseDialect.Informix)
+                {
+                    words.AddRange(["FIRST", "SKIP"]);
                 }
 
                 break;

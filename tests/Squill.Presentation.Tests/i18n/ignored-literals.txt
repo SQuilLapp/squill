@@ -1,18 +1,19 @@
 # relative/path|exact text|reason   (kept sorted; the text is the literal as written in the source)
 src/Squill.App.Avalonia/Controls/ErDiagramCanvas.cs|avares://Squill.App.Avalonia/Assets/Fonts#JetBrains Mono, Cascadia Code, monospace|font family resource uri
 src/Squill.App.Avalonia/MainWindow.MacOS.cs|About Avalonia|matches the default Avalonia menu item to replace, not shown
-src/Squill.App.Avalonia/MainWindow.axaml|Ctrl+K|keyboard accelerator text, not translated
 src/Squill.App.Avalonia/Views/ConnectionEditorWindow.axaml.cs|SquillFg3Brush|resource key
 src/Squill.App.Avalonia/Views/ConnectionEditorWindow.axaml.cs|SquillFgBrush|resource key
 src/Squill.App.Avalonia/Views/ConnectionEditorWindow.axaml.cs|group|style class name
+src/Squill.App.Avalonia/Views/ConnectionEditorWindow.axaml|Informix|product name, not translated
 src/Squill.App.Avalonia/Views/ConnectionEditorWindow.axaml|MariaDB|product name, not translated
 src/Squill.App.Avalonia/Views/ConnectionEditorWindow.axaml|MySQL|product name, not translated
 src/Squill.App.Avalonia/Views/ConnectionEditorWindow.axaml|Oracle|product name, not translated
 src/Squill.App.Avalonia/Views/ConnectionEditorWindow.axaml|PostgreSQL|product name, not translated
 src/Squill.App.Avalonia/Views/ConnectionEditorWindow.axaml|SQL Server|product name, not translated
 src/Squill.App.Avalonia/Views/ConnectionEditorWindow.axaml|SQLite|product name, not translated
+src/Squill.App.Avalonia/Views/DataCompareView.cs|SquillFg2Brush|resource key
+src/Squill.App.Avalonia/Views/DataCompareView.cs|SquillFgBrush|resource key
 src/Squill.App.Avalonia/Views/DiagramTabView.axaml|Ctrl+0|keyboard accelerator text, not translated
-src/Squill.App.Avalonia/Views/FilterBar.axaml|Ctrl+F|keyboard accelerator text, not translated
 src/Squill.App.Avalonia/Views/HomePage.axaml|Ctrl+K|keyboard shortcut, not translated
 src/Squill.App.Avalonia/Views/HomePage.axaml|Ctrl+N|keyboard shortcut, not translated
 src/Squill.App.Avalonia/Views/HomePage.axaml|SQuilL|product name, not translated
@@ -22,6 +23,8 @@ src/Squill.App.Avalonia/Views/ProductionConfirmWindow.cs|SquillFg3Brush|resource
 src/Squill.App.Avalonia/Views/ProductionConfirmWindow.cs|SquillFgBrush|resource key
 src/Squill.App.Avalonia/Views/QueryTabView.axaml|CSV|file format name
 src/Squill.App.Avalonia/Views/QueryTabView.axaml|JSON|file format name
+src/Squill.App.Avalonia/Views/RenameWindow.cs|SquillDangerBrush|resource key
+src/Squill.App.Avalonia/Views/RenameWindow.cs|SquillFgBrush|resource key
 src/Squill.App.Avalonia/Views/SecurityView.cs|SquillAccentBrush|resource key
 src/Squill.App.Avalonia/Views/SecurityView.cs|SquillAccentSoftBrush|resource key
 src/Squill.App.Avalonia/Views/SecurityView.cs|SquillAccentTextBrush|resource key
@@ -38,6 +41,8 @@ src/Squill.App.Avalonia/Views/SessionsMonitorView.cs|SquillFg2Brush|resource key
 src/Squill.App.Avalonia/Views/SessionsMonitorView.cs|SquillFg3Brush|resource key
 src/Squill.App.Avalonia/Views/SessionsMonitorView.cs|SquillFgBrush|resource key
 src/Squill.App.Avalonia/Views/TableDesignerView.axaml|Ctrl+S|keyboard accelerator text, not translated
+src/Squill.App.Avalonia/Views/TestDataWindow.cs|SquillFg2Brush|resource key
+src/Squill.App.Avalonia/Views/TestDataWindow.cs|SquillFgBrush|resource key
 src/Squill.App.Avalonia/Views/TransactionAskWindow.cs|SquillFg2Brush|resource key
 src/Squill.App.Avalonia/Views/TransactionAskWindow.cs|SquillFgBrush|resource key
 src/Squill.App.WinUI/Editors/PlainSqlEditor.cs|Cascadia Code, Consolas|font family list
@@ -46,6 +51,9 @@ src/Squill.App.WinUI/MainWindow.xaml|SQuilL|product name, not translated
 src/Squill.App.WinUI/Views/ConnectionEditorFormat.cs|SQL Server|product name, not translated
 src/Squill.App.WinUI/Views/ConnectionEditorWindow.xaml.cs|SquillFg3Brush|resource key
 src/Squill.App.WinUI/Views/ConnectionEditorWindow.xaml.cs|SquillFgBrush|resource key
+src/Squill.App.WinUI/Views/DataCompareView.cs|SquillFg2Brush|resource key
+src/Squill.App.WinUI/Views/DataCompareView.cs|SquillFgBrush|resource key
+src/Squill.App.WinUI/Views/DataCompareView.cs|SquillFontMono|resource key
 src/Squill.App.WinUI/Views/DiagramTabView.xaml|Ctrl+0|keyboard accelerator text, not translated
 src/Squill.App.WinUI/Views/FilterBar.cs|MonoTextBlockStyle|resource key, not text
 src/Squill.App.WinUI/Views/HomePage.cs|CapsTextBlockStyle|style key
@@ -67,6 +75,7 @@ src/Squill.App.WinUI/Views/QueryTabView.cs|SquillFg2Brush|resource key
 src/Squill.App.WinUI/Views/QueryTabView.cs|SquillFg3Brush|resource key
 src/Squill.App.WinUI/Views/QueryTabView.cs|SquillFontMono|resource key
 src/Squill.App.WinUI/Views/QueryTabView.cs|SquillIconCollapse|resource key
+src/Squill.App.WinUI/Views/RenameWindow.xaml.cs|SquillFgBrush|resource key
 src/Squill.App.WinUI/Views/SchemaCompareView.cs|SquillFg2Brush|resource key
 src/Squill.App.WinUI/Views/SchemaCompareView.cs|SquillFgBrush|resource key
 src/Squill.App.WinUI/Views/SchemaCompareView.cs|SquillFontMono|resource key
@@ -81,18 +90,30 @@ src/Squill.App.WinUI/Views/SessionsMonitorView.cs|SquillFgBrush|resource key
 src/Squill.App.WinUI/Views/TableDesignerView.xaml|Ctrl+S|keyboard accelerator text, not translated
 src/Squill.App.WinUI/Views/TableDesignerView.xaml|ON DELETE|SQL keyword, not translated
 src/Squill.App.WinUI/Views/TableDesignerView.xaml|ON UPDATE|SQL keyword, not translated
+src/Squill.App.WinUI/Views/TestDataWindow.xaml.cs|SquillFg2Brush|resource key
+src/Squill.App.WinUI/Views/TestDataWindow.xaml.cs|SquillFgBrush|resource key
 src/Squill.App.WinUI/Views/TransactionAskDialog.cs|SquillFg2Brush|resource key
 src/Squill.App.WinUI/Views/TransactionAskDialog.cs|SquillFgBrush|resource key
 src/Squill.Core/Design/DesignValidator.cs|Changing the type of '{a.After.Name}' may fail or lose data.|English fallback of a coded issue, rendered through issue.design.typeChangeRisk
 src/Squill.Core/Design/DesignValidator.cs|Data in column '{d.Name}' is lost.|English fallback of a coded issue, rendered through issue.design.dropColumnDataLoss
 src/Squill.Core/Design/DesignValidator.cs|Existing NULLs make '{a.After.Name}' fail to become non-nullable.|English fallback of a coded issue, rendered through issue.design.nullsBlockNotNull
+src/Squill.OracleBridge/OracleSession.cs|No transaction is open.|bridge protocol error, shown as a driver message
 src/Squill.OracleBridge/OracleSession.cs|The connection is not open.|bridge protocol error, shown as a driver message
 src/Squill.OracleBridge/OracleSession.cs|Unknown operation '{request.Op}'.|bridge protocol error, shown as a driver message
+src/Squill.OracleBridge/OracleSession.cs|begin dbms_output.enable(null); end;|PL/SQL sent to the server, not UI text
+src/Squill.OracleBridge/OracleSession.cs|begin dbms_output.get_line(:line, :status); end;|PL/SQL sent to the server, not UI text
+src/Squill.OracleBridge/OracleSession.cs|select dbms_transaction.local_transaction_id from dual|SQL sent to the server, not UI text
+src/Squill.Presentation/AppComposition.cs|SQuilL scripts|default folder name on disk, not display text
+src/Squill.Presentation/Compare/DataCompareViewModel.cs|ORDER BY {string.Join(|SQL text, not shown
 src/Squill.Presentation/Designer/TableDesignerViewModel.cs|The foreign key '{fk.Name}' references the missing table '{fk.ReferencedTable}'.|English fallback of a coded issue, rendered through issue.design.foreignKeyTableMissing
 src/Squill.Presentation/Designer/TableDesignerViewModel.cs|Trigger '{name}' may use the column '{column}'.|English fallback of a coded issue, rendered through issue.design.triggerMentionsColumn
 src/Squill.Presentation/Designer/TableDesignerViewModel.cs|Views depending on this table are not recreated.|English fallback of a coded issue, rendered through issue.design.viewsNotRecreated
 src/Squill.Presentation/Designer/TableDesignerViewModel.cs|\n|line separator between warnings
 src/Squill.Presentation/Diagram/ErSvgExporter.cs| stroke-dasharray=\"6 4\"|SVG markup
+src/Squill.Presentation/Dump/SchemaDumpWriter.cs| ORDER BY {string.Join(|SQL text
+src/Squill.Presentation/Dump/SchemaDumpWriter.cs|SET IDENTITY_INSERT {name} OFF;|SQL text
+src/Squill.Presentation/Dump/SchemaDumpWriter.cs|SET IDENTITY_INSERT {name} ON;|SQL text
+src/Squill.Presentation/Dump/SchemaDumpWriter.cs|{dialect} has no CREATE TABLE generator yet.|exception message for a developer
 src/Squill.Presentation/Editing/CellEditorKind.cs|yyyy-MM-dd HH:mm:ss|format hint, not translated
 src/Squill.Presentation/Editing/ChangeSetBuilder.cs|duplicate key in pending rows|English fallback of a coded issue, rendered through issue.edit.duplicateKey
 src/Squill.Presentation/Editing/ChangeSetBuilder.cs|{c.Definition.Name} cannot be NULL|English fallback of a coded issue, rendered through issue.edit.columnNull
@@ -112,6 +133,8 @@ src/Squill.Presentation/Plans/PlanViewModel.cs|EXPLAIN ANALYZE|SQL statement fam
 src/Squill.Presentation/Plans/PlanViewModel.cs|EXPLAIN FORMAT=JSON|SQL statement family of the engine, not translated
 src/Squill.Presentation/Plans/PlanViewModel.cs|EXPLAIN QUERY PLAN|SQL statement family of the engine, not translated
 src/Squill.Presentation/Plans/PlanViewModel.cs|STATISTICS XML|SQL statement family of the engine, not translated
+src/Squill.Presentation/Query/QueryTabViewModel.cs|query.readOnly.|Catalog key prefix of the EditableSourceReasons codes, not user text
+
 src/Squill.Presentation/Results/CellFormatter.cs|<unsupported: |placeholder for a value that cannot be formatted, data not UI text
 src/Squill.Presentation/Results/CellFormatter.cs|yyyy-MM-dd HH:mm:ss.fffzzz|invariant data format string
 src/Squill.Presentation/Results/CellFormatter.cs|yyyy-MM-dd HH:mm:ss.fff|invariant data format string
@@ -120,6 +143,7 @@ src/Squill.Presentation/Results/CellFormatter.cs|yyyy-MM-dd HH:mm:ss|invariant d
 src/Squill.Presentation/Results/CellValueParser.cs|yyyy-MM-dd HH:mm:ss.FFFFFFF'Z'|invariant data format string
 src/Squill.Presentation/Results/CellValueParser.cs|yyyy-MM-dd HH:mm:ss.FFFFFFFK|invariant data format string
 src/Squill.Presentation/Results/CellValueParser.cs|yyyy-MM-dd HH:mm:ss.FFFFFFFzzz|invariant data format string
+src/Squill.Presentation/Results/ColumnStatistics.cs|MIN({c}) AS min_value, MAX({c}) AS max_value{avg} FROM {from}|SQL text, not shown
 src/Squill.Presentation/Results/CsvResultExporter.cs|The result is still loading and cannot be exported.|developer guard, the view-model checks first
 src/Squill.Presentation/Results/EditableGridDataSource.cs|Rows are still loading.|developer guard, the editor checks first
 src/Squill.Presentation/Results/EditableGridDataSource.cs|The row is marked for deletion.|developer guard, the editor checks first
@@ -133,12 +157,12 @@ src/Squill.Presentation/Results/GridFilterText.cs|IS NOT NULL|invariant SQL keyw
 src/Squill.Presentation/Results/GridFilterText.cs|IS NULL|invariant SQL keyword of the filter chip, not UI text
 src/Squill.Presentation/Results/GridFilterText.cs|STARTS WITH|invariant SQL keyword of the filter chip, not UI text
 src/Squill.Presentation/Results/JsonResultExporter.cs|The result is still loading and cannot be exported.|developer guard, the view-model checks first
+src/Squill.Presentation/Results/RowTextFormats.cs| IS NULL|SQL text, never translated
 src/Squill.Presentation/Results/SyntheticGridSource.cs|value {row}-{column}|synthetic benchmark data
 src/Squill.Presentation/Sessions/ConnectionSession.cs|This session cannot open other databases.|programmer-error exception message
-src/Squill.Presentation/Sessions/SqlRunner.cs|BEGIN TRANSACTION|SQL statement
-src/Squill.Presentation/Sessions/SqlRunner.cs|COMMIT TRANSACTION|SQL statement
-src/Squill.Presentation/Sessions/SqlRunner.cs|ROLLBACK TRANSACTION|SQL statement
 src/Squill.Presentation/Terminal/TerminalLauncher.cs|Client SDK|install folder name, not display text
 src/Squill.Presentation/Terminal/TerminalLauncher.cs|Microsoft SQL Server|install folder name, not display text
+src/Squill.Presentation/TestData/TestDataGenerator.cs|yyyy-MM-dd HH:mm:ss|invariant data format string
+src/Squill.Presentation/TestData/TestDataViewModel.cs|yyyy-MM-dd HH:mm:ss.FFFFFFF|invariant data format string
 src/Squill.Presentation/Updates/ChangelogSection.cs|_Nothing yet._|changelog placeholder marker, not UI text
 src/Squill.Sql/Analysis/SqlDiagnosticsProvider.cs|SQL0001|diagnostic code, not display text

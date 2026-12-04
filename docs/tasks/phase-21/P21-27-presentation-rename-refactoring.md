@@ -1,6 +1,6 @@
 # P21-27 - Presentation: rename refactoring across open editors and snippets, with the DDL
 
-Status: todo
+Status: done
 Depends on: P21-26
 
 ## Goal
@@ -17,7 +17,7 @@ Exists today: the designer generates `ALTER TABLE ... RENAME` per dialect (P7-11
 - Renaming views, routines, schemas. Heads (P21-28).
 
 ## Tasks
-- [ ] Tests: preview content, DDL failure leaves texts untouched, production confirmation requested, open tab edited as one undo step, snippet saved.
+- [x] Tests: preview content, DDL failure leaves texts untouched, production confirmation requested, open tab edited as one undo step, snippet saved.
 
 ## Acceptance criteria
 - Recipe 2 common acceptance.

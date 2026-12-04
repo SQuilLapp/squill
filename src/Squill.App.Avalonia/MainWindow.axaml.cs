@@ -5,19 +5,24 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.Input;
+using Squill.App.Avalonia.Services;
 using Squill.App.Avalonia.Views;
 using Squill.Presentation;
 using Squill.Presentation.Activity;
 using Squill.Presentation.Compare;
+using Squill.Presentation.Panels;
 using Squill.Presentation.Designer;
+using Squill.Presentation.Keymap;
 using Squill.Presentation.Diagram;
 using Squill.Presentation.Security;
 using Squill.Presentation.Palette;
 using Squill.Core.Plans;
 using Squill.Presentation.Plans;
 using Squill.Presentation.Query;
+using Squill.Presentation.Localization;
 using Squill.Presentation.Settings;
 using Squill.Presentation.Terminal;
+using Squill.Presentation.Updates;
 using Squill.Presentation.Workspace;
 
 namespace Squill.App.Avalonia;
@@ -27,6 +32,7 @@ public sealed partial class MainWindow : Window
 {
     private SettingsViewModel? _settings;
     private string? _dataDirectory;
+    private Squill.Presentation.Keymap.KeymapService? _keymap;
     private WorkspaceTabList? _tabs;
     private bool _exitConfirmed;
     private bool _askingToExit;
@@ -40,11 +46,45 @@ public sealed partial class MainWindow : Window
         Closing += OnWindowClosing;
         // Tunnelling: Ctrl+K (Cmd+K on macOS) is seen before the editor, the grid or the explorer can consume it.
         AddHandler(KeyDownEvent, OnPaletteKey, RoutingStrategies.Tunnel);
-        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.OemComma, KeyModifiers.Control), Command = new RelayCommand(OpenSettings) });
-        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.E, KeyModifiers.Control), Command = new RelayCommand(OnExplainKey) });
-        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.E, KeyModifiers.Control | KeyModifiers.Shift), Command = new RelayCommand(OnAnalyzeKey) });
-        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.C, KeyModifiers.Control | KeyModifiers.Alt), Command = new RelayCommand(() => RunTransactionCommand(q => q.CommitCommand)) });
-        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.Z, KeyModifiers.Control | KeyModifiers.Alt), Command = new RelayCommand(() => RunTransactionCommand(q => q.RollbackCommand)) });
+        RegisterKeys();
+    }
+
+    // Every window shortcut is read from the keymap and rebuilt when the user changes it; a key stays free while its command cannot run.
+    private void RegisterKeys()
+    {
+        var keys = new KeyBindingSet(this);
+        WorkspaceViewModel? Workspace() => DataContext as WorkspaceViewModel;
+        keys.AddCommand("query.run", () => Workspace()?.ActiveTab?.RunCommand);
+        keys.AddCommand("query.runAlt", () => Workspace()?.ActiveTab?.RunCommand);
+        keys.AddCommand("query.cancel", () => Workspace()?.ActiveTab?.CancelCommand);
+        keys.AddCommand("query.format", () => Workspace()?.ActiveTab?.FormatDocumentCommand);
+        keys.AddCommand("workspace.newTab", () => Workspace()?.NewTabCommand);
+        keys.AddCommand("workspace.closeTab", () => Workspace()?.CloseTabCommand, () => Workspace()?.ActiveTab);
+        keys.AddCommand("script.save", () => Workspace()?.ActiveDesigner?.ApplyCommand);
+        keys.Add("script.save", () => RunFileCommand(q => q.SaveCommand));
+        keys.Add("script.saveAs", () => RunFileCommand(q => q.SaveAsCommand));
+        keys.Add("script.open", () => Workspace()?.OpenScriptCommand.Execute(null));
+        keys.Add("app.settings", OpenSettings);
+        keys.AddCommand("workspace.toggleProperties", () => Workspace()?.TogglePropertiesPanelCommand);
+        keys.Add("query.explain", OnExplainKey);
+        keys.Add("query.analyze", OnAnalyzeKey);
+        keys.Add("query.commit", () => RunTransactionCommand(q => q.CommitCommand));
+        keys.Add("query.rollback", () => RunTransactionCommand(q => q.RollbackCommand));
+    }
+
+    // Menu hints and the search chip follow the keymap; the macOS native menu is mirrored once, from these hints.
+    private void ShowShortcuts()
+    {
+        void Hint(MenuItem item, string id) => item.InputGesture = KeymapInput.Gesture(id, forMenu: true);
+        Hint(NewTabMenuItem, "workspace.newTab");
+        Hint(OpenScriptMenuItem, "script.open");
+        Hint(SaveMenuItem, "script.save");
+        Hint(SaveAsMenuItem, "script.saveAs");
+        Hint(CloseTabMenuItem, "workspace.closeTab");
+        Hint(SettingsMenuItem, "app.settings");
+        Hint(RunMenuItem, "query.run");
+        Hint(FormatMenuItem, "query.format");
+        KeymapInput.Show(PaletteChip, "palette.open");
     }
 
     // An open transaction needs an answer before the window goes away: cancel this close, ask, and close again once the user decided.
@@ -67,7 +107,7 @@ public sealed partial class MainWindow : Window
         _ = AskThenCloseAsync();
     }
 
-    private bool NeedsExitQuestion() => !_exitConfirmed && DataContext is WorkspaceViewModel { HasOpenTransaction: true };
+    private bool NeedsExitQuestion() => !_exitConfirmed && DataContext is WorkspaceViewModel { NeedsExitQuestion: true };
 
     private async Task AskThenCloseAsync()
     {
@@ -88,10 +128,33 @@ public sealed partial class MainWindow : Window
         Close();
     }
 
+    // Only while a query tab is active (the designer and the plan have their own Ctrl+S).
+    private void RunFileCommand(Func<QueryTabViewModel, IAsyncRelayCommand> pick)
+    {
+        if (!NoQueryTabShown() && _tabs?.Selected?.Source is QueryTabViewModel query && pick(query) is { } command && command.CanExecute(null))
+            command.Execute(null);
+    }
+
+    private bool NoQueryTabShown() => PlanArea.IsVisible || CompareArea.IsVisible || MonitorArea.IsVisible || SecurityArea.IsVisible || GitDiffArea.IsVisible || _tabs?.Selected?.Source is not QueryTabViewModel;
+
+    private void RebuildRecentMenu(WorkspaceViewModel workspace)
+    {
+        RecentMenuItem.Items.Clear();
+        foreach (var path in workspace.RecentFiles)
+        {
+            var item = new MenuItem { Header = path };
+            item.Click += (_, _) => workspace.OpenRecentFileCommand.Execute(path);
+            RecentMenuItem.Items.Add(item);
+        }
+
+        if (RecentMenuItem.Items.Count == 0)
+            RecentMenuItem.Items.Add(new MenuItem { Header = UiText.Get("menu.noRecent"), IsEnabled = false });
+    }
+
     // Only while a query tab is active (a plan tab or the designer has no transaction group).
     private void RunTransactionCommand(Func<QueryTabViewModel, IAsyncRelayCommand> pick)
     {
-        if (!PlanArea.IsVisible && !CompareArea.IsVisible && !MonitorArea.IsVisible && !SecurityArea.IsVisible && _tabs?.Selected?.Source is QueryTabViewModel { } query && pick(query) is { } command && command.CanExecute(null))
+        if (!PlanArea.IsVisible && !CompareArea.IsVisible && !MonitorArea.IsVisible && !SecurityArea.IsVisible && !GitDiffArea.IsVisible && _tabs?.Selected?.Source is QueryTabViewModel { } query && pick(query) is { } command && command.CanExecute(null))
             command.Execute(null);
     }
 
@@ -101,7 +164,11 @@ public sealed partial class MainWindow : Window
     /// <param name="loading">The pending load of the connection list, awaited before the home page starts; <see langword="null"/> when it is already loaded.</param>
     public void Attach(AppServices services, string dataDirectory, Task? loading = null)
     {
-        Sidebar.Attach(services.History, services.Snippets);
+        KeymapInput.Service = services.Keymap;
+        KeymapInput.Follow(this, ShowShortcuts);
+        _keymap = services.Keymap;
+        _ = services.Keymap.LoadAsync(CancellationToken.None);
+        Sidebar.Attach(services.History, services.Snippets, services.Files);
         ActiveTabView.AttachPanels(services.History, services.Snippets);
         services.Workspace.PropertyChanged += (_, e) =>
         {
@@ -114,6 +181,12 @@ public sealed partial class MainWindow : Window
         TabStrip.SelectionChanged += OnTabSelectionChanged;
         _tabs.PropertyChanged += OnTabsChanged;
         AttachTerminals(services.Workspace);
+        Properties.CloseRequested += (_, _) => services.Workspace.TogglePropertiesPanelCommand.Execute(null);
+        services.Workspace.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(WorkspaceViewModel.IsPropertiesPanelClosed))
+                SyncPropertiesHost();
+        };
         Sidebar.SelectedNodeChanged += (_, node) => Properties.Show(node, services.Workspace);
         _dataDirectory = dataDirectory;
         _settings = services.Settings;
@@ -121,12 +194,15 @@ public sealed partial class MainWindow : Window
         ActiveTabView.EditorFontSize = _settings.EditorFontSize;
         AttachUpdates(services.Updates, services.About);
         InitializeMacMenu();
+        services.Workspace.RecentFiles.CollectionChanged += (_, _) => RebuildRecentMenu(services.Workspace);
+        RebuildRecentMenu(services.Workspace);
         AttachPalette(services.Workspace);
         AttachHome(services.Workspace, loading ?? Task.CompletedTask);
     }
 
     private void AttachPalette(WorkspaceViewModel workspace)
     {
+        workspace.Palette.Registry.ShortcutOf = id => KeymapInput.Service.Display(id);
         var palette = new Controls.CommandPalette(workspace.Palette);
         RootGrid.Children.Add(palette);
         void Head(string id, string title, string category, string? shortcut, Action run) =>
@@ -135,7 +211,8 @@ public sealed partial class MainWindow : Window
                 run();
                 return ValueTask.CompletedTask;
             }));
-        Head("app.settings", "palette.action.app.settings", "menu.tools", "Ctrl+,", OpenSettings);
+        Head("app.settings", "palette.action.app.settings", "menu.tools", null, OpenSettings);
+        Head("workspace.toggleProperties", "palette.action.workspace.toggleProperties", "menu.view", null, () => workspace.TogglePropertiesPanelCommand.Execute(null));
         Head("app.newConnection", "palette.action.app.newConnection", "menu.database", null, () => workspace.ConnectionList.NewCommand.Execute(null));
         Head("app.checkUpdates", "palette.action.app.checkUpdates", "menu.help", null, () => OnCheckForUpdatesClicked(null, null!));
         Head("app.about", "palette.action.app.about", "menu.help", null, () => OnAboutClicked(null, null!));
@@ -144,8 +221,7 @@ public sealed partial class MainWindow : Window
 
     private void OnPaletteKey(object? sender, KeyEventArgs e)
     {
-        var command = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
-        if (e.Key != Key.K || e.KeyModifiers != command || DataContext is not WorkspaceViewModel { Palette: { } palette } workspace)
+        if (!KeymapInput.Matches("palette.open", e, KeymapScope.Global) || DataContext is not WorkspaceViewModel { Palette: { } palette } workspace)
             return;
         if (palette.IsOpen)
             palette.Close();
@@ -170,7 +246,7 @@ public sealed partial class MainWindow : Window
     private void OpenSettings()
     {
         if (_settings is not null)
-            new SettingsWindow { DataContext = _settings, DataDirectory = _dataDirectory, Updates = _updates }.Show(this);
+            new SettingsWindow { DataContext = _settings, DataDirectory = _dataDirectory, Updates = _updates, Keymap = _keymap is null ? null : new KeymapViewModel(_keymap) }.Show(this);
     }
 
     private void OnSettingsClicked(object? sender, RoutedEventArgs e) => OpenSettings();
@@ -178,7 +254,14 @@ public sealed partial class MainWindow : Window
     private void OnRailChecked(object? sender, RoutedEventArgs e)
     {
         if (sender is RadioButton { IsChecked: true } rail)
-            Sidebar.ShowPanel(rail == RailHistory ? SidebarPanel.History : rail == RailSnippets ? SidebarPanel.Snippets : SidebarPanel.Explorer);
+            Sidebar.ShowPanel(rail == RailHistory ? SidebarPanel.History : rail == RailSnippets ? SidebarPanel.Snippets : rail == RailFiles ? SidebarPanel.Files : SidebarPanel.Explorer);
+    }
+
+    private async void OnReportIssueClicked(object? sender, RoutedEventArgs e)
+    {
+        var report = IssueReport.Create(Squill.Core.AppVersion.Current, "Avalonia", System.Runtime.InteropServices.RuntimeInformation.OSDescription, UiText.Language);
+        if (await IssueReportWindow.ShowAsync(this, report, null))
+            await Launcher.LaunchUriAsync(new Uri(report.Url));
     }
 
     private async void OnOpenDataFolder(object? sender, RoutedEventArgs e)
@@ -218,6 +301,9 @@ public sealed partial class MainWindow : Window
         CompareArea.DataContext = compare;
         CompareArea.IsVisible = compare is not null;
         Status.ShowCompare(compare);
+        var dataCompare = source as DataCompareViewModel;
+        DataCompareArea.DataContext = dataCompare;
+        DataCompareArea.IsVisible = dataCompare is not null;
         var monitor = source as SessionsMonitorViewModel;
         MonitorArea.DataContext = monitor;
         MonitorArea.IsVisible = monitor is not null;
@@ -226,6 +312,9 @@ public sealed partial class MainWindow : Window
         SecurityArea.DataContext = security;
         SecurityArea.IsVisible = security is not null;
         Status.ShowSecurity(security);
+        var gitDiff = source as GitDiffViewModel;
+        GitDiffArea.DataContext = gitDiff;
+        GitDiffArea.IsVisible = gitDiff is not null;
         var designer = source as TableDesignerViewModel;
         DesignerArea.DataContext = designer;
         DesignerArea.IsVisible = designer is not null;

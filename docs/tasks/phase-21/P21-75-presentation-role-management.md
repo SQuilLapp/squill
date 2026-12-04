@@ -1,6 +1,6 @@
 # P21-75 - Presentation: user and role management in the security tab
 
-Status: todo
+Status: done
 Depends on: P21-73, P21-74
 
 ## Goal
@@ -17,7 +17,7 @@ Exists today: `SecurityViewModel` (roles list, privilege matrix, GRANT/REVOKE sc
 - Heads (P21-76, P21-77).
 
 ## Tests and tasks
-- [ ] Tests: dialect fields, script preview masked, apply path with production confirmation, drop refused message, membership edits.
+- [x] Tests: dialect fields, script preview masked, apply path with production confirmation, drop refused message, membership edits.
 
 ## Acceptance criteria
 - Recipe 2 common acceptance.

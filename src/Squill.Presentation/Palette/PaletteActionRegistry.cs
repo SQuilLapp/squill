@@ -14,6 +14,12 @@ public sealed class PaletteActionRegistry
     /// <summary>Gets the registered actions in registration order.</summary>
     public IReadOnlyList<PaletteAction> All => _actions;
 
+    /// <summary>Gets or sets a source of rows computed from the typed term (the bookmarks of the active script); its rows join the matching actions.</summary>
+    public Func<string, IReadOnlyList<PaletteItem>>? ExtraItems { get; set; }
+
+    /// <summary>Gets or sets the head's lookup of the current shortcut of an action id (the keymap); <see langword="null"/> keeps each action's own <see cref="PaletteAction.Shortcut"/>.</summary>
+    public Func<string, string?>? ShortcutOf { get; set; }
+
     /// <summary>Registers an action.</summary>
     /// <param name="action">The action to add.</param>
     /// <exception cref="ArgumentException">An action with the same id is already registered.</exception>
@@ -45,11 +51,13 @@ public sealed class PaletteActionRegistry
             // A title match always outranks a category-only match.
             var score = byTitle is { } t ? 1000 + t.Score : byCategory!.Score;
             found.Add(new PaletteItem(
-                PaletteItemKind.Action, title, category, null, null, action.Shortcut, action.IconKey,
+                PaletteItemKind.Action, title, category, null, null, ShortcutOf?.Invoke(action.Id) ?? action.Shortcut, action.IconKey,
                 byTitle?.Ranges ?? [], enabled, score,
                 (_, ct) => enabled && action.CanRun() ? run(ct) : ValueTask.CompletedTask));
         }
 
+        if (ExtraItems?.Invoke(term) is { Count: > 0 } extra)
+            found.AddRange(extra);
         if (term.Length == 0)
             return found;
         return [.. found.OrderByDescending(i => i.IsEnabled).ThenByDescending(i => i.Score).ThenBy(i => i.Title.Length)];
@@ -77,6 +85,15 @@ public sealed class PaletteActionRegistry
         OnTab("query.format", "Ctrl+Shift+F", "action", _ => true, t => t.FormatDocumentCommand.ExecuteAsync(null));
         OnTab("query.explain", null, "action", t => t.CanExplain, t => t.ExplainCommand.ExecuteAsync(null));
         OnTab("query.analyze", null, "action", t => t.CanAnalyze, t => t.AnalyzeCommand.ExecuteAsync(null));
+        OnTab("query.goToDefinition", null, "action", _ => true, t => Do(() => t.GoToDefinitionCommand.Execute(null)));
+        OnTab("query.goToDefinitionInDesigner", null, "action", _ => true, t => Do(() => t.GoToDefinitionInDesignerCommand.Execute(null)));
+        OnTab("query.findUsages", null, "action", _ => true, t => Do(() => t.FindUsagesCommand.Execute(null)));
+        OnTab("query.toggleBookmark", "F11", "action", _ => true, t => Do(() => t.ToggleBookmarkCommand.Execute(null)));
+        OnTab("query.nextBookmark", null, "action", t => t.Bookmarks.Count > 0, t => Do(() => t.NextBookmarkCommand.Execute(null)));
+        OnTab("query.previousBookmark", null, "action", t => t.Bookmarks.Count > 0, t => Do(() => t.PreviousBookmarkCommand.Execute(null)));
+        OnTab("query.bookmarks", "Shift+F11", "action", t => t.Bookmarks.Count > 0, _ => Do(() => workspace.ShowBookmarksCommand.Execute(null)));
+        OnTab("query.localHistory", null, "action", t => t.LocalHistoryStore is not null, _ => workspace.ShowLocalHistoryCommand.ExecuteAsync(null));
+        registry.ExtraItems = term => [.. workspace.BookmarkItems(term), .. workspace.LocalHistoryItems(term)];
         OnTab("query.commit", null, "check", t => t.CanCommit, t => t.CommitCommand.ExecuteAsync(null));
         OnTab("query.rollback", null, "action", t => t.CanRollback, t => t.RollbackCommand.ExecuteAsync(null));
         registry.Add(new PaletteAction(
@@ -88,6 +105,7 @@ public sealed class PaletteActionRegistry
         Add("workspace.newTable", "menu.database", null, "action", () => workspace.NewTableCommand.CanExecute(null), () => Do(() => workspace.NewTableCommand.Execute(null)));
         Add("workspace.openDiagram", "menu.view", null, "action", () => workspace.OpenDiagramCommand.CanExecute(null), () => workspace.OpenDiagramCommand.ExecuteAsync(null));
         Add("workspace.openSchemaCompare", "menu.database", null, "action", () => workspace.OpenSchemaCompareCommand.CanExecute(null), () => Do(() => workspace.OpenSchemaCompareCommand.Execute(null)));
+        Add("workspace.openDataCompare", "menu.database", null, "action", () => workspace.OpenDataCompareCommand.CanExecute(null), () => Do(() => workspace.OpenDataCompareCommand.Execute(null)));
         Add("workspace.openSessionsMonitor", "menu.database", null, "action", () => workspace.OpenSessionsMonitorCommand.CanExecute(null), () => Do(() => workspace.OpenSessionsMonitorCommand.Execute(null)));
         Add("workspace.openSecurity", "menu.database", null, "action", () => workspace.OpenSecurityCommand.CanExecute(null), () => Do(() => workspace.OpenSecurityCommand.Execute(null)));
         Add("workspace.importData", "menu.database", null, "action", () => workspace.ImportDataCommand.CanExecute(null), () => workspace.ImportDataCommand.ExecuteAsync(null));

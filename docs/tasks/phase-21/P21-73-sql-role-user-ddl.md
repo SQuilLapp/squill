@@ -1,6 +1,6 @@
 # P21-73 - Sql: create, alter and drop users and roles, and role membership, per dialect
 
-Status: todo
+Status: done
 Depends on: none
 
 ## Goal
@@ -17,7 +17,7 @@ Exists today: `Squill.Core/Security` (`RoleInfo` with memberships, `ObjectPrivil
 - Readers (P21-74), UI (P21-75 ...), default privileges, row-level security.
 
 ## Tasks
-- [ ] Golden tests per dialect and change; masking test (preview and history).
+- [x] Golden tests per dialect and change; masking test (preview and history).
 
 ## Acceptance criteria
 - Recipe 2 common acceptance.

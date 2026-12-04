@@ -184,6 +184,62 @@
           "dark": "#62A9F2"
         }
       },
+      "chart-1": {
+        "$type": "color",
+        "$value": {
+          "light": "#5B4CD6",
+          "dark": "#5B4CD6"
+        }
+      },
+      "chart-2": {
+        "$type": "color",
+        "$value": {
+          "light": "#E07A1F",
+          "dark": "#E07A1F"
+        }
+      },
+      "chart-3": {
+        "$type": "color",
+        "$value": {
+          "light": "#1F9E89",
+          "dark": "#1F9E89"
+        }
+      },
+      "chart-4": {
+        "$type": "color",
+        "$value": {
+          "light": "#D6455D",
+          "dark": "#D6455D"
+        }
+      },
+      "chart-5": {
+        "$type": "color",
+        "$value": {
+          "light": "#3B82C4",
+          "dark": "#3B82C4"
+        }
+      },
+      "chart-6": {
+        "$type": "color",
+        "$value": {
+          "light": "#8A9A1F",
+          "dark": "#8A9A1F"
+        }
+      },
+      "chart-7": {
+        "$type": "color",
+        "$value": {
+          "light": "#B04FB0",
+          "dark": "#B04FB0"
+        }
+      },
+      "chart-8": {
+        "$type": "color",
+        "$value": {
+          "light": "#7A7F8E",
+          "dark": "#7A7F8E"
+        }
+      },
       "success-soft": {
         "$type": "color",
         "$value": {

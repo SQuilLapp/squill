@@ -13,6 +13,7 @@
     <Compile Include="..\..\src\Squill.App.WinUI\Controls\GridEditGeometry.cs" Link="GridEditGeometry.cs" />
     <Compile Include="..\..\src\Squill.App.WinUI\Controls\ErDiagramGeometry.cs" Link="ErDiagramGeometry.cs" />
     <Compile Include="..\..\src\Squill.App.WinUI\CrashLog.cs" Link="CrashLog.cs" />
+    <Compile Include="..\..\src\Squill.App.WinUI\Services\KeyCodes.cs" Link="KeyCodes.cs" />
     <Compile Include="..\..\src\Squill.App.WinUI\Views\EditBarFormat.cs" Link="EditBarFormat.cs" />
     <Compile Include="..\..\src\Squill.App.WinUI\Views\ChromeFormat.cs" Link="ChromeFormat.cs" />
     <Compile Include="..\..\src\Squill.App.WinUI\Views\SessionsFormat.cs" Link="SessionsFormat.cs" />
@@ -21,21 +22,41 @@
     <Compile Include="..\..\src\Squill.App.WinUI\Views\HistoryFormat.cs" Link="HistoryFormat.cs" />
     <Compile Include="..\..\src\Squill.App.WinUI\Views\ConnectionEditorFormat.cs" Link="ConnectionEditorFormat.cs" />
     <Compile Include="..\..\src\Squill.App.WinUI\Views\SettingsFormat.cs" Link="SettingsFormat.cs" />
+    <Compile Include="..\..\src\Squill.App.WinUI\Views\ThemeColors.cs" Link="ThemeColors.cs" />
     <Compile Include="..\..\src\Squill.App.WinUI\Views\TableDesignerFormat.cs" Link="TableDesignerFormat.cs" />
     <Content Include="..\..\src\Squill.App.WinUI\Views\PropertiesPanel.xaml" Link="Xaml\PropertiesPanel.xaml" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\Squill.App.WinUI\Views\PropertiesPanel.xaml.cs" Link="Xaml\PropertiesPanel.xaml.cs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\tokens\squill.tokens.json" Link="squill.tokens.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\Squill.App.WinUI\Views\SchemaCompareView.cs" Link="Xaml\SchemaCompareView.cs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\Squill.App.WinUI\Views\DataCompareView.cs" Link="Xaml\DataCompareView.cs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\Squill.App.WinUI\Controls\DataGridCanvas.cs" Link="Xaml\DataGridCanvas.cs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\Squill.App.WinUI\Controls\DataGridView.cs" Link="Xaml\DataGridView.cs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\Squill.App.WinUI\Views\ExplorerFilterMenu.cs" Link="Xaml\ExplorerFilterMenu.cs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\Squill.App.WinUI\Views\AutoRefreshMenu.cs" Link="Xaml\AutoRefreshMenu.cs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\Squill.App.WinUI\Views\ScriptPolicyMenu.cs" Link="Xaml\ScriptPolicyMenu.cs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\Squill.App.WinUI\Views\ScriptReportView.cs" Link="Xaml\ScriptReportView.cs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\Squill.App.WinUI\Views\FilesView.xaml.cs" Link="Xaml\FilesView.xaml.cs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\Squill.App.WinUI\Views\FilesView.xaml" Link="Xaml\FilesView.xaml" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\Squill.App.WinUI\Views\ScriptErrorDialog.cs" Link="Xaml\ScriptErrorDialog.cs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\Squill.App.WinUI\Views\ResultSearchBox.cs" Link="Xaml\ResultSearchBox.cs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\Squill.App.WinUI\Views\FilterBar.cs" Link="Xaml\FilterBar.cs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\Squill.App.WinUI\Views\QueryTabView.cs" Link="Xaml\QueryTabView.cs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\Squill.App.WinUI\Views\ParametersPanel.cs" Link="Xaml\ParametersPanel.cs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\Squill.App.WinUI\Editors\LoomSqlEditor.cs" Link="Xaml\LoomSqlEditor.cs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\Squill.App.WinUI\Views\ResizeGrip.cs" Link="Xaml\ResizeGrip.cs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\Squill.App.WinUI\Views\BusyOverlay.cs" Link="Xaml\BusyOverlay.cs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\Squill.App.WinUI\Views\CellPreviewPanel.cs" Link="Xaml\CellPreviewPanel.cs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\Squill.App.WinUI\Views\BinaryViewer.cs" Link="Xaml\BinaryViewer.cs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\Squill.App.WinUI\Views\ChartView.cs" Link="Xaml\ChartView.cs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\Squill.App.WinUI\Controls\ChartCanvas.cs" Link="Xaml\ChartCanvas.cs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\Squill.App.WinUI\Views\GeometryViewer.cs" Link="Xaml\GeometryViewer.cs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\Squill.App.WinUI\Controls\GeometryCanvas.cs" Link="Xaml\GeometryCanvas.cs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\Squill.App.WinUI\Views\ColumnMenu.cs" Link="Xaml\ColumnMenu.cs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\Squill.App.WinUI\Views\JsonTreeList.cs" Link="Xaml\JsonTreeList.cs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\Squill.App.WinUI\Views\SessionsMonitorView.cs" Link="Xaml\SessionsMonitorView.cs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\Squill.App.WinUI\Views\SecurityView.cs" Link="Xaml\SecurityView.cs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\Squill.App.WinUI\Views\SecurityEditorPanel.cs" Link="Xaml\SecurityEditorPanel.cs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\Squill.App.WinUI\Views\RenameWindow.xaml.cs" Link="Xaml\RenameWindow.cs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\Squill.App.WinUI\Views\ImportWizardWindow.xaml.cs" Link="Xaml\ImportWizardWindow.cs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\Squill.App.WinUI\Services\WinUiDialogService.cs" Link="Xaml\WinUiDialogService.cs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\Squill.App.WinUI\MainWindow.Diagram.cs" Link="Xaml\MainWindow.Diagram.cs" CopyToOutputDirectory="PreserveNewest" />

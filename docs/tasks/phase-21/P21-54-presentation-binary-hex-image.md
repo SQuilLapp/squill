@@ -1,6 +1,6 @@
 # P21-54 - Presentation: binary values as a hex dump or an image
 
-Status: todo
+Status: done
 Depends on: none
 
 ## Goal
@@ -18,7 +18,7 @@ Exists today: binary cells are drawn as `0x...` truncated to `CellFormatter.MaxH
 - Heads (P21-55, P21-56), editing bytes in the hex view.
 
 ## Tasks
-- [ ] Tests: sniffer per type, header dimensions (PNG, JPEG SOF, GIF, BMP), paging, save/load commands through fakes, size limits.
+- [x] Tests: sniffer per type, header dimensions (PNG, JPEG SOF, GIF, BMP), paging, save/load commands through fakes, size limits.
 
 ## Acceptance criteria
 - Recipe 2 common acceptance.

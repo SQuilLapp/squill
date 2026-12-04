@@ -36,6 +36,7 @@
 | R7 | SSH tunnel under AOT | Medium | SSH.NET compatible (publish and startup only) ([AOT driver report](poc/aot-drivers.md)) |
 | R8 | Mockups (15 screens M01-M15) in WinUI 3 and Avalonia | Medium | Workspace shell, connections, results, history, snippets and settings implemented on both heads (tasks P5-04 to P5-11 in the [task index](tasks/README.md)) |
 | R9 | Installer and automatic updates (Velopack under Native AOT) | High | Met: `UpdateManager` publishes with 0 IL2xxx/IL3xxx warnings and installs, updates (delta) and uninstalls from a local feed without touching `%APPDATA%\SQuilL`; closed by phase 12: the end-to-end run (pack, silent install, update through a local feed, uninstall) passes with the data directory byte-identical ([verification](verification/release.md)); arm64 is built on CI only and untested locally ([Velopack report](poc/velopack-aot.md), [ADR 0009](adr/0009-release-and-auto-update.md)) |
+| R10 | Adding drivers without rebuilding (DBeaver-style) under Native AOT | Medium | A .NET driver cannot be loaded at runtime in a Native AOT process, so no "drop a DLL" route exists. Recommended, owner decides: a generic ODBC provider (driver manager or driver file path, measured in the Informix layer), no generic bridge, no native plugins; third-party code runs with the user's rights, so a confirmation and a source list are required ([ADR 0018](adr/0018-drivers-without-rebuild.md), [P21-15](tasks/phase-21/P21-15-adr-drivers-without-rebuild.md)) |
 
 ## Order of work
 
@@ -72,6 +73,8 @@ Done through phase 15 (transactions and production confirmation, see [ADR 0012](
 
 `Squill.Platform/Ssh` has `IKnownHostsStore` (`JsonKnownHostsStore`, `known-hosts.json`); `SshNetTunnelFactory` trusts a known key, refuses a changed one and asks through `IDialogService.ConfirmSshHostKeyAsync` for an unknown one. Decisions: [ADR 0013](adr/0013-ssh-host-keys.md).
 
+`Squill.Platform/Proxy` forwards a profile's connection through a SOCKS5 or HTTP CONNECT proxy (`ProxySettings`, hand-written handshakes over `Socket`, password in `SecretKeys.ProxySecret`); with SSH configured the proxy carries the SSH connection through SSH.NET instead.
+
 ## Grid filter and command palette (phase 17)
 
 `Squill.Presentation/Results` has `FilteredGridDataSource` (the view that `ResultViewModel.DisplayGrid` returns while a filter, search or sort is active), `ResultViewState`, `GridFilter`, `GridSort`, `ColumnValueCounts`, `ColumnMenuViewModel` and `FilterEditorViewModel`; `Squill.Presentation/Palette` has `PaletteViewModel`, `FuzzyMatcher`, `PaletteActionRegistry` and the object, history and line providers. Both heads draw them (`FilterBar`, `ColumnMenu`, `CommandPalette`). Decisions and limits: [ADR 0014](adr/0014-grid-filter-and-command-palette.md).
@@ -82,6 +85,11 @@ Done through phase 15 (transactions and production confirmation, see [ADR 0012](
 - **Sql**: `Squill.Sql/Migration` (`MigrationScriptBuilder`), `Squill.Sql/Security` (`PostgresPrivilegeScript`).
 - **Data**: optional capability interfaces `IActivityReader` and `ISecurityReader`, found through the connection (`null` when unsupported); the PostgreSQL, MySQL and SQL Server drivers implement the first, PostgreSQL the second.
 - **Presentation**: `Home`, `Compare`, `Activity`, `Security` and `Import` folders hold the view-models (`HomeViewModel`, `SchemaCompareViewModel`, `SessionsMonitorViewModel`, `SecurityViewModel`, `ImportWizardViewModel`) and the pure logic (`LineDiff`, `BlockingChains`, `CsvReader`, `ImportRunner`). Writes go through the statement runner and the production confirmation. Decisions and limits: [ADR 0015](adr/0015-remaining-mockups.md).
+
+## Informix (phase 21)
+
+- **Driver.** No managed Informix driver runs under Native AOT, so `Squill.Data.Informix` is an own `LibraryImport` layer (`OdbcNative`, `OdbcConnection`, `OdbcReader`, schema reader over the system catalogue) straight into IBM's `db2cli64.dll` from `clidriver`, over the server's DRDA listener (choice and measurements: [docs/poc/informix-driver.md](poc/informix-driver.md)). The package `Net.IBM.Data.Db2` is only downloaded by `eng/Clidriver.targets`, which copies its whole `buildTransitive/clidriver` folder (about 125 MB) and the IBM licence texts into `clidriver/` beside the published exe (Windows x64). `ClidriverLocator` resolves it explicitly (`SQUILL_CLIDRIVER` overrides); nothing is installed globally (no registry, no PATH).
+- **C runtime locale.** The driver calls `setlocale(LC_ALL, "")` while connecting, which switches the whole process to the user locale; on a French machine WinUI's native `TabView` then formats geometry with decimal commas and throws a `XamlParseException` on the first tab selection. `OdbcApi.DriverConnect` puts the "C" locale back right after the call (regression test `Open_LeavesTheProcessCRuntimeLocaleUntouched`).
 
 ## Transactions and production confirmation (phase 15)
 

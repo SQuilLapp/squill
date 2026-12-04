@@ -45,7 +45,7 @@
 
           <StackPanel Grid.Row="2" Spacing="8">
             <TextBlock Style="{StaticResource CapsTextBlockStyle}" loc:Loc.Key="connections.engine" />
-            <Grid x:Name="EngineHost" ColumnDefinitions="*,*,*,*,*,*" ColumnSpacing="7" />
+            <Grid x:Name="EngineHost" ColumnDefinitions="*,*,*,*" RowDefinitions="52,52" ColumnSpacing="7" RowSpacing="7" />
           </StackPanel>
 
           <StackPanel Grid.Row="2" Grid.Column="2" Spacing="8">
@@ -100,8 +100,19 @@
                 <TextBox x:Name="UserBox" Style="{StaticResource FieldBoxStyle}" TextChanged="OnUserChanged" />
               </StackPanel>
               <StackPanel Spacing="6">
+                <TextBlock Style="{StaticResource FieldLabelStyle}" loc:Loc.Key="connections.passwordSource" />
+                <ComboBox x:Name="PasswordSourceBox" HorizontalAlignment="Stretch" MinHeight="30" SelectionChanged="OnPasswordSourceChanged" />
+              </StackPanel>
+              <StackPanel x:Name="PasswordFields" Spacing="6">
                 <TextBlock Style="{StaticResource FieldLabelStyle}" loc:Loc.Key="connections.password" />
                 <PasswordBox x:Name="PasswordInput" MinHeight="30" PasswordChanged="OnPasswordChanged" />
+              </StackPanel>
+              <StackPanel x:Name="PasswordCommandFields" Spacing="6">
+                <TextBlock Style="{StaticResource FieldLabelStyle}" loc:Loc.Key="connections.passwordCommand" />
+                <Grid ColumnDefinitions="*,8,Auto">
+                  <TextBox x:Name="PasswordCommandBox" Style="{StaticResource FieldBoxStyle}" TextChanged="OnPasswordCommandChanged" />
+                  <Button x:Name="PasswordCommandTest" Grid.Column="2" Height="30" MinHeight="30" loc:Loc.Key="connections.passwordCommandTest" />
+                </Grid>
               </StackPanel>
             </StackPanel>
 
@@ -111,6 +122,47 @@
                   <TextBlock Style="{StaticResource FieldLabelStyle}" loc:Loc.Key="connections.tls" />
                   <ComboBox x:Name="TlsBox" HorizontalAlignment="Stretch" MinHeight="30" SelectionChanged="OnTlsChanged" />
                   <CheckBox x:Name="TrustBox" Click="OnTrustClicked" loc:Loc.Key="connections.trustCertificate" />
+                  <Expander x:Name="TlsFilesExpander" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" loc:Loc.HeaderKey="connections.tlsAdvanced">
+                    <StackPanel Spacing="12">
+                      <StackPanel x:Name="TlsCaFields" Spacing="6">
+                        <TextBlock Style="{StaticResource FieldLabelStyle}" loc:Loc.Key="connections.tlsCaFile" />
+                        <Grid ColumnDefinitions="*,8,Auto">
+                          <TextBox x:Name="TlsCaBox" Style="{StaticResource FieldBoxStyle}" TextChanged="OnTlsCaChanged" />
+                          <Button x:Name="TlsCaBrowse" Grid.Column="2" Height="30" MinHeight="30" Click="OnTlsCaBrowse" loc:Loc.Key="connections.browse" />
+                        </Grid>
+                      </StackPanel>
+                      <StackPanel x:Name="TlsCertFields" Spacing="6">
+                        <TextBlock Style="{StaticResource FieldLabelStyle}" loc:Loc.Key="connections.tlsClientCert" />
+                        <Grid ColumnDefinitions="*,8,Auto">
+                          <TextBox x:Name="TlsCertBox" Style="{StaticResource FieldBoxStyle}" TextChanged="OnTlsCertChanged" />
+                          <Button x:Name="TlsCertBrowse" Grid.Column="2" Height="30" MinHeight="30" Click="OnTlsCertBrowse" loc:Loc.Key="connections.browse" />
+                        </Grid>
+                      </StackPanel>
+                      <StackPanel x:Name="TlsKeyFields" Spacing="6">
+                        <TextBlock Style="{StaticResource FieldLabelStyle}" loc:Loc.Key="connections.tlsClientKey" />
+                        <Grid ColumnDefinitions="*,8,Auto">
+                          <TextBox x:Name="TlsKeyBox" Style="{StaticResource FieldBoxStyle}" TextChanged="OnTlsKeyChanged" />
+                          <Button x:Name="TlsKeyBrowse" Grid.Column="2" Height="30" MinHeight="30" Click="OnTlsKeyBrowse" loc:Loc.Key="connections.browse" />
+                        </Grid>
+                      </StackPanel>
+                      <StackPanel x:Name="TlsNameFields" Spacing="6">
+                        <TextBlock Style="{StaticResource FieldLabelStyle}" loc:Loc.Key="connections.tlsServerName" />
+                        <TextBox x:Name="TlsNameBox" Style="{StaticResource FieldBoxStyle}" TextChanged="OnTlsNameChanged" />
+                      </StackPanel>
+                      <StackPanel x:Name="TlsPassFields" Spacing="6">
+                        <TextBlock Style="{StaticResource FieldLabelStyle}" loc:Loc.Key="connections.tlsKeyPassphrase" />
+                        <PasswordBox x:Name="TlsPassInput" MinHeight="30" PasswordChanged="OnTlsPassChanged" />
+                      </StackPanel>
+                    </StackPanel>
+                  </Expander>
+                </StackPanel>
+                <StackPanel x:Name="WalletFields" Spacing="6">
+                  <TextBlock Style="{StaticResource FieldLabelStyle}" loc:Loc.Key="connections.walletPath" />
+                  <Grid ColumnDefinitions="*,8,Auto">
+                    <TextBox x:Name="WalletBox" Style="{StaticResource FieldBoxStyle}" TextChanged="OnWalletChanged" />
+                    <Button x:Name="WalletBrowse" Grid.Column="2" Height="30" MinHeight="30" Click="OnWalletBrowse" loc:Loc.Key="connections.browse" />
+                  </Grid>
+                  <TextBlock Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" loc:Loc.Key="connections.walletHint" />
                 </StackPanel>
                 <Grid ColumnDefinitions="*,16,*">
                   <StackPanel x:Name="ConnectTimeoutFields" Spacing="6">
@@ -159,6 +211,34 @@
                 <PasswordBox x:Name="SshSecretInput" MinHeight="30" PasswordChanged="OnSshSecretChanged" />
               </StackPanel>
             </StackPanel>
+            <Expander x:Name="ProxyExpander" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" loc:Loc.HeaderKey="connections.proxy">
+              <StackPanel Spacing="14">
+                <StackPanel Spacing="6">
+                  <TextBlock Style="{StaticResource FieldLabelStyle}" loc:Loc.Key="connections.proxyKind" />
+                  <ComboBox x:Name="ProxyKindBox" HorizontalAlignment="Stretch" MinHeight="30" SelectionChanged="OnProxyKindChanged" />
+                </StackPanel>
+                <StackPanel x:Name="ProxyFields" Spacing="14">
+                  <Grid ColumnDefinitions="*,12,100">
+                    <StackPanel Spacing="6">
+                      <TextBlock Style="{StaticResource FieldLabelStyle}" loc:Loc.Key="connections.proxyHost" />
+                      <TextBox x:Name="ProxyHostBox" Style="{StaticResource FieldBoxStyle}" TextChanged="OnProxyHostChanged" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Spacing="6">
+                      <TextBlock Style="{StaticResource FieldLabelStyle}" loc:Loc.Key="connections.proxyPort" />
+                      <TextBox x:Name="ProxyPortBox" Style="{StaticResource FieldBoxStyle}" TextChanged="OnProxyPortChanged" />
+                    </StackPanel>
+                  </Grid>
+                  <StackPanel Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" loc:Loc.Key="connections.proxyUser" />
+                    <TextBox x:Name="ProxyUserBox" Style="{StaticResource FieldBoxStyle}" TextChanged="OnProxyUserChanged" />
+                  </StackPanel>
+                  <StackPanel Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" loc:Loc.Key="connections.proxyPassword" />
+                    <PasswordBox x:Name="ProxyPassInput" MinHeight="30" PasswordChanged="OnProxyPassChanged" />
+                  </StackPanel>
+                </StackPanel>
+              </StackPanel>
+            </Expander>
           </StackPanel>
 
           <Border x:Name="SshCard" Grid.Row="5" Grid.Column="2" Margin="0,16,0,0" VerticalAlignment="Top" Padding="14" CornerRadius="{StaticResource SquillRadiusLg}"
@@ -192,7 +272,7 @@
             <Button x:Name="TestButton">
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <TextBlock loc:Loc.Key="connections.test" />
-                <ContentControl Style="{StaticResource KeyboardChipStyle}" loc:Loc.Key="connections.testShortcut" />
+                <ContentControl Style="{StaticResource KeyboardChipStyle}" x:Name="TestChip" />
               </StackPanel>
             </Button>
             <Button Click="OnCancel" loc:Loc.Key="connections.cancel" />

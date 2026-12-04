@@ -29,6 +29,15 @@ public sealed partial class CatalogTests
         "home.env.staging", // environment pill
         "home.env.dev", // environment pill
         "home.env.local", // environment pill
+        "datacompare.table", // TABLE label of the data compare header, same word
+        "dump.method.tool", // tool name and version, same in both languages
+        "testdata.col.type", // technical word, same in both languages
+        "testdata.col.nullPercent", // technical word, same in both languages
+        "testdata.kind.Email", // technical word, same in both languages
+        "testdata.kind.Url", // technical word, same in both languages
+        "testdata.kind.Date", // technical word, same in both languages
+        "testdata.kind.Uuid", // technical word, same in both languages
+        "testdata.kind.Json", // technical word, same in both languages
         "compare.source", // SOURCE label of the compare header, same in both languages
         "activity.session", // SESSION caption of the detail pane, same word
         "activity.col.pid", // technical column name
@@ -73,11 +82,15 @@ public sealed partial class CatalogTests
         "status.encoding", // UTF-8
         "editor.script", // same word
         "editor.snippets", // same word
+        "editor.hintDate", // same word
         "connections.envProduction", // same word
         "connections.envStaging", // proper name
         "connections.envLocal", // same word
         "connections.tabSsh", // acronym
         "connections.port", // same word
+        "connections.proxy", // same word
+        "connections.proxySocks5", // protocol name
+        "connections.proxyHttp", // protocol name
         "designer.colPk", // acronym
         "designer.colType", // same word
         "designer.colNull", // SQL keyword
@@ -94,12 +107,21 @@ public sealed partial class CatalogTests
         "about.channel.stable", // same word
         "about.channel.beta", // proper name
         "about.runtime", // .NET version, not translated
+        "explorer.scriptAs.select", // same word in both languages
+        "explorer.scriptAs.insert", // same word in both languages
+        "explorer.scriptAs.update", // same word in both languages
+        "explorer.scriptAs.delete", // same word in both languages
+        "results.copyAs.csv", // same word in both languages
+        "results.copyAs.json", // same word in both languages
+        "results.copyAs.markdown", // same word in both languages
+        "results.copyAs.insert", // same word in both languages
+        "results.copyAs.update", // same word in both languages
+        "results.copyAs.delete", // same word in both languages
         "about.runtime.jit", // .NET version, not translated
         "er.relationFrom", // only symbols and placeholders
         "plan.prop.workers", // engine term kept as is
         "tab.plan", // the name is the same word in both languages
         "plan.raw", // the name is the same word in both languages
-        "plan.explainShortcut", // key chord
         "palette.section.actions", // the name is the same word in both languages
         "palette.mode.actions", // the name is the same word in both languages
     ];

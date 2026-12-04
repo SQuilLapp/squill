@@ -115,6 +115,7 @@
       <RadioButton x:Name="NavAppearance" Style="{StaticResource NavItemStyle}" GroupName="Nav" Checked="OnNavChecked" />
       <RadioButton x:Name="NavEditor" Style="{StaticResource NavItemStyle}" GroupName="Nav" Checked="OnNavChecked" />
       <RadioButton x:Name="NavGrid" Style="{StaticResource NavItemStyle}" GroupName="Nav" Checked="OnNavChecked" />
+      <RadioButton x:Name="NavKeymap" Style="{StaticResource NavItemStyle}" GroupName="Nav" Checked="OnNavChecked" />
       <RadioButton x:Name="NavAdvanced" Style="{StaticResource NavItemStyle}" GroupName="Nav" Checked="OnNavChecked" />
     </StackPanel>
 
@@ -176,6 +177,16 @@
                   </RadioButton.Tag>
                 </RadioButton>
               </Grid>
+              <Grid ColumnDefinitions="*,Auto,8,Auto,8,Auto" MinHeight="40">
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Style="{StaticResource RowTitleStyle}" loc:Loc.Key="settings.customTheme" />
+                  <StackPanel x:Name="ThemeChips" Orientation="Horizontal" Spacing="4" Margin="0,6,0,0" />
+                </StackPanel>
+                <ComboBox x:Name="CustomThemeBox" Grid.Column="1" Width="220" VerticalAlignment="Center" SelectionChanged="OnCustomThemeChanged" />
+                <Button x:Name="ImportThemeButton" Grid.Column="3" VerticalAlignment="Center" Click="OnImportTheme" loc:Loc.Key="settings.theme.import" />
+                <Button x:Name="OpenThemesButton" Grid.Column="5" VerticalAlignment="Center" Click="OnOpenThemesFolder" loc:Loc.Key="settings.theme.openFolder" />
+              </Grid>
+              <TextBlock x:Name="ThemeNote" Style="{StaticResource RowDescStyle}" TextWrapping="Wrap" Visibility="Collapsed" />
             </StackPanel>
           </Border>
         </StackPanel>
@@ -204,6 +215,15 @@
               </Grid>
             </StackPanel>
           </Border>
+          <Border Style="{StaticResource CardStyle}">
+            <Grid MinHeight="56" ColumnDefinitions="*,Auto" Margin="20,10" ColumnSpacing="16">
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Style="{StaticResource RowTitleStyle}" loc:Loc.Key="settings.scriptPolicyTitle" />
+                <TextBlock Style="{StaticResource RowDescStyle}" loc:Loc.Key="settings.scriptPolicyDesc" />
+              </StackPanel>
+              <ComboBox x:Name="ScriptPolicyBox" Grid.Column="1" Width="180" VerticalAlignment="Center" SelectionChanged="OnScriptPolicyChanged" />
+            </Grid>
+          </Border>
         </StackPanel>
 
         <StackPanel x:Name="PageGrid" Spacing="12" Visibility="Collapsed">
@@ -217,6 +237,18 @@
               <NumberBox x:Name="MaxRowsBox" Grid.Column="1" Width="180" VerticalAlignment="Center" Minimum="1000" Maximum="10000000" SmallChange="1000"
                          SpinButtonPlacementMode="Inline" ValueChanged="OnMaxRowsChanged" />
             </Grid>
+          </Border>
+        </StackPanel>
+
+        <StackPanel x:Name="PageKeymap" Spacing="12" Visibility="Collapsed">
+          <TextBlock Style="{StaticResource PageTitleStyle}" loc:Loc.Key="settings.keymap" />
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <TextBox x:Name="KeymapFilter" TextChanged="OnKeymapFilterChanged" />
+            <Button x:Name="KeymapResetAll" Grid.Column="1" Click="OnKeymapResetAll" loc:Loc.Key="keymap.resetAll" />
+          </Grid>
+          <TextBlock x:Name="KeymapReservedNote" Style="{StaticResource RowDescStyle}" Foreground="{ThemeResource SquillDangerBrush}" Visibility="Collapsed" loc:Loc.Key="keymap.reserved" />
+          <Border Style="{StaticResource CardStyle}">
+            <StackPanel x:Name="KeymapRows" Margin="20,10" />
           </Border>
         </StackPanel>
 

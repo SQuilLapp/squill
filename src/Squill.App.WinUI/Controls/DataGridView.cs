@@ -33,6 +33,8 @@ public sealed partial class DataGridView : Grid
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        // A Grid without a background is not hit-testable: the wheel handler would miss the empty area below the rows.
+        Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
         SetColumn(_vertical, 1);
         SetRow(_horizontal, 1);
         Children.Add(_canvas);

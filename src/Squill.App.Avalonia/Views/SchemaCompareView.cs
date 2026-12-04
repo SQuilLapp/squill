@@ -1,3 +1,4 @@
+using Squill.App.Avalonia.Services;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Globalization;
@@ -72,18 +73,27 @@ public sealed class SchemaCompareView : UserControl
     private readonly AvaloniaSqlEditor _script = new();
     private readonly TextBlock _hint = new() { Margin = new Thickness(16, 8), TextWrapping = TextWrapping.Wrap };
 
+    private readonly StackPanel _reviewRows = new() { Spacing = 6 };
+    private readonly TextBlock _reviewTitle = new() { FontWeight = FontWeight.SemiBold, FontSize = 16 };
+    private readonly TextBlock _reviewHint = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 10) };
+    private readonly Border _review = new() { IsVisible = false, Padding = new Thickness(16, 12) };
+    private readonly Dictionary<CrossEngineRowViewModel, Border> _crossRowBorders = [];
+    private bool _crossQueued;
+
     private SchemaCompareViewModel? _vm;
     private bool _syncing;
+    private readonly KeyBindingSet _keys;
 
     /// <summary>Creates the view; set <see cref="UserControl.DataContext"/> to a <see cref="SchemaCompareViewModel"/> to draw it.</summary>
     public SchemaCompareView()
     {
         Content = BuildLayout();
         ActualThemeVariantChanged += (_, _) => Paint();
-        KeyBindings.Add(Accelerator(Key.F7, KeyModifiers.None, vm => vm.NextDifferenceCommand));
-        KeyBindings.Add(Accelerator(Key.F7, KeyModifiers.Shift, vm => vm.PreviousDifferenceCommand));
-        KeyBindings.Add(Accelerator(Key.S, KeyModifiers.Control, vm => vm.SaveAsCommand));
-        KeyBindings.Add(Accelerator(Key.Enter, KeyModifiers.Control, vm => vm.ExecuteScriptCommand));
+        _keys = new KeyBindingSet(this);
+        Accelerator("schema.nextDifference", vm => vm.NextDifferenceCommand);
+        Accelerator("schema.previousDifference", vm => vm.PreviousDifferenceCommand);
+        Accelerator("script.save", vm => vm.SaveAsCommand);
+        Accelerator("query.run", vm => vm.ExecuteScriptCommand);
         _sources.SelectionChanged += (_, _) =>
         {
             if (!_syncing && _vm is { } vm && _sources.SelectedIndex >= 0 && _sources.SelectedIndex < vm.Sources.Count)
@@ -124,6 +134,8 @@ public sealed class SchemaCompareView : UserControl
         {
             _vm.PropertyChanged -= OnChanged;
             _vm.Groups.CollectionChanged -= OnGroupsChanged;
+            _vm.CrossRows.CollectionChanged -= OnCrossChanged;
+            _vm.Review.CollectionChanged -= OnCrossChanged;
             _vm.CopyRequested -= OnCopyRequested;
         }
 
@@ -132,6 +144,8 @@ public sealed class SchemaCompareView : UserControl
         {
             _vm.PropertyChanged += OnChanged;
             _vm.Groups.CollectionChanged += OnGroupsChanged;
+            _vm.CrossRows.CollectionChanged += OnCrossChanged;
+            _vm.Review.CollectionChanged += OnCrossChanged;
             _vm.CopyRequested += OnCopyRequested;
         }
 
@@ -151,8 +165,8 @@ public sealed class SchemaCompareView : UserControl
                 Run(command(vm));
         };
 
-    private KeyBinding Accelerator(Key key, KeyModifiers modifiers, Func<SchemaCompareViewModel, ICommand> command) =>
-        new() { Gesture = new KeyGesture(key, modifiers), Command = new DelegateCommand(() => { if (_vm is { } vm) Run(command(vm)); }) };
+    private void Accelerator(string actionId, Func<SchemaCompareViewModel, ICommand> command) =>
+        _keys.Add(actionId, () => { if (_vm is { } vm) Run(command(vm)); });
 
     private async void OnCopyRequested(string text)
     {
@@ -164,6 +178,20 @@ public sealed class SchemaCompareView : UserControl
         this.TryFindResource(key, ActualThemeVariant, out var value) && value is IBrush brush ? brush : Brushes.Magenta;
 
     private void OnGroupsChanged(object? sender, NotifyCollectionChangedEventArgs e) => Dispatcher.UIThread.Post(RebuildList);
+
+    // Clear + Add raise many events: rebuild once per burst.
+    private void OnCrossChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (_crossQueued)
+            return;
+        _crossQueued = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _crossQueued = false;
+            RebuildList();
+            RebuildReview();
+        });
+    }
 
     private void OnChanged(object? sender, PropertyChangedEventArgs e) =>
         Dispatcher.UIThread.Post(() =>
@@ -214,6 +242,16 @@ public sealed class SchemaCompareView : UserControl
         Grid.SetRow(body, 1);
         root.Children.Add(_header);
         root.Children.Add(body);
+        var review = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*") };
+        var rows = new ScrollViewer { Content = _reviewRows, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        Grid.SetRow(_reviewHint, 1);
+        Grid.SetRow(rows, 2);
+        review.Children.Add(_reviewTitle);
+        review.Children.Add(_reviewHint);
+        review.Children.Add(rows);
+        _review.Child = review;
+        Grid.SetRow(_review, 1);
+        root.Children.Add(_review);
         return root;
     }
 
@@ -315,6 +353,8 @@ public sealed class SchemaCompareView : UserControl
         _copy.Content = UiText.Get("compare.copy");
         _save.Content = UiText.Get("compare.saveSql");
         _open.Content = UiText.Get("compare.openEditor");
+        _reviewTitle.Text = UiText.Get("compare.review.title");
+        _reviewHint.Text = UiText.Get("compare.review.hint");
         _hint.Text = $"F7 {UiText.Get("compare.hint.next")} · Maj+F7 {UiText.Get("compare.hint.previous")}";
     }
 
@@ -327,6 +367,9 @@ public sealed class SchemaCompareView : UserControl
         _sourceLabel.Foreground = _targetLabel.Foreground = _sourceCaption.Foreground = _targetCaption.Foreground = Brush("SquillFg2Brush");
         _itemSummary.Foreground = _scriptInfo.Foreground = _hint.Foreground = _empty.Foreground = _scriptTitle.Foreground = Brush("SquillFg2Brush");
         _itemName.Foreground = Brush("SquillFgBrush");
+        _reviewHint.Foreground = Brush("SquillFg2Brush");
+        _reviewTitle.Foreground = Brush("SquillFgBrush");
+        _review.Background = Brush("SquillBgBaseBrush");
         _sourceChip.Background = _targetChip.Background = Brush("SquillBgRaisedBrush");
         SyncEndpoints();
         SyncChrome();
@@ -370,6 +413,7 @@ public sealed class SchemaCompareView : UserControl
     {
         Paint();
         RebuildList();
+        RebuildReview();
         SyncSelection();
         SyncPanes();
         SyncScript();
@@ -426,8 +470,10 @@ public sealed class SchemaCompareView : UserControl
         _message.Text = text;
         _message.Foreground = Brush(color);
         _message.IsVisible = text.Length > 0;
-        _empty.Text = vm.State switch
+        _review.IsVisible = vm.State == CompareState.Reviewing;
+        _empty.Text = vm.PairMessage.Length > 0 ? vm.PairMessage : vm.State switch
         {
+            CompareState.Ready when vm.TotalCount == 0 && vm.CrossRows.Count > 0 => UiText.Get("compare.pickItem"),
             CompareState.Ready when vm.TotalCount == 0 => UiText.Get("compare.noDifferences"),
             CompareState.Ready => UiText.Get("compare.pickItem"),
             _ => UiText.Get("compare.pickEndpoints"),
@@ -440,9 +486,12 @@ public sealed class SchemaCompareView : UserControl
     {
         _list.Children.Clear();
         _rows.Clear();
+        _crossRowBorders.Clear();
         if (_vm is not { } vm)
             return;
         var muted = Brush("SquillFg2Brush");
+        foreach (var row in vm.CrossRows)
+            _list.Children.Add(CrossRow(row));
         foreach (var group in vm.Groups)
         {
             var title = new Grid { Margin = new Thickness(16, 10, 16, 4) };
@@ -454,6 +503,84 @@ public sealed class SchemaCompareView : UserControl
         }
 
         SyncSelection();
+    }
+
+    // A cross-engine row: the verdict word and the name, muted when nothing is to be done; a press shows the mapping or the reason in the detail strip.
+    private Border CrossRow(CrossEngineRowViewModel row)
+    {
+        var muted = row.IsMuted;
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 8 };
+        var verdict = new TextBlock { Text = row.VerdictText, FontSize = 11, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        verdict.Foreground = Brush(muted ? "SquillFg2Brush" : "SquillAccentTextBrush");
+        var name = new TextBlock { Text = row.Name, FontFamily = Mono, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+        name.Foreground = Brush(muted ? "SquillFg2Brush" : "SquillFgBrush");
+        Grid.SetColumn(name, 1);
+        grid.Children.Add(verdict);
+        grid.Children.Add(name);
+        var border = new Border { Child = grid, Padding = new Thickness(16, 6), Background = Brushes.Transparent, Opacity = muted ? 0.6 : 1 };
+        border.PointerPressed += (_, _) =>
+        {
+            foreach (var (r, b) in _crossRowBorders)
+                b.Background = ReferenceEquals(r, row) ? Brush("SquillSelectionBrush") : Brushes.Transparent;
+            _itemName.Text = row.Name;
+            _itemSummary.Text = row.Detail;
+            _itemSummary.IsVisible = true;
+            _empty.IsVisible = false;
+        };
+        _crossRowBorders[row] = border;
+        return border;
+    }
+
+    private TextBlock Line(string text, string color, FontWeight weight = FontWeight.Normal, FontFamily? font = null)
+    {
+        var block = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, FontWeight = weight };
+        if (font is not null)
+            block.FontFamily = font;
+        block.Foreground = Brush(color);
+        return block;
+    }
+
+    // The mapping review: one card per lossy column with an accept check and an override combo (plain strings).
+    private void RebuildReview()
+    {
+        _reviewRows.Children.Clear();
+        if (_vm is not { } vm)
+            return;
+        var choices = MappingReviewRowViewModel.OverrideChoices;
+        foreach (var row in vm.Review)
+        {
+            var accept = new CheckBox { Content = UiText.Get("compare.review.accept"), IsChecked = row.Accept, MinWidth = 0 };
+            var combo = new ComboBox { MinWidth = 160, PlaceholderText = UiText.Get("compare.review.override") };
+            foreach (var choice in choices)
+                combo.Items.Add(choice);
+            combo.SelectedIndex = row.OverrideType is null ? -1 : choices.ToList().IndexOf(row.OverrideType);
+            accept.Click += (_, _) =>
+            {
+                row.Accept = accept.IsChecked == true;
+                SyncChrome();
+            };
+            combo.SelectionChanged += (_, _) =>
+            {
+                row.OverrideType = combo.SelectedIndex >= 0 ? choices[combo.SelectedIndex] : null;
+                SyncChrome();
+            };
+            var text = new StackPanel
+            {
+                Children =
+                {
+                    Line($"{row.Table}.{row.Column}", "SquillFgBrush", FontWeight.SemiBold, Mono),
+                    Line($"{row.SourceType} → {row.ProposedType}", "SquillFg2Brush"),
+                    Line(row.LossText, "SquillWarningBrush"),
+                },
+            };
+            var line = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 12 };
+            Grid.SetColumn(accept, 1);
+            Grid.SetColumn(combo, 2);
+            line.Children.Add(text);
+            line.Children.Add(accept);
+            line.Children.Add(combo);
+            _reviewRows.Children.Add(new Border { Child = line, Padding = new Thickness(8, 6), Background = Brush("SquillBgRaisedBrush"), CornerRadius = new CornerRadius(6) });
+        }
     }
 
     private Border Row(CompareItemViewModel item)

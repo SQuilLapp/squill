@@ -66,7 +66,7 @@ public static class QueryFlowScenario
     {
         rig.Editor.Text = $"create table {t} (id integer primary key, name varchar(50)); insert into {t} (id, name) values (1, 'a'), (2, 'b'), (3, 'c'); select id, name from {t} order by id";
         await rig.Tab.RunAllCommand.ExecuteAsync(null);
-        Assert.Equal([ResultKind.Message, ResultKind.Message, ResultKind.Grid], rig.Tab.Results.Select(r => r.Kind));
+        Assert.Equal([ResultKind.Message, ResultKind.Message, ResultKind.Grid, ResultKind.Script], rig.Tab.Results.Select(r => r.Kind));
         Assert.Contains("3", rig.Tab.Results[1].Text, StringComparison.Ordinal);
         Assert.Equal(3, rig.Tab.Results[2].Grid!.RowCount);
         Assert.Equal(3, rig.History.Count);
@@ -85,7 +85,7 @@ public static class QueryFlowScenario
         rig.History.Clear();
         rig.Editor.Text = $"select 1 as one; select * from qf_missing; select count(*) from {t}";
         await rig.Tab.RunAllCommand.ExecuteAsync(null);
-        Assert.Equal([ResultKind.Grid, ResultKind.Message], rig.Tab.Results.Select(r => r.Kind));
+        Assert.Equal([ResultKind.Grid, ResultKind.Message, ResultKind.Script], rig.Tab.Results.Select(r => r.Kind));
         Assert.Contains("qf_missing", rig.Tab.Results[1].Text, StringComparison.OrdinalIgnoreCase);
         Assert.Equal([true, false], rig.History.Select(h => h.Succeeded));
         Assert.False(rig.Tab.IsRunning);
@@ -101,6 +101,18 @@ public static class QueryFlowScenario
         rig.Tab.RunParametersCommand.Execute(null);
         await named.WaitAsync(TimeSpan.FromSeconds(30), Ct);
         Assert.Equal(3, Convert.ToInt32(Assert.Single(rig.Tab.Results).Grid!.GetCell(0, 0), CultureInfo.InvariantCulture));
+
+        // P21-123: a panel value with the number hint binds a number, so it compares with an integer column on every engine.
+        rig.Editor.Text = $"select name from {t} where id = {spec.Sigil}n";
+        var typed = rig.Tab.RunCommand.ExecuteAsync(null);
+        await WaitForPanelAsync(rig.Tab);
+        rig.Tab.ParameterRows[0].HintIndex = 1;
+        rig.Tab.ParameterRows[0].Text = "1";
+        rig.Tab.RunParametersCommand.Execute(null);
+        await typed.WaitAsync(TimeSpan.FromSeconds(30), Ct);
+        var byId = Assert.Single(rig.Tab.Results);
+        Assert.True(byId.Kind == ResultKind.Grid, byId.Text);
+        Assert.Equal(1, byId.Grid!.RowCount);
 
         if (spec.Positional is null)
             return;

@@ -33,8 +33,11 @@ internal static class MySqlActivityReader
         left join performance_schema.data_locks l on l.ENGINE_LOCK_ID = w.REQUESTING_ENGINE_LOCK_ID
         """;
 
-    // MariaDB and MySQL 5.7 have no data_lock_waits; the sys view exists on both, without a relation name that is stable across versions.
-    private const string SysLockWaitsSql = "select blocking_pid, waiting_pid, waiting_lock_mode, null from sys.innodb_lock_waits";
+    // MariaDB and MySQL 5.7 have no data_lock_waits; the sys view exists on both, MariaDB exposes the locked table as locked_table (quoted names).
+    private const string SysLockWaitsSql = "select blocking_pid, waiting_pid, waiting_lock_mode, locked_table from sys.innodb_lock_waits";
+
+    // Fallback for sys schemas without the locked_table column.
+    private const string SysLockWaitsNoTableSql = "select blocking_pid, waiting_pid, waiting_lock_mode, null from sys.innodb_lock_waits";
 
     private const string StatusSql = "show global status where Variable_name in ('Threads_connected', 'Com_commit', 'Com_rollback')";
 
@@ -151,7 +154,7 @@ internal static class MySqlActivityReader
 
     private static async ValueTask<(List<BlockingEdge> Edges, bool Unavailable)> ReadBlockingAsync(MySqlConnection connection, CancellationToken cancellationToken)
     {
-        foreach (var sql in new[] { LockWaitsSql, SysLockWaitsSql })
+        foreach (var sql in new[] { LockWaitsSql, SysLockWaitsSql, SysLockWaitsNoTableSql })
             if (await TryReadAsync(connection, sql, ReadEdge, cancellationToken) is { } edges)
                 return (edges, false);
         return ([], true);

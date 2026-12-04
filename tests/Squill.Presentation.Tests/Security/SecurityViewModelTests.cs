@@ -25,9 +25,9 @@ public sealed class SecurityViewModelTests : IDisposable
             vm.Dispose();
     }
 
-    private SecurityViewModel Create(ConnectionEnvironment environment = ConnectionEnvironment.None)
+    private SecurityViewModel Create(ConnectionEnvironment environment = ConnectionEnvironment.None, DatabaseDialect dialect = DatabaseDialect.PostgreSql)
     {
-        var profile = new ConnectionProfile(Guid.NewGuid(), "main", DatabaseDialect.PostgreSql, "h", 1, "appdb", "me", null, null, environment);
+        var profile = new ConnectionProfile(Guid.NewGuid(), "main", dialect, "h", 1, "appdb", "me", null, null, environment);
         var vm = new SecurityViewModel(profile, _reader, _connection, null, _dialogs);
         _created.Add(vm);
         return vm;
@@ -183,6 +183,27 @@ public sealed class SecurityViewModelTests : IDisposable
         Assert.Equal(0, vm.ChangeCount);
     }
 
+    [Theory]
+    [InlineData(DatabaseDialect.MySql, PrivilegeKind.Truncate, false)]
+    [InlineData(DatabaseDialect.MySql, PrivilegeKind.Trigger, true)]
+    [InlineData(DatabaseDialect.SqlServer, PrivilegeKind.Truncate, false)]
+    [InlineData(DatabaseDialect.SqlServer, PrivilegeKind.Trigger, false)]
+    [InlineData(DatabaseDialect.PostgreSql, PrivilegeKind.Truncate, true)]
+    public async Task UngrantablePrivileges_AreRefused_AndRowToggleSkipsThem(DatabaseDialect dialect, PrivilegeKind kind, bool grantable)
+    {
+        _reader.Privileges["alice"] = [Table("items")];
+        var vm = Create(dialect: dialect);
+        await vm.LoadAsync();
+        await vm.SelectRoleAsync(Alice);
+
+        Assert.Equal(grantable, vm.IsGrantable(kind));
+        Assert.Equal(grantable ? ToggleResult.Added : null, vm.ToggleCell(0, (int)kind));
+        vm.DiscardChangesCommand.Execute(null);
+        vm.ToggleRow(0);
+        var script = vm.ScriptText; // must not throw
+        Assert.Equal(grantable, script.Contains(kind.ToString().ToUpperInvariant(), StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task ToggleRow_GrantsMissing_ThenRevokesAll()
     {
@@ -290,6 +311,169 @@ public sealed class SecurityViewModelTests : IDisposable
         _dialogs.ConfirmResult = true;
         Assert.True(await vm.SelectRoleAsync(Root));
         Assert.Equal(0, vm.ChangeCount);
+    }
+
+    // ---- users and roles ---------------------------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData(DatabaseDialect.PostgreSql, true, true, true)]
+    [InlineData(DatabaseDialect.MySql, false, false, true)]
+    [InlineData(DatabaseDialect.SqlServer, true, false, false)]
+    public async Task Editor_ShowsTheFieldsOfTheDialect(DatabaseDialect dialect, bool superuser, bool postgres, bool limit)
+    {
+        var vm = Create(dialect: dialect);
+        await vm.LoadAsync();
+
+        vm.NewUserCommand.Execute(null);
+
+        Assert.NotNull(vm.Editor);
+        Assert.Equal(superuser, vm.Editor.ShowSuperuser);
+        Assert.Equal(postgres, vm.Editor.ShowPostgresOptions);
+        Assert.Equal(limit, vm.Editor.ShowConnectionLimit);
+        Assert.Equal(dialect == DatabaseDialect.MySql, vm.Editor.ShowHost);
+    }
+
+    [Fact]
+    public async Task DiscardChanges_AlsoDropsQueuedRoleChanges_AndRoleNamesListEveryRole()
+    {
+        var vm = Create();
+        await vm.LoadAsync();
+        vm.NewRoleCommand.Execute(null);
+        vm.Editor!.Name = "ops";
+        vm.Editor.AcceptCommand.Execute(null);
+        Assert.Equal(1, vm.ChangeCount);
+
+        vm.DiscardChangesCommand.Execute(null);
+
+        Assert.Equal(0, vm.ChangeCount);
+        Assert.Contains("analysts", vm.RoleNames);
+    }
+
+    [Fact]
+    public async Task NewUser_QueuesTheCreate_WithTheScriptMasked()
+    {
+        var vm = Create();
+        await vm.LoadAsync();
+        vm.NewUserCommand.Execute(null);
+        var editor = vm.Editor!;
+        editor.Name = "bob";
+        editor.Password = "s3cret";
+        editor.PasswordConfirm = "s3cret";
+        editor.AddMemberOf("analysts");
+
+        editor.AcceptCommand.Execute(null);
+
+        Assert.Null(vm.Editor);
+        Assert.Equal(2, vm.ChangeCount);
+        Assert.Contains("PASSWORD '********'", vm.ScriptText);
+        Assert.DoesNotContain("s3cret", vm.ScriptText);
+        Assert.Contains("GRANT \"analysts\" TO \"bob\";", vm.ScriptText);
+    }
+
+    [Fact]
+    public async Task Editor_RefusesAMissingNameAndAPasswordMismatch()
+    {
+        var vm = Create();
+        await vm.LoadAsync();
+        vm.NewUserCommand.Execute(null);
+        var editor = vm.Editor!;
+
+        editor.AcceptCommand.Execute(null);
+        Assert.NotEqual("", editor.Error);
+
+        editor.Name = "x";
+        editor.Password = "a";
+        editor.PasswordConfirm = "b";
+        editor.AcceptCommand.Execute(null);
+
+        Assert.NotEqual("", editor.Error);
+        Assert.Same(editor, vm.Editor);
+        Assert.Equal(0, vm.ChangeCount);
+    }
+
+    [Fact]
+    public async Task EditRole_QueuesOnlyTheMembershipDifferences()
+    {
+        var vm = Create();
+        await vm.LoadAsync();
+        await vm.SelectRoleAsync(Analysts);
+        vm.EditRoleCommand.Execute(null);
+        var editor = vm.Editor!;
+        editor.RemoveMember("bob");
+        editor.AddMember("root");
+
+        editor.AcceptCommand.Execute(null);
+
+        Assert.Equal("GRANT \"analysts\" TO \"root\";" + System.Environment.NewLine + "REVOKE \"analysts\" FROM \"bob\";", vm.ScriptText);
+    }
+
+    [Fact]
+    public async Task Apply_RoleChange_RunsThePasswordButRecordsTheMaskedText()
+    {
+        var vm = Create();
+        await vm.LoadAsync();
+        vm.NewUserCommand.Execute(null);
+        vm.Editor!.Name = "bob";
+        vm.Editor.Password = "s3cret";
+        vm.Editor.PasswordConfirm = "s3cret";
+        vm.Editor.AcceptCommand.Execute(null);
+
+        await vm.ApplyCommand.ExecuteAsync(null);
+
+        Assert.Equal(["BEGIN", "CREATE ROLE \"bob\" WITH LOGIN PASSWORD 's3cret';", "COMMIT"], _connection.Sql);
+        Assert.Equal(0, vm.ChangeCount);
+    }
+
+    [Fact]
+    public async Task Apply_RoleChange_OnProduction_ListsMaskedStatements()
+    {
+        var vm = Create(ConnectionEnvironment.Production);
+        await vm.LoadAsync();
+        vm.NewUserCommand.Execute(null);
+        vm.Editor!.Name = "bob";
+        vm.Editor.Password = "s3cret";
+        vm.Editor.PasswordConfirm = "s3cret";
+        vm.Editor.AcceptCommand.Execute(null);
+        _dialogs.ProductionResult = new ProductionConfirmationResult(false, false);
+
+        await vm.ApplyCommand.ExecuteAsync(null);
+
+        var request = Assert.Single(_dialogs.ProductionRequests);
+        Assert.DoesNotContain(request.Statements, s => s.Text.Contains("s3cret", StringComparison.Ordinal));
+        Assert.Empty(_connection.Sql);
+        Assert.Equal(1, vm.ChangeCount);
+    }
+
+    [Fact]
+    public async Task DropRole_IsPending_AndAnEngineRefusalIsShown()
+    {
+        var vm = Create(ConnectionEnvironment.None);
+        await vm.LoadAsync();
+        await vm.SelectRoleAsync(Alice);
+        vm.DropRoleCommand.Execute(null);
+        Assert.Contains("DROP ROLE \"alice\";", vm.ScriptText);
+        _connection.FailOn = "DROP";
+
+        await vm.ApplyCommand.ExecuteAsync(null);
+
+        Assert.Equal("permission denied", Assert.Single(_dialogs.Errors).Message);
+        Assert.Equal(1, vm.ChangeCount);
+    }
+
+    [Fact]
+    public async Task MySql_RoleKeyAndScript_UseTheHost()
+    {
+        var vm = Create(dialect: DatabaseDialect.MySql);
+        await vm.LoadAsync();
+        var account = new RoleInfo("app", true, false, true, [], []) { Host = "10.0.0.1" };
+        _reader.Privileges["app@10.0.0.1"] = [Table("orders")];
+        await vm.SelectRoleAsync(account);
+        vm.ToggleCell(0, (int)PrivilegeKind.Select);
+        vm.DropRoleCommand.Execute(null);
+
+        Assert.Equal("app@10.0.0.1", _reader.Calls[^1].Role);
+        Assert.Contains("GRANT SELECT ON `public`.`orders` TO `app`@`10.0.0.1`;", vm.ScriptText);
+        Assert.Contains("DROP USER `app`@`10.0.0.1`;", vm.ScriptText);
     }
 
     [Fact]

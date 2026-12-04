@@ -2,12 +2,13 @@ using MySqlConnector;
 using Squill.Core;
 using Squill.Core.Activity;
 using Squill.Core.Plans;
+using Squill.Core.Security;
 using Squill.Core.Transactions;
 
 namespace Squill.Data.MySql;
 
 /// <summary>MySQL implementation of <see cref="IDatabaseConnection"/> over one open connection.</summary>
-internal sealed class MySqlDatabaseConnection(MySqlConnection connection, int commandTimeoutSeconds, string connectionString) : IDatabaseConnection, IPlanReader, ITransactionProbe, IActivityReader
+internal sealed class MySqlDatabaseConnection(MySqlConnection connection, int commandTimeoutSeconds, string connectionString) : IDatabaseConnection, IPlanReader, ITransactionProbe, IActivityReader, ISecurityReader
 {
     /// <inheritdoc />
     public string ServerVersion => connection.ServerVersion;
@@ -57,6 +58,32 @@ internal sealed class MySqlDatabaseConnection(MySqlConnection connection, int co
         MySqlActivityReader.TerminateAsync(connectionString, sessionId, cancellationToken);
 
     /// <inheritdoc />
+    /// <exception cref="SecurityUnavailableException">The server is MariaDB (no <c>mysql.role_edges</c>), or the login may not read <c>mysql.user</c>.</exception>
+    public ValueTask<IReadOnlyList<RoleInfo>> ReadRolesAsync(CancellationToken cancellationToken)
+    {
+        EnsureMySql();
+        return MySqlSecurityReader.ReadRolesAsync(connectionString, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    /// <exception cref="SecurityUnavailableException">The server is MariaDB, or the login may not read <c>mysql.role_edges</c>.</exception>
+    public ValueTask<IReadOnlyList<ObjectPrivileges>> ReadPrivilegesAsync(string role, IReadOnlyList<string> schemas, CancellationToken cancellationToken)
+    {
+        EnsureMySql();
+        return MySqlSecurityReader.ReadPrivilegesAsync(connectionString, role, schemas, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public ValueTask<IReadOnlyList<string>> ListSchemasAsync(CancellationToken cancellationToken) =>
+        MySqlSecurityReader.ListSchemasAsync(connectionString, cancellationToken);
+
+    private void EnsureMySql()
+    {
+        if (MySqlPlanReader.IsMariaDb(connection))
+            throw new SecurityUnavailableException("security.unsupported", "The security readers support MySQL, not MariaDB.");
+    }
+
+    /// <inheritdoc />
     public ValueTask<SchemaSnapshot> ReadSchemaAsync(CancellationToken cancellationToken) =>
         MySqlSchemaReader.ReadAsync(connection, cancellationToken);
 
@@ -69,13 +96,15 @@ internal sealed class MySqlDatabaseConnection(MySqlConnection connection, int co
 
     /// <inheritdoc />
     /// <remarks>
-    /// Always unknown: MySQL 8.4 has no "am I in a transaction" variable (<c>@@in_transaction</c> is MariaDB), <c>performance_schema.events_transactions_current</c>
-    /// needs a SELECT grant that ordinary users lack and <c>information_schema.innodb_trx</c> needs PROCESS and misses read-only transactions (proven in the tests).
+    /// MariaDB answers from <c>@@in_transaction</c>. MySQL 8.4 has no "am I in a transaction" variable, <c>performance_schema.events_transactions_current</c>
+    /// needs a SELECT grant that ordinary users lack and <c>information_schema.innodb_trx</c> needs PROCESS and misses read-only transactions (proven in the tests), so MySQL is always unknown.
     /// </remarks>
-    public ValueTask<TransactionProbeResult> ProbeAsync(CancellationToken cancellationToken)
+    public async ValueTask<TransactionProbeResult> ProbeAsync(CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        return ValueTask.FromResult(TransactionProbeResult.Unknown);
+        if (!MySqlPlanReader.IsMariaDb(connection))
+            return TransactionProbeResult.Unknown;
+        await using var command = new MySqlCommand("SELECT @@in_transaction", connection) { CommandTimeout = commandTimeoutSeconds };
+        return new TransactionProbeResult(Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken), System.Globalization.CultureInfo.InvariantCulture) != 0, false);
     }
 
     /// <inheritdoc />

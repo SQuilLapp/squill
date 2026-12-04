@@ -1,6 +1,6 @@
 # P21-64 - WinUI and Avalonia: column statistics in the column menu
 
-Status: todo
+Status: done
 Depends on: P21-63
 
 ## Goal
@@ -16,8 +16,8 @@ Exists today: `ColumnMenu` in both heads (sort, value filter, P17-07, P17-09).
 - None.
 
 ## Tasks
-- [ ] Head tests; drive both exes (recipe 3) on numeric, date and text columns.
-- [ ] README line, `CHANGELOG.md` line.
+- [x] Head tests; drive both exes (recipe 3) on numeric, date and text columns.
+- [x] README line, `CHANGELOG.md` line.
 
 ## Acceptance criteria
 - Recipe 2 and 3 acceptance for both heads.

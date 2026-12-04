@@ -44,18 +44,22 @@ public interface IPlatformServices
 /// <param name="Workspace">The shell view-model.</param>
 /// <param name="History">The query history panel.</param>
 /// <param name="Snippets">The snippets panel.</param>
+/// <param name="Files">The Files panel (script folders, favorites).</param>
 /// <param name="Settings">The settings, including the theme.</param>
 /// <param name="RunKind">How this start relates to the previous one (first run, updated, downgraded or same).</param>
 /// <param name="Updates">The update flow shared by the banner, the dialog and the About view.</param>
 /// <param name="About">The About dialog's view-model.</param>
+/// <param name="Keymap">The keyboard shortcuts of every action, with the user's overrides.</param>
 public sealed record AppServices(
     WorkspaceViewModel Workspace,
     HistoryViewModel History,
     SnippetsViewModel Snippets,
+    FilesPanelViewModel Files,
     SettingsViewModel Settings,
     RunKind RunKind,
     UpdateViewModel Updates,
-    AboutViewModel About);
+    AboutViewModel About,
+    Squill.Presentation.Keymap.KeymapService Keymap);
 
 /// <summary>Builds the object graph shared by all heads.</summary>
 public static class AppComposition
@@ -84,13 +88,16 @@ public static class AppComposition
         var installState = new InstallStateStore(paths);
         var previousVersion = installState.Load()?.LastRunVersion;
         var runKind = installState.Record(currentVersion);
+        var ibmLicence = new Squill.Presentation.Licensing.IbmLicenceGate(installState, currentVersion, platform.Dialogs);
+        platform.Providers.Wrap(DatabaseDialect.Informix, inner => new Squill.Presentation.Licensing.IbmLicenceGatedProvider(inner, ibmLicence));
         var profiles = new JsonProfileStore(paths, secretStore ?? SecretStoreFactory.Create(paths.DataDirectory));
         var history = new JsonQueryHistoryStore(paths);
         var settings = new JsonSettingsStore(paths);
         LanguageSetup.Apply(settings, Environment.GetEnvironmentVariable("SQUILL_LANGUAGE"), CultureInfo.CurrentUICulture);
         var sessions = new SessionManager(
             platform.Providers, profiles, new SshNetTunnelFactory(new JsonKnownHostsStore(paths)),
-            (request, _) => platform.Dialogs.ConfirmSshHostKeyAsync(request));
+            (request, _) => platform.Dialogs.ConfirmSshHostKeyAsync(request),
+            dialogs: platform.Dialogs);
         var list = new ConnectionListViewModel(profiles, platform.Providers, platform.Dialogs);
         var workspace = new WorkspaceViewModel(
             sessions, list, history, settings, platform.Dispatcher, platform.Dialogs, platform.EditorFactory,
@@ -104,14 +111,21 @@ public static class AppComposition
                 SemanticVersion.Parse(currentVersion, CultureInfo.InvariantCulture)),
             platform.Dispatcher,
             settings);
+        workspace.RecentFilesStore = new Squill.Platform.Files.JsonRecentFilesStore(paths);
+        workspace.BookmarkStore = new Squill.Platform.Files.JsonBookmarkStore(paths);
+        workspace.LocalHistoryStore = new Squill.Platform.LocalHistory.FileLocalHistoryStore(paths);
         updates.ConfirmRestartAsync = workspace.ConfirmCloseAsync;
+        var snippetStore = new JsonSnippetStore(paths);
+        workspace.SnippetStore = snippetStore;
         return new AppServices(
             workspace,
             new HistoryViewModel(history, workspace, platform.Dialogs),
-            new SnippetsViewModel(new JsonSnippetStore(paths), workspace, platform.Dialogs),
-            new SettingsViewModel(settings),
+            new SnippetsViewModel(snippetStore, workspace, platform.Dialogs),
+            new FilesPanelViewModel(settings, new Squill.Platform.Files.OsFileShell(), workspace, platform.Dialogs, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "SQuilL scripts"), new Squill.Platform.Git.GitClient()),
+            new SettingsViewModel(settings, themes: new Squill.Platform.Settings.ThemeStore(paths)),
             runKind,
             updates,
-            new AboutViewModel(updates, paths.DataDirectory, runKind, previousVersion, currentVersion, AboutViewModel.ReadEmbeddedChangelog()));
+            new AboutViewModel(updates, paths.DataDirectory, runKind, previousVersion, currentVersion, AboutViewModel.ReadEmbeddedChangelog()),
+            new Squill.Presentation.Keymap.KeymapService(new Squill.Platform.Files.JsonKeymapStore(paths), OperatingSystem.IsMacOS()));
     }
 }

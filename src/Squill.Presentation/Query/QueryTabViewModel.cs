@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -6,6 +7,7 @@ using Squill.Core;
 using Squill.Core.Plans;
 using Squill.Core.Transactions;
 using Squill.Data;
+using Squill.Platform.Files;
 using Squill.Platform.Settings;
 using Squill.Platform.Storage;
 using Squill.Presentation.Editing;
@@ -43,13 +45,27 @@ public sealed partial class QueryTabViewModel : ViewModelBase
     private readonly TimeProvider _time;
     private KeywordCase _keywordCase = KeywordCase.Upper;
     private DateTimeOffset _keywordCaseLoadedAt;
-    private readonly Dictionary<string, ParameterValue> _lastValues = [];
     private Action? _cancel;
     private string _baselineText;
     private PlanTabViewModel? _planTab;
 
+    // Outcome of the statement RunStatementAsync ran last; read by RunScriptAsync for the report.
+    private long? _stmtRows;
+    private string _stmtError = "";
+    private bool _stmtSkipped;
+
+    // Grids kept by the running script (-1 outside a script: no cap).
+    private int _scriptGrids = -1;
+    private bool _scriptGridsDropped;
+
+    /// <summary>Gets or sets what a whole-script run does when a statement fails; <see langword="null"/> uses <see cref="AppSettings.ScriptErrorPolicy"/>.</summary>
+    public ScriptRunPolicy? ScriptPolicy { get; set; }
+
     /// <summary>Raised with a DML script that a result editor wants opened in a new query tab.</summary>
     public event Action<string>? ScriptRequested;
+
+    /// <summary>Raised when the user follows a foreign key from a result cell; the workspace opens a tab for the request.</summary>
+    public event Action<FollowRequest>? FollowRequested;
 
     internal void RequestScript(string script) => ScriptRequested?.Invoke(script);
 
@@ -87,6 +103,7 @@ public sealed partial class QueryTabViewModel : ViewModelBase
         _dialogs = dialogs;
         _time = time ?? TimeProvider.System;
         _baselineText = editor.Text;
+        _bookmarkText = editor.Text;
 
         _ = LoadKeywordCaseAsync();
         _keywordCaseLoadedAt = _time.GetUtcNow();
@@ -96,6 +113,7 @@ public sealed partial class QueryTabViewModel : ViewModelBase
         editor.TextChanged += (_, _) =>
         {
             _textVersion++;
+            ShiftBookmarks();
             UpdateDiagnosticsDebounced();
             RefreshPlanState();
         };
@@ -104,12 +122,6 @@ public sealed partial class QueryTabViewModel : ViewModelBase
         UpdateDiagnostics();
         RefreshPlanState();
     }
-
-    /// <summary>The keyboard shortcut of <see cref="CommitCommand"/>, read by the heads.</summary>
-    public const string CommitShortcut = "Ctrl+Alt+C";
-
-    /// <summary>The keyboard shortcut of <see cref="RollbackCommand"/>, read by the heads.</summary>
-    public const string RollbackShortcut = "Ctrl+Alt+Z";
 
     /// <summary>Gets the transaction of the session, shared with every other tab of it; the heads bind to it directly.</summary>
     public SessionTransaction Transaction => _session.Transaction;
@@ -126,8 +138,8 @@ public sealed partial class QueryTabViewModel : ViewModelBase
     /// <summary>Gets the editor holding the script.</summary>
     public ISqlEditor Editor => _editor;
 
-    /// <summary>Gets whether the script text changed since the tab was opened or last run.</summary>
-    public bool IsModified => _editor.Text != _baselineText;
+    /// <summary>Gets whether the script text changed since the tab was opened or last run; for a tab bound to a file, since the file was loaded or saved.</summary>
+    public bool IsModified => FilePath is null ? _editor.Text != _baselineText : ScriptFileIo.Normalize(_editor.Text) != _savedText;
 
     /// <summary>Gets or sets the tab title.</summary>
     [ObservableProperty]
@@ -198,7 +210,7 @@ public sealed partial class QueryTabViewModel : ViewModelBase
     private Task RunAsync() => ExecuteAsync(RunTarget.Resolve(_editor, _session.Profile.Dialect));
 
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private Task RunAllAsync() => ExecuteAsync(RunTarget.RunAll(_editor, _session.Profile.Dialect));
+    private Task RunAllAsync() => ExecuteAsync(RunTarget.RunAll(_editor, _session.Profile.Dialect), RunTarget.RunAllSpans(_editor, _session.Profile.Dialect));
 
     [RelayCommand]
     private async Task FormatDocumentAsync(CancellationToken ct)
@@ -273,7 +285,7 @@ public sealed partial class QueryTabViewModel : ViewModelBase
             var dialect = _session.Profile.Dialect;
             List<QueryParameter> parameters = [];
             foreach (var name in ParameterScanner.Scan(original, dialect))
-                parameters.Add(new QueryParameter(name, values.TryGetValue(name, out var v) && !v.IsNull ? v.Text : null));
+                parameters.Add(new QueryParameter(name, values.TryGetValue(name, out var v) ? v.Bound : null));
             estimate = (await ImpactEstimator.EstimateAsync(_session, ParameterScanner.Rewrite(original, dialect), parameters, ct))?.Rows;
         }
 
@@ -373,10 +385,11 @@ public sealed partial class QueryTabViewModel : ViewModelBase
             var values = await PromptValuesAsync([original], cts.Token);
             if (values is null)
                 throw new OperationCanceledException();
+            original = ExpandVariables([original], values)[0];
             var sql = ParameterScanner.Rewrite(original, dialect);
             List<QueryParameter> parameters = [];
             foreach (var name in ParameterScanner.Scan(original, dialect))
-                parameters.Add(new QueryParameter(name, values.TryGetValue(name, out var v) && !v.IsNull ? v.Text : null));
+                parameters.Add(new QueryParameter(name, values.TryGetValue(name, out var v) ? v.Bound : null));
             var (plan, message) = await LoadPlanAsync(sql, parameters, mode, cts.Token);
             if (_planTab is null)
                 _planTab = new PlanTabViewModel(this, plan, sql, parameters, mode, message);
@@ -432,7 +445,7 @@ public sealed partial class QueryTabViewModel : ViewModelBase
         }
     }
 
-    private async Task ExecuteAsync(IReadOnlyList<string> statements)
+    private async Task ExecuteAsync(IReadOnlyList<string> statements, IReadOnlyList<TextRange>? spans = null)
     {
         if (IsRunning || statements.Count == 0)
             return;
@@ -462,11 +475,14 @@ public sealed partial class QueryTabViewModel : ViewModelBase
             var values = await PromptValuesAsync(statements, cts.Token);
             if (values is null)
                 throw new OperationCanceledException();
+            statements = ExpandVariables(statements, values);
             if (await ConfirmRunAsync(statements, values, cts.Token) is not { } switchToManual)
                 throw new OperationCanceledException();
             if (switchToManual)
                 await Transaction.SetModeAsync(TransactionMode.Manual, cts.Token);
-            var completed = await RunStatementsAsync(statements, maxRows, values, RunMode.Run, cts.Token);
+            var completed = spans is { Count: > 1 }
+                ? await RunScriptAsync(statements, spans, maxRows, values, cts.Token)
+                : await RunStatementsAsync(statements, maxRows, values, RunMode.Run, cts.Token);
             StatusText = completed == statements.Count
                 ? UiText.FormatPlural("query.completed", completed, clock.Elapsed.TotalSeconds.ToString("0.###", UiText.Culture))
                 : UiText.FormatPlural("query.failedAfter", completed);
@@ -491,30 +507,37 @@ public sealed partial class QueryTabViewModel : ViewModelBase
         var dialect = _session.Profile.Dialect;
         if (ParameterScanner.HasPositional(original, dialect))
         {
-            AddResult(ResultViewModel.ForMessage(NextTitle(), UiText.Get("query.positionalUnsupported"), _dialogs));
+            _stmtError = UiText.Get("query.positionalUnsupported");
+            AddResult(ResultViewModel.ForMessage(NextTitle(), _stmtError, _dialogs));
             return false;
         }
 
         var sql = ParameterScanner.Rewrite(original, dialect);
         List<QueryParameter> parameters = [];
         foreach (var name in ParameterScanner.Scan(original, dialect))
-            parameters.Add(new QueryParameter(name, values.TryGetValue(name, out var v) && !v.IsNull ? v.Text : null));
+            parameters.Add(new QueryParameter(name, values.TryGetValue(name, out var v) ? v.Bound : null));
         var clock = Stopwatch.StartNew();
         long? rows = null;
         var succeeded = false;
+        _stmtRows = null;
+        _stmtError = "";
+        _stmtSkipped = false;
         var traits = StatementClassifier.Classify(original, dialect);
         try
         {
             var tx = Transaction;
             if (tx.State == TransactionState.Failed && traits.Control is not (TransactionControl.Rollback or TransactionControl.RollbackToSavepoint))
             {
-                AddResult(ResultViewModel.ForMessage(NextTitle(), UiText.Get("tx.failed"), _dialogs));
+                _stmtError = UiText.Get("tx.failed");
+                _stmtSkipped = true;
+                AddResult(ResultViewModel.ForMessage(NextTitle(), _stmtError, _dialogs));
                 return false;
             }
 
             if (traits.CannotRunInTransaction && tx.State != TransactionState.None)
             {
-                AddResult(ResultViewModel.ForMessage(NextTitle(), UiText.Format("tx.cannotRun", traits.Kind.ToString().ToUpperInvariant()), _dialogs));
+                _stmtError = UiText.Format("tx.cannotRun", traits.Kind.ToString().ToUpperInvariant());
+                AddResult(ResultViewModel.ForMessage(NextTitle(), _stmtError, _dialogs));
                 return false;
             }
 
@@ -534,6 +557,19 @@ public sealed partial class QueryTabViewModel : ViewModelBase
                     rows = affected >= 0 ? affected : null;
                     AddResult(ResultViewModel.ForMessage(title, affected >= 0 ? UiText.FormatPlural("query.rowsAffected", (int)Math.Min(affected, int.MaxValue)) : UiText.Get("query.commandCompleted"), _dialogs));
                 }
+                else if (_scriptGrids >= ScriptReportViewModel.MaxKeptGrids)
+                {
+                    long counted = 0;
+                    do
+                    {
+                        while (await reader.ReadBatchAsync(1000, ct) is { } batch)
+                            counted += batch.Length;
+                    }
+                    while (await reader.NextResultAsync(ct));
+
+                    rows = counted;
+                    _scriptGridsDropped = true;
+                }
                 else
                 {
                     do
@@ -542,7 +578,10 @@ public sealed partial class QueryTabViewModel : ViewModelBase
                             continue;
                         var grid = new StreamingGridDataSource(reader, maxRows, _dispatcher, disposeReader: false);
                         var result = ResultViewModel.ForGrid(title, grid, _dialogs, _dispatcher);
+                        result.Dialect = _session.Profile.Dialect;
                         AddResult(result);
+                        if (_scriptGrids >= 0)
+                            _scriptGrids++;
                         await grid.StartAsync(ct);
                         sets.Add((result, grid));
                     }
@@ -582,12 +621,14 @@ public sealed partial class QueryTabViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
+            _stmtError = ex.Message;
             AddResult(ResultViewModel.ForMessage(NextTitle(), ex.Message, _dialogs));
             await Transaction.ObserveFailureAsync(ex, traits, CancellationToken.None);
             return false;
         }
         finally
         {
+            _stmtRows = rows;
             if (mode == RunMode.Run)
                 await _history.AppendAsync(new HistoryEntry(DateTimeOffset.UtcNow, _session.Profile.Id, original, succeeded, rows, clock.Elapsed), CancellationToken.None);
         }
@@ -597,10 +638,15 @@ public sealed partial class QueryTabViewModel : ViewModelBase
     {
         try
         {
+            var (source, _) = EditableSourceAnalyzer.MapSource(original, _session.Profile.Dialect, _session.Schema, grid.Columns);
+            result.SetSource(source, _session.Schema);
+            result.ServerStats = source is null ? null : (column, ct) => ServerStatisticsAsync(source, grid, column, ct);
+            result.FollowRequested += request => FollowRequested?.Invoke(request);
             var verdict = EditableSourceAnalyzer.Analyze(original, _session.Profile.Dialect, _session.Schema, grid.Columns);
             if (verdict.Target is null)
             {
-                result.SetReadOnly(verdict.Reason ?? UiText.Get("query.notEditable"));
+                var reasonKey = "query.readOnly." + verdict.Reason;
+                result.SetReadOnly(verdict.Reason is null ? UiText.Get("query.notEditable") : UiText.Format(reasonKey, verdict.Argument));
                 return;
             }
 
@@ -613,6 +659,22 @@ public sealed partial class QueryTabViewModel : ViewModelBase
         {
             result.SetReadOnly(UiText.Get("query.analysisFailed"));
         }
+    }
+
+    // The aggregates of one mapped column over the whole source table, through the session connection.
+    private async Task<ServerStatistics?> ServerStatisticsAsync(SourceMapping source, StreamingGridDataSource grid, int column, CancellationToken ct)
+    {
+        if (source.Columns.FirstOrDefault(c => c.ResultOrdinal == column) is not { } mapped)
+            return null;
+        var numeric = ColumnStatistics.IsNumeric(grid.Columns[column].ClrType);
+        var sql = ColumnStatistics.ServerQuery(source.Table.Schema, source.Table.Name, mapped.Definition.Name, _session.Profile.Dialect, numeric);
+        using var operation = _session.Transaction.BeginOperation();
+        await using var reader = await _session.Connection.ExecuteAsync(sql, [], ct);
+        var rows = await reader.ReadAllAsync(1, ct);
+        if (rows.Count == 0)
+            return null;
+        var r = rows[0];
+        return new ServerStatistics(Convert.ToInt64(r[0], CultureInfo.InvariantCulture), Convert.ToInt64(r[1], CultureInfo.InvariantCulture), Convert.ToInt64(r[2], CultureInfo.InvariantCulture), r[3], r[4], numeric && r.Length > 5 ? r[5] : null);
     }
 
     private async Task RefreshAfterSchemaChangeAsync()

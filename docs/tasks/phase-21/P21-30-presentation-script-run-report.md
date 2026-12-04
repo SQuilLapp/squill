@@ -1,6 +1,6 @@
 # P21-30 - Presentation: script run report, error position and stop / continue policy
 
-Status: todo
+Status: done
 Depends on: none
 
 ## Goal
@@ -19,7 +19,7 @@ Exists today: `RunAllCommand` (`RunTarget.RunAll`) runs the statements in order 
 - Heads (P21-31, P21-32), running a script file from disk without opening it (P21-49 restore uses this report).
 
 ## Tasks
-- [ ] Tests: each policy, `Ask` answers, positions per dialect (golden error texts from the Docker-gated suites), 20-grid cap, PostgreSQL failed transaction skip, history entries unchanged.
+- [x] Tests: each policy, `Ask` answers, positions per dialect (golden error texts from the Docker-gated suites), 20-grid cap, PostgreSQL failed transaction skip, history entries unchanged.
 
 ## Acceptance criteria
 - Recipe 2 common acceptance.

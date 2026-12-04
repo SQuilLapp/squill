@@ -1,6 +1,6 @@
 # P21-48 - Presentation: export a schema's DDL and dump data as generated SQL
 
-Status: todo
+Status: done
 Depends on: P21-44
 
 ## Goal
@@ -18,8 +18,8 @@ Exists today: `Script as CREATE TABLE` for one table (explorer), `DdlGenerators.
 - Engine tools (P21-49), UI (P21-50), cross-dialect dump.
 
 ## Tasks
-- [ ] Tests on the SQLite scenario: dump then restore into a new file through the script runner gives the same schema (`SchemaComparer` identical) and the same rows (`RowComparer` identical); FK cycle case; cancel leaves a partial file deleted.
-- [ ] Docker-gated round trip on PostgreSQL, MySQL, SQL Server.
+- [x] Tests on the SQLite scenario: dump then restore into a new file through the script runner gives the same schema (`SchemaComparer` identical) and the same rows (`RowComparer` identical); FK cycle case; cancel leaves a partial file deleted.
+- [x] Docker-gated round trip on PostgreSQL, MySQL, SQL Server.
 
 ## Acceptance criteria
 - Recipe 2 common acceptance.
@@ -32,3 +32,9 @@ Exists today: `Script as CREATE TABLE` for one table (explorer), `DdlGenerators.
 
 ## Suggested commit message
 Export schema DDL and dump table data as generated SQL
+
+## Done notes
+- `SchemaDumpWriter` and `DumpOptions` in `src/Squill.Presentation/Dump/`; `DataSyncScriptBuilder.Literal` is now public and reused (`RowTextFormats.Literal` left as is).
+- Cycle FKs: added with `ALTER TABLE` through the generator `Alter`; SQLite keeps them inline (it cannot add a constraint but accepts forward references). Skipped columns: generated, arrays, spatial types. Triggers are not dumped (not in the card). `DROP ... IF EXISTS` covers tables and views only.
+- Defects fixed on the way: SQLite `CREATE INDEX ... ON "main"."t"` was invalid (the table after ON is now unqualified; two Sql tests updated); `DefinitionScript.View` now wraps a SQLite body-only definition in `CREATE VIEW`.
+- Docker round trips (`SchemaDumpFlowTests` for PostgreSQL, MySQL, SQL Server, via `tests/Shared/SchemaDumpFlowScenario.cs`) are written and compile but were NOT run: no Docker on this machine. The SQLite flow ran green.

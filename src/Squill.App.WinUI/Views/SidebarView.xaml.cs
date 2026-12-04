@@ -4,8 +4,11 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
+using Squill.App.WinUI.Services;
+using Squill.Core;
 using Squill.Presentation.Connections;
 using Squill.Presentation.Explorer;
+using Squill.Presentation.Keymap;
 using Squill.Presentation.Localization;
 using Squill.Presentation.Panels;
 using Squill.Presentation.Workspace;
@@ -37,14 +40,29 @@ public sealed partial class SidebarView : UserControl
     /// <param name="workspace">The workspace view-model.</param>
     /// <param name="history">The history view-model.</param>
     /// <param name="snippets">The snippets view-model.</param>
-    public void Attach(WorkspaceViewModel workspace, HistoryViewModel history, SnippetsViewModel snippets)
+    /// <param name="files">The Files panel view-model.</param>
+    public void Attach(WorkspaceViewModel workspace, HistoryViewModel history, SnippetsViewModel snippets, FilesPanelViewModel files)
     {
         _workspace = workspace;
         HistoryPanel.Attach(history);
         SnippetsPanel.Attach(snippets);
+        FilesPanel.Attach(files);
         workspace.ConnectionList.Profiles.CollectionChanged += OnProfilesChanged;
         Tree.ItemsSource = workspace.Explorer.Roots;
+        workspace.Explorer.PropertyChanged += OnExplorerPropertyChanged;
         OnProfilesChanged(null, null);
+    }
+
+    // A selection made by code (go to definition reveals a table) is shown in the tree; one made in the tree is already _lastSelected.
+    private void OnExplorerPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(ExplorerTreeViewModel.SelectedNode) || _workspace?.Explorer.SelectedNode is not { } node || node == _lastSelected)
+            return;
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            SetSelection([node]);
+            DispatcherQueue.TryEnqueue(() => (Tree.ContainerFromItem(node) as TreeViewItem)?.StartBringIntoView());
+        });
     }
 
     /// <summary>Shows one of the left panels and loads its content, as the activity rail asks.</summary>
@@ -54,10 +72,13 @@ public sealed partial class SidebarView : UserControl
         ExplorerPanel.Visibility = ExplorerGlyphs.Show(panel == SidebarPanel.Explorer);
         HistoryPanel.Visibility = ExplorerGlyphs.Show(panel == SidebarPanel.History);
         SnippetsPanel.Visibility = ExplorerGlyphs.Show(panel == SidebarPanel.Snippets);
+        FilesPanel.Visibility = ExplorerGlyphs.Show(panel == SidebarPanel.Files);
         if (panel == SidebarPanel.History)
             HistoryPanel.Reload();
         else if (panel == SidebarPanel.Snippets)
             SnippetsPanel.Reload();
+        else if (panel == SidebarPanel.Files)
+            FilesPanel.Reload();
     }
 
     private ExplorerNode? _lastSelected;
@@ -85,7 +106,7 @@ public sealed partial class SidebarView : UserControl
                 _model = [.. native.Where(n => !descendants.Contains(n))];
                 SyncSelection();
             });
-        if (e.Key == VirtualKey.Delete && explorer.DropSelectedTablesCommand.CanExecute(null))
+        if (KeymapInput.Matches("explorer.dropTables", e, KeymapScope.Explorer) && explorer.DropSelectedTablesCommand.CanExecute(null))
         {
             explorer.DropSelectedTablesCommand.Execute(null);
             e.Handled = true;
@@ -283,17 +304,41 @@ public sealed partial class SidebarView : UserControl
                 Add(UiText.Get("explorer.showAllTables"), () => explorer.ShowAllTablesCommand.Execute(node));
             if (node.Kind == ExplorerNodeKind.Database)
                 Add(UiText.Get("explorer.refresh"), () => explorer.RefreshDatabaseCommand.Execute(node));
+            Add(UiText.Get("explorer.exportDdl"), () => explorer.ExportDdlCommand.Execute(node));
+            Add(UiText.Get("explorer.dump"), () => explorer.DumpCommand.Execute(node));
+            Add(UiText.Get("explorer.restore"), () => explorer.RestoreCommand.Execute(node));
         }
         else if (node.Kind == ExplorerNodeKind.Table)
         {
             var single = explorer.SelectedTableCount <= 1;
             Add(UiText.Get("explorer.designTable"), () => explorer.DesignCommand.Execute(node));
             menu.Items[^1].IsEnabled = single;
-            Add(UiText.Get("explorer.scriptCreateTable"), () => explorer.ScriptCreateTableCommand.Execute(node));
-            menu.Items[^1].IsEnabled = single;
+            var scriptAs = new MenuFlyoutSubItem { Text = UiText.Get("explorer.scriptAs"), IsEnabled = single };
+            void AddScript(string text, Action action)
+            {
+                var item = new MenuFlyoutItem { Text = text };
+                item.Click += (_, _) => action();
+                scriptAs.Items.Add(item);
+            }
+
+            AddScript(UiText.Get("explorer.scriptCreateTable"), () => explorer.ScriptCreateTableCommand.Execute(node));
+            AddScript(UiText.Get("explorer.scriptAs.select"), () => explorer.ScriptAsCommand.Execute(new ScriptAsParameter(node, DmlTemplateKind.Select)));
+            AddScript(UiText.Get("explorer.scriptAs.insert"), () => explorer.ScriptAsCommand.Execute(new ScriptAsParameter(node, DmlTemplateKind.Insert)));
+            AddScript(UiText.Get("explorer.scriptAs.update"), () => explorer.ScriptAsCommand.Execute(new ScriptAsParameter(node, DmlTemplateKind.Update)));
+            AddScript(UiText.Get("explorer.scriptAs.delete"), () => explorer.ScriptAsCommand.Execute(new ScriptAsParameter(node, DmlTemplateKind.Delete)));
+            menu.Items.Add(scriptAs);
+            Add(UiText.Get("rename.menu"), () => explorer.RenameCommand.Execute(node));
+            menu.Items[^1].IsEnabled = single && ExplorerTreeViewModel.CanRename(node);
+            Add(UiText.Get("explorer.generateTestData"), () => explorer.GenerateTestDataCommand.Execute(node));
+            menu.Items[^1].IsEnabled = single && node.Table?.Kind == TableKind.Table;
+            Add(UiText.Get("explorer.exportDdl"), () => explorer.ExportDdlCommand.Execute(node));
             Add(explorer.DropMenuText(node), () => explorer.DropCommand.Execute(node));
             menu.Items[^1].IsEnabled = explorer.CanDropMenu(node);
             Add(UiText.Get("explorer.hideTable"), () => explorer.HideTableCommand.Execute(node));
+        }
+        else if (node.Kind == ExplorerNodeKind.Column && ExplorerTreeViewModel.CanRename(node))
+        {
+            Add(UiText.Get("rename.menu"), () => explorer.RenameCommand.Execute(node));
         }
         else if (node.Kind is ExplorerNodeKind.View or ExplorerNodeKind.MaterializedView or ExplorerNodeKind.Function or ExplorerNodeKind.Procedure or ExplorerNodeKind.Trigger)
         {

@@ -8,6 +8,7 @@
   <Grid Background="{DynamicResource SquillBgSurfaceBrush}">
     <v:HistoryView Name="HistoryPanel" IsVisible="False" />
     <v:SnippetsView Name="SnippetsPanel" IsVisible="False" />
+    <v:FilesView Name="FilesPanel" IsVisible="False" />
     <Grid Name="ExplorerPanel" RowDefinitions="36,*">
       <DockPanel Margin="14,0,8,0">
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">

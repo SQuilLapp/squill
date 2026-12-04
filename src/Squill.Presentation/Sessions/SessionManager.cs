@@ -2,6 +2,8 @@ using System.Collections.ObjectModel;
 using Squill.Core;
 using Squill.Data;
 using Squill.Platform.Profiles;
+using Squill.Platform.Proxy;
+using Squill.Platform.Secrets;
 using Squill.Platform.Ssh;
 using Squill.Presentation.Localization;
 
@@ -12,7 +14,10 @@ namespace Squill.Presentation.Sessions;
 /// <param name="store">Source of the database password and the SSH secret.</param>
 /// <param name="tunnels">Opens the SSH tunnel of profiles that need one.</param>
 /// <param name="sshHostKeyPrompt">Asks whether to trust a host key seen for the first time; <see langword="null"/> refuses every unknown key.</param>
-public sealed class SessionManager(ProviderRegistry providers, IProfileStore store, ISshTunnelFactory tunnels, SshHostKeyPrompt? sshHostKeyPrompt = null)
+/// <param name="dialogs">Asks for the password of an "ask" profile and confirms a password command; <see langword="null"/> cancels both.</param>
+/// <param name="commandRunner">Runs password commands; <see langword="null"/> uses <see cref="PasswordCommandRunner"/>.</param>
+/// <param name="proxies">Opens the forwarder of profiles that go through a proxy without an SSH tunnel; <see langword="null"/> uses <see cref="ProxyTunnelFactory"/>.</param>
+public sealed class SessionManager(ProviderRegistry providers, IProfileStore store, ISshTunnelFactory tunnels, SshHostKeyPrompt? sshHostKeyPrompt = null, IProxyTunnelFactory? proxies = null, IDialogService? dialogs = null, IPasswordCommandRunner? commandRunner = null)
 {
     /// <summary>Gets the open sessions.</summary>
     public ObservableCollection<ConnectionSession> Sessions { get; } = [];
@@ -24,17 +29,29 @@ public sealed class SessionManager(ProviderRegistry providers, IProfileStore sto
     public async ValueTask<ConnectionSession> OpenAsync(ConnectionProfile profile, CancellationToken ct)
     {
         var provider = providers.Get(profile.Dialect);
-        var password = await store.GetPasswordAsync(profile.Id, ct);
+        var password = await ResolvePasswordAsync(profile, ct);
+        if (!string.IsNullOrEmpty(profile.TlsClientKeyFile))
+            profile = profile with { TlsKeyPassphrase = await store.GetTlsKeyPassphraseAsync(profile.Id, ct) };
         ISshTunnel? tunnel = null;
         IDatabaseConnection? connection = null;
         try
         {
             var effective = profile;
-            if (profile.Ssh is { } ssh)
+            if (profile.Ssh is not null || profile.Proxy is not null)
             {
-                var secret = await store.GetSshSecretAsync(profile.Id, ct);
-                tunnel = await tunnels.OpenAsync(ssh, secret, profile.Host ?? "", profile.Port ?? 0, sshHostKeyPrompt, ct);
-                effective = profile with { Host = "127.0.0.1", Port = tunnel.LocalPort };
+                var proxySecret = profile.Proxy is null ? null : await store.GetProxySecretAsync(profile.Id, ct);
+                if (profile.Ssh is { } ssh)
+                {
+                    var secret = await store.GetSshSecretAsync(profile.Id, ct);
+                    tunnel = profile.Proxy is { } viaProxy
+                        ? await tunnels.OpenAsync(ssh, secret, viaProxy, proxySecret, profile.Host ?? "", profile.Port ?? 0, sshHostKeyPrompt, ct)
+                        : await tunnels.OpenAsync(ssh, secret, profile.Host ?? "", profile.Port ?? 0, sshHostKeyPrompt, ct);
+                }
+                else
+                {
+                    tunnel = await (proxies ?? new ProxyTunnelFactory()).OpenAsync(profile.Proxy!, proxySecret, profile.Host ?? "", profile.Port ?? 0, ct);
+                }
+                effective = profile with { Host = "127.0.0.1", Port = tunnel.LocalPort, TlsServerName = profile.TlsServerName ?? profile.Host }; // VerifyFull keeps checking the real host name
             }
             connection = await provider.OpenAsync(effective, password, ct);
             var schema = await connection.ReadSchemaAsync(ct);
@@ -73,6 +90,40 @@ public sealed class SessionManager(ProviderRegistry providers, IProfileStore sto
             if (tunnel is not null)
                 await tunnel.DisposeAsync();
             throw;
+        }
+    }
+
+    /// <summary>Gets the database password of a profile the way <see cref="OpenAsync"/> does: stored, asked or from the password command.</summary>
+    /// <param name="profile">The profile.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The password, or <see langword="null"/> when none is stored.</returns>
+    /// <exception cref="OperationCanceledException">The user cancelled the prompt or the command confirmation.</exception>
+    public async ValueTask<string?> ResolvePasswordAsync(ConnectionProfile profile, CancellationToken ct)
+    {
+        switch (profile.PasswordSource)
+        {
+            case PasswordSource.Ask:
+                var asked = dialogs is null ? null : await dialogs.PromptPasswordAsync(profile.Name);
+                return asked ?? throw new OperationCanceledException(ct); // cancelling the prompt is the user cancelling: no error banner
+            case PasswordSource.Command:
+                var command = profile.PasswordCommand ?? "";
+                if (!await store.IsCommandTrustedAsync(profile.Id, command, ct))
+                {
+                    if (dialogs is null || !await dialogs.ConfirmAsync(UiText.Get("password.command.confirm.title"), UiText.Format("password.command.confirm", profile.Name, command)))
+                        throw new OperationCanceledException(ct);
+                    await store.TrustCommandAsync(profile.Id, command, ct);
+                }
+
+                try
+                {
+                    return await (commandRunner ?? new PasswordCommandRunner()).RunAsync(command, ct);
+                }
+                catch (PasswordCommandException ex)
+                {
+                    throw new InvalidOperationException(UiText.Format("password.command.failed", ex.Failure.ToString(), ex.Detail ?? "", ex.StandardError ?? ""));
+                }
+            default:
+                return await store.GetPasswordAsync(profile.Id, ct);
         }
     }
 

@@ -103,6 +103,9 @@
       <RadioButton Name="NavGrid" Classes="nav" GroupName="Nav" IsCheckedChanged="OnNavChecked">
         <StackPanel Orientation="Horizontal" Spacing="12"><Path Classes="icon" Width="18" Height="18" Data="{StaticResource SquillIconTable}" /><TextBlock Text="{loc:Text settings.grid}" /></StackPanel>
       </RadioButton>
+      <RadioButton Name="NavKeymap" Classes="nav" GroupName="Nav" IsCheckedChanged="OnNavChecked">
+        <StackPanel Orientation="Horizontal" Spacing="12"><Path Classes="icon" Width="18" Height="18" Data="{StaticResource SquillIconSettings}" /><TextBlock Text="{loc:Text settings.keymap}" /></StackPanel>
+      </RadioButton>
       <RadioButton Name="NavAdvanced" Classes="nav" GroupName="Nav" IsCheckedChanged="OnNavChecked">
         <StackPanel Orientation="Horizontal" Spacing="12"><Path Classes="icon" Width="18" Height="18" Data="{StaticResource SquillIconSettings}" /><TextBlock Text="{loc:Text settings.advanced}" /></StackPanel>
       </RadioButton>
@@ -175,6 +178,16 @@
                   </RadioButton.Tag>
                 </RadioButton>
               </Grid>
+              <Grid Classes="row" ColumnDefinitions="*,Auto,8,Auto,8,Auto" MinHeight="40">
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Classes="rowTitle" Text="{loc:Text settings.customTheme}" />
+                  <StackPanel Name="ThemeChips" Orientation="Horizontal" Spacing="4" Margin="0,6,0,0" />
+                </StackPanel>
+                <ComboBox Name="CustomThemeBox" Grid.Column="1" Width="220" VerticalAlignment="Center" AutomationProperties.Name="{loc:Text settings.customTheme}" SelectionChanged="OnCustomThemeChanged" />
+                <Button Name="ImportThemeButton" Grid.Column="3" VerticalAlignment="Center" Content="{loc:Text settings.theme.import}" Click="OnImportTheme" />
+                <Button Name="OpenThemesButton" Grid.Column="5" VerticalAlignment="Center" Content="{loc:Text settings.theme.openFolder}" Click="OnOpenThemesFolder" />
+              </Grid>
+              <TextBlock Name="ThemeNote" Classes="rowDesc" TextWrapping="Wrap" IsVisible="False" />
             </StackPanel>
           </Border>
         </StackPanel>
@@ -202,6 +215,15 @@
               </Grid>
             </StackPanel>
           </Border>
+          <Border Classes="card">
+            <Grid ColumnDefinitions="*,Auto" MinHeight="56" Margin="20,10" ColumnSpacing="16">
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Classes="rowTitle" Text="{loc:Text settings.scriptPolicyTitle}" />
+                <TextBlock Classes="rowDesc" Text="{loc:Text settings.scriptPolicyDesc}" />
+              </StackPanel>
+              <ComboBox Name="ScriptPolicyBox" Grid.Column="1" Width="230" VerticalAlignment="Center" SelectedItem="{Binding ScriptErrorPolicy, Mode=TwoWay}" />
+            </Grid>
+          </Border>
         </StackPanel>
 
         <StackPanel Name="PageGrid" Classes="page" IsVisible="False">
@@ -214,6 +236,18 @@
               </StackPanel>
               <NumericUpDown Name="MaxRowsBox" Grid.Column="1" Width="180" VerticalAlignment="Center" Minimum="1000" Maximum="10000000" Increment="1000" FormatString="0" Value="{Binding MaxGridRows, Mode=TwoWay}" />
             </Grid>
+          </Border>
+        </StackPanel>
+
+        <StackPanel Name="PageKeymap" Classes="page" IsVisible="False">
+          <TextBlock Classes="pageTitle" Text="{loc:Text settings.keymap}" />
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <TextBox Name="KeymapFilter" PlaceholderText="{loc:Text keymap.filter}" TextChanged="OnKeymapFilterChanged" />
+            <Button Name="KeymapResetAll" Grid.Column="1" Content="{loc:Text keymap.resetAll}" Click="OnKeymapResetAll" />
+          </Grid>
+          <TextBlock Name="KeymapReservedNote" Classes="rowDesc" Foreground="{DynamicResource SquillDangerBrush}" IsVisible="False" Text="{loc:Text keymap.reserved}" />
+          <Border Classes="card">
+            <StackPanel Name="KeymapRows" Margin="20,10" />
           </Border>
         </StackPanel>
 

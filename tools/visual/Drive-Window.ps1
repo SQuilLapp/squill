@@ -237,7 +237,9 @@ switch ($Action) {
     'Hover' {
         $sx, $sy = Get-ScreenPoint
         Confirm-Foreground (Get-Target)
-        [void][SqDrv]::SetCursorPos($sx, $sy)
+        # SetCursorPos alone does not raise a pointer move in WinUI: finish with a real relative move.
+        [void][SqDrv]::SetCursorPos($sx - 3, $sy); Start-Sleep -Milliseconds 80
+        [SqDrv]::mouse_event(0x1, 3, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 80
         Write-Output "ok: hover $sx,$sy"
     }
     'Focus-Dialog' {

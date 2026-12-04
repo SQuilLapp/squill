@@ -36,7 +36,7 @@
 
 ## Not built
 - Home: projects, importing other tools' connections, the ephemeral DuckDB console, `.duckdb` / `.parquet`, driver count.
-- Compare: the data tab, cross-engine compare, "ignore whitespace and column order", rename detection.
+- Compare: cross-engine pairs other than SQLite to PostgreSQL (the first pair was added later by P21-67 ... P21-72: the review step, equivalent rows and a PostgreSQL script; see the phase 21 cards), "ignore whitespace and column order", rename detection.
 - Sessions: Oracle; the transactions per second tile when the engine counter is not cheap.
-- Privileges: the general, memberships and default privileges tabs, duplicate and delete role, effect on members, `ALTER DEFAULT PRIVILEGES`, MySQL, SQL Server, SQLite and Oracle.
+- Privileges: the default privileges tab, duplicate role, effect on members, `ALTER DEFAULT PRIVILEGES`, SQLite and Oracle (MySQL and SQL Server privileges and the user and role editor were added by P21-73 ... P21-77).
 - Import: database to database transfer, JSON / Parquet / Excel sources, value mapping, conflict handling, new table creation, pause.

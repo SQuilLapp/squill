@@ -12,6 +12,8 @@ Updates: nothing is checked until you choose a frequency (the first run asks onc
 
 The interface is French or English (Settings, applied after a restart; `SQUILL_LANGUAGE=fr|en|system` overrides it for one run). Phase 9 restyled both heads after the owner's mockups; per-screen status and known gaps are in [ADR 0006](docs/adr/0006-visual-conformance.md) and [docs/design/visual-spec.md](docs/design/visual-spec.md). No screenshots are included yet; capture them with the tools in [tools/visual](tools/visual/README.md).
 
+Custom themes: Settings, Appearance, `Custom theme` applies a preset (`accent-green`, `accent-orange`, ...) or a JSON file of the themes folder (`Open themes folder`, or `Import...`) over the light or dark theme, live, in both heads. A file lists colour tokens (`{"base":"dark","colors":{"accent":"#FF8800"}}`); an invalid file is reported, a low text contrast only warns.
+
 To add a UI string, add the same key to `UiTextCatalogFr` and `UiTextCatalogEn` (`src/Squill.Presentation/Localization`) and reference it with `{loc:Text}` / `Loc` or `UiText`; the Presentation tests fail on a missing key, an unused key or a hard-coded literal. Decisions: [ADR 0007](docs/adr/0007-localization.md).
 
 ## Supported databases
@@ -21,13 +23,32 @@ To add a UI string, add the same key to `UiTextCatalogFr` and `UiTextCatalogEn` 
 | SQLite | `Microsoft.Data.Sqlite` | compatible (publish and run); `e_sqlite3.dll` must ship next to the exe |
 | PostgreSQL | `Npgsql` (`NpgsqlSlimDataSourceBuilder`) | compatible (publish only, not run against a server) |
 | MySQL | `MySqlConnector` | compatible (publish only, not run against a server) |
+| MariaDB | `MySqlConnector` (same driver as MySQL) | compatible as MySQL; run against `mariadb:11.4` in the tests |
+| Oracle | `Oracle.ManagedDataAccess.Core` through `Squill.OracleBridge` | bridge process (the driver is not AOT compatible), .NET runtime required; run against `gvenzl/oracle-free:23-slim-faststart` in the tests |
+| Informix | own P/Invoke layer over IBM's `clidriver` (`db2cli64.dll`, DRDA listener) | compatible: published WinUI exe connects, queries and cancels against `icr.io/informix/informix-developer-database` (Informix 15.0.1); the app ships `clidriver/` (about 125 MB, Windows x64 only, IBM licence in `clidriver/license`), see [docs/poc/informix-driver.md](docs/poc/informix-driver.md) |
 | SQL Server | `Microsoft.Data.SqlClient` | compatible (publish and startup only); the package raises IL2104/IL3053 itself |
+
+TLS certificate files: the connection editor has an `Advanced TLS` section (under `Advanced`) with a CA file (PostgreSQL, MySQL, SQL Server), a client certificate and key (PostgreSQL, MySQL), the server name to check (PostgreSQL, SQL Server) and the key passphrase (PostgreSQL, kept in the OS secret store, never in the profile file).
+
+Proxy: the `SSH` tab of the connection editor has a `Proxy` section (SOCKS5 or HTTP CONNECT, host, port, optional user and password kept in the OS secret store, never in the profile file); the proxy resolves the database host, and with an SSH tunnel it carries the SSH connection. Not available for SQLite; no system proxy or PAC detection.
+
+Password source: the connection editor has a `Password source` box above the password: `Saved in the system keychain` (default), `Ask on connect` (a masked prompt at each connect; the password stays in memory for the session and is never written) or `From a command` (a command line run without a shell, for example `op read ...`, `vault kv get -field=password ...` or `pass show ...`; its output is the password, 10 s timeout). The first run of a new or changed command asks for confirmation showing the exact command line, and `Test command` runs it without showing its output. The command is stored in the profile file, the password never is.
 
 SSH tunnels (`SSH.NET`) are compatible under the same conditions (publish and startup only). The jump host key is checked against `known-hosts.json` (`IKnownHostsStore`): the first key is shown with its fingerprint and remembered on your yes, a changed key is refused ([ADR 0013](docs/adr/0013-ssh-host-keys.md)).
 
-Oracle exists only as a proof of concept through a separate bridge process ([docs/poc/oracle-bridge.md](docs/poc/oracle-bridge.md)). Informix, DB2, ClickHouse, Snowflake and BigQuery are not supported; they are future candidates carded (not scheduled) in phase 21 of [the task index](docs/tasks/README.md), Informix first with a driver proof of concept. Phase 11 ran the four engines against real servers (Testcontainers). The feature-by-engine support matrix, what is not supported (MariaDB, Azure SQL, sequences, user-defined types, ...) and the manual window checks still pending are in [ADR 0008](docs/adr/0008-engine-parity.md). Tests and how to run them: [docs/testing.md](docs/testing.md).
+Oracle runs through a separate bridge process that hosts the driver ([docs/poc/oracle-bridge.md](docs/poc/oracle-bridge.md)); the published app ships it in `oracle-bridge/` and needs the .NET runtime on the machine. Informix needs a DRDA listener on the server (port 9089 in the developer image) and runs on Windows x64 only for now; the IBM driver is redistributed under IBM's terms (`clidriver/license`). DB2, ClickHouse, Snowflake and BigQuery are not supported; they are future candidates carded (not scheduled) in phase 21 of [the task index](docs/tasks/README.md). Phase 11 ran the four engines against real servers (Testcontainers). The feature-by-engine support matrix, what is not supported (Azure SQL, sequences, user-defined types, ...) and the manual window checks still pending are in [ADR 0008](docs/adr/0008-engine-parity.md). Tests and how to run them: [docs/testing.md](docs/testing.md).
 
 SQL completion (phase 14): after `JOIN` the popup offers each table with its alias and the `ON` condition built from the foreign keys, inserts schema-qualified names where needed, follows the keyword-case setting, and has statement snippets (`sel`, `ins`, `upd`, `del`, `cte`, `crt`). Decisions and limits: [ADR 0011](docs/adr/0011-sql-completion.md).
+
+Go to definition and find usages (query tab, both heads): `F12` (or `Ctrl+click`) moves the caret to the declaration of the alias, CTE or column under it, or selects the table in the explorer; `Ctrl+Shift+B` opens the table in the designer; `Shift+F12` or `Alt+F7` highlights every usage in the editor and lists them in a message result; `Esc` clears the highlights. The same actions are in the command palette.
+
+Query parameters (both heads): `:name`, `@name` and `$name` are bound values, `${name}` is a text variable inserted as typed (not quoted; a value with `;` or a line break is refused). The panel under the editor asks the values before the run, shows a `text` badge on variables and a type hint (text, number, date, bool) on parameters that only checks the input; the last values are kept for the connection, shared by its tabs, until it is closed.
+
+Rename a table or column (both heads): `Rename...` on a table or column in the explorer, `Shift+F6` in the query tab (name under the caret) or in the table designer (selected column). A dialog shows the DDL and, for each open query tab and saved snippet, the lines before and after; `Enter` in the name box only refreshes the preview, `Rename` applies it (production confirmation included) and the tabs are edited as one undo step.
+
+Keyboard shortcuts (both heads): `Settings` > `Keyboard shortcuts` lists every action with its key (`Cmd` instead of `Ctrl` on macOS). Click a key and press the new one (`Esc` cancels); an action that shares its key with another one of the same view shows `Also used by: ...`, and `Reset` or `Reset all` restores the defaults. `Enter`, `Esc`, `Ctrl+C` and `Ctrl+V` cannot be assigned, and AltGr characters are never shortcuts. The overrides are stored in `keymap.json` in the data folder; menus, chips, tooltips and the command palette show the current keys.
+
+Running a script (both heads): `Ctrl+Shift+Enter` or the `Script` button runs every statement and shows a `Script report` result with one row per statement (status, line, first line, rows, time; a click selects the statement in the editor, failed rows are red with the error and its position). The chevron of the button sets what happens after a failed statement for this tab: `Stop`, `Continue` or `Ask` (`Enter` in the question stops); the default is in `Settings`.
 
 ## Execution plan
 
@@ -38,9 +59,10 @@ SQL completion (phase 14): after `JOIN` the popup offers each table with its ali
 | SQLite | yes (structure only) | no | none: nothing is invented |
 | PostgreSQL | yes | yes, `BEGIN READ ONLY` then rollback | cost, estimate, timing, buffers |
 | MySQL 8.x | yes | yes (`EXPLAIN ANALYZE`, no wrapper) | cost and estimate (estimated), timing (actual) |
+| MariaDB 11.x | yes | yes (`ANALYZE FORMAT=JSON`, no wrapper) | cost and estimate (estimated), timing (actual) |
 | SQL Server | yes (not with bound parameters) | yes, rolled-back transaction | cost, estimate, timing, missing index |
 
-MariaDB and Oracle are not supported for plans, and plan comparison and export do not exist. See [ADR 0010](docs/adr/0010-execution-plan.md) for the design and known limits; the screens still need the owner's checks of [docs/verification/plan.md](docs/verification/plan.md).
+Oracle gives estimated plans (`EXPLAIN PLAN`) and actual plans (`V$SQL_PLAN_STATISTICS_ALL`, needs `SELECT_CATALOG_ROLE`); plan comparison and export do not exist. See [ADR 0010](docs/adr/0010-execution-plan.md) for the design and known limits; the screens still need the owner's checks of [docs/verification/plan.md](docs/verification/plan.md).
 
 ## Transactions and production confirmation
 
@@ -52,8 +74,9 @@ The query toolbar has an `Auto-commit | Manuel` toggle. In `Manuel` the first st
 | PostgreSQL | yes (an error puts the transaction in the `Failed` state until `Annuler`) | transactional | yes |
 | MySQL 8.x | yes | **commits implicitly**: the app asks first | yes |
 | SQL Server | yes | transactional | yes |
+| Oracle | yes | **commits implicitly**: the app asks first | no |
 
-Oracle keeps auto-commit. See [ADR 0012](docs/adr/0012-transactions-and-production-confirmation.md) for the design and known limits; the windows still need the owner's checks of [docs/verification/transactions.md](docs/verification/transactions.md).
+Oracle has manual transactions and commits implicitly on DDL. See [ADR 0012](docs/adr/0012-transactions-and-production-confirmation.md) for the design and known limits; the windows still need the owner's checks of [docs/verification/transactions.md](docs/verification/transactions.md).
 
 ## Auto-refresh of a query tab
 
@@ -78,15 +101,41 @@ See [ADR 0004](docs/adr/0004-schema-designer.md) for the design and what is not 
 
 Results of a plain `SELECT` over one table can be edited in the grid: change cells, add rows, delete rows, then commit or discard. The primary key must be selected; otherwise the result is read-only and the panel says why (join, view, `DISTINCT` / `GROUP BY` / `WITH`, no primary key, key column not selected). The generated `INSERT`, `UPDATE` and `DELETE` statements can be previewed before they run, and all changes are applied in one transaction (MySQL / MariaDB engines without transactions excepted).
 
+- **Result header.** Two rows above the grid (both heads): the view row (result tabs with their row count, `Grid | Chart`, search, `Export`) and the edit row (editable or read-only with its reason, labelled `Add row`, `Delete` and `Revert` buttons, the pending changes count). On a narrow window the labels fold to icons in a fixed order, then `Export`, `Delete` and `Revert` move into a `...` menu; no label ever wraps onto a second line.
 - The cell editor follows the column type, with true / false / NULL and date pickers and a `DEFAULT` choice; a long or JSON value opens a preview pane on the right. The explorer shows only what you choose: a DataGrip-style popup, opened from the `n of m` badge on connection, database and schema rows, checks databases, schemas and tables and accepts wildcard patterns (saved per connection through `ITableFilterStore`).
+- A binary value (`BLOB`, `bytea`, `varbinary`) in the preview pane opens as a hex dump, or as the picture itself when it is a PNG, JPEG, GIF, BMP or WebP (`Hex | Image` switch, `1:1` for the real size, a picture that cannot be decoded falls back to the dump). `Save to file...` writes the bytes to a file, and `Load from file...` replaces the cell value from a file (edit rules and the 100 MB limit apply).
+- **Charts.** The `Grid | Chart` switch in the result header (both heads) turns the loaded rows of a result into a bar, line, area, scatter or pie chart: pick the X column, tick one or more numeric Y columns and an aggregation (sum, count, average, minimum, maximum), hover a mark for its value, and use `Export SVG` or `Export CSV`. Very large results are thinned to keep the chart fast, and a notice says so. Settings are kept in memory for the open result only.
+- **Column statistics.** The `Statistics` section of the column menu (both heads) shows rows, nulls, distinct values, min, max, mean, median, standard deviation or the text length range, and a histogram, always "over N loaded rows"; `Compute on server` runs one read-only aggregate query (count, distinct, min, max, average) on the source table when the result comes from a single table.
+- A GeoJSON or WKT value in the preview pane can be drawn with the `Map` switch (both heads): polygons with holes, lines and points on a pannable canvas (wheel zoom, drag, `Fit`), a scale bar when the coordinates are longitude / latitude, and a click on an item lists its properties. `View as map` in a column menu draws every loaded value of the column over the grid. A PostGIS `geometry` column is not readable as such: select `ST_AsGeoJSON(column)`.
+- A JSON value in the preview pane opens as a tree (`Text | Tree` switch, both heads): keys and values coloured by kind, 500 children at a time with a `Show 500 more` row, a search over keys and values of the whole document (`Enter` / `Shift+Enter` for the next / previous match, capped at 1,000), `Right` / `Left` / `Enter` to open and close nodes and a right-click menu to copy a value, its path (`$.features[3].id`) or the subtree as JSON. A value above 50 MB stays in the text view.
 - Updates and deletes match the primary key only: if someone else changed other columns of the row meanwhile, your commit overwrites them (last write wins). A row deleted by someone else makes the commit fail and roll back.
+- Right-click in the grid for `Copy` (tab-separated) and `Copy as`: CSV, JSON, Markdown, SQL `INSERT` / `UPDATE` / `DELETE` (the last two need a result from one table with a primary key) and a SQL `IN` list; `Ctrl+Shift+C` repeats the last format. In the explorer, `Script as` on a table gives `CREATE TABLE`, `SELECT`, `INSERT`, `UPDATE` and `DELETE` templates in a new query tab.
+- A column that is a foreign key shows a key glyph in its header. A cell whose key can be followed shows a small arrow at its right edge on the hovered row and on the active cell: click it to open the referenced row (a short menu when the column belongs to several keys); `Ctrl+B` does the same from the keyboard. The same action, or `Go to referenced row` in the right-click menu, opens the row it points to in a new query tab; `Referencing rows` lists the rows of other tables that point to the row. Both need a result from one table, and a `NULL` key cannot be followed.
 - The DML tests for PostgreSQL, MySQL / MariaDB and SQL Server need Docker and have never been run, and the edit flow was not driven by hand in either head.
 
 See [ADR 0005](docs/adr/0005-grid-editing.md) for the design and what is not covered.
 
+## Script files
+
+`Ctrl+O` opens a `.sql` file in a query tab on the active connection; `Ctrl+S` saves it (a scratch tab asks for a path), `Ctrl+Shift+S` saves under another name. The tab is named after the file and shows a dot while it holds unsaved changes. Files are read with byte order mark detection (UTF-8 by default) and written as UTF-8 without a mark, keeping the file's line endings. A file changed on disk reloads silently while the tab is clean; with unsaved edits a banner offers `Reload` or `Keep mine`. Closing the tab or the application asks `Save`, `Don't save` or `Cancel`. The File menu lists the last 20 files (`recent-files.json` in the data folder).
+
+The `Files` panel on the left rail lists script folders you add (`Documents/SQuilL scripts` the first time), with favorites on top, a filter box and a context menu: open, new file or folder, rename, delete (to the recycle bin), reveal, add to favorites. `F11` toggles a bookmark on the caret line (a tint and a bar in the gutter), `Shift+F11` lists the bookmarks; bookmarks of a file tab are kept in `bookmarks.json`.
+
+Local history: each save of a file tab, and every 5 minutes each tab with unsaved changes or a scratch tab with text, keeps a version under `local-history/` in the data folder (same text kept once, 30 days, at most 200 MB). The palette action `Local history...` lists the versions (time, size, first line that differs from the current text); choosing one opens a diff tab with a `Restore this version` button, which replaces the editor text (the text it replaces is kept as a version first). Scratch tabs are not reopened at startup.
+
+The right `Properties` panel (columns and indexes of the selected table or view) can be closed with the button in its header or `Ctrl+Alt+P` (both heads): it folds into a narrow rail on the right edge, and the table button of that rail opens it again. The choice is kept between runs.
+
+When a script folder is inside a Git working tree and `git` is on `PATH`, rows show a status letter (`M` modified, `A` added, `D` deleted, `?` untracked), `Compare with HEAD` opens a read-only diff tab (lines start with `-`, `+` or a space) and `Commit...` opens a dialog with the changed files and a message (`Ctrl+Enter` commits). Nothing else of Git is built; your Git configuration, signing and hooks apply.
+
+## Backup and restore
+
+Right-click a database, a schema or a table in the explorer: `Export DDL...` writes the `CREATE` statements, `Dump...` adds the data (generated SQL, always available, portable within one engine) or uses the engine's own tool (`pg_dump`, `mysqldump`) when it is on `PATH`; SQLite copies the file with `VACUUM INTO`, SQL Server runs `BACKUP DATABASE` (the file is on the server). `Restore...` opens a SQL file in a query tab (the script runner and the production confirmation apply) or runs `pg_restore`, `psql`, `mysql` or `RESTORE DATABASE`. The password goes to the tool through its environment only.
+
+Right-click a table in the explorer and choose `Generate test data...`: set the number of rows (up to 1,000,000) and a seed, pick a generator per column (automatic from the type and the name: names, e-mails, cities, dates, numbers in range, UUIDs, JSON...), the share of NULLs, see the first 10 rows, then `Generate`. Rows go through the import runner (batches, one transaction, rejected rows, production confirmation); identity and generated columns are skipped and foreign keys reuse existing parent keys.
+
 ## Home, compare, sessions, privileges and import
 
-A home page with the recent connections, a structure compare of two databases of the same dialect with an editable migration script, a sessions and locks monitor (PostgreSQL, MySQL, SQL Server), a roles and privileges matrix (PostgreSQL) and a CSV import wizard into an existing table. Every write goes through the statement runner and the production confirmation. Decisions, limits and what is not built: [ADR 0015](docs/adr/0015-remaining-mockups.md); owner checklist: [docs/verification/new-screens.md](docs/verification/new-screens.md).
+A home page with the recent connections, a structure compare of two databases of the same dialect, or of a SQLite source with a PostgreSQL target (a type mapping review, equivalent columns shown as such, a PostgreSQL migration script), with an editable migration script, a data compare of one table between two connections (differing rows side by side, a sync script you can save or run on the target), a sessions and locks monitor (PostgreSQL, MySQL, SQL Server), a roles and privileges matrix (PostgreSQL, MySQL, SQL Server) with a user and role editor (create, alter and drop users and roles, passwords, memberships; every change is a script you review first) and a CSV import wizard into an existing table. Every write goes through the statement runner and the production confirmation. Decisions, limits and what is not built: [ADR 0015](docs/adr/0015-remaining-mockups.md); owner checklist: [docs/verification/new-screens.md](docs/verification/new-screens.md).
 
 ## Build and test
 

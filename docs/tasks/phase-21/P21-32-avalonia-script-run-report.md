@@ -1,6 +1,6 @@
 # P21-32 - Avalonia: the script report result and the error policy menu
 
-Status: todo
+Status: done
 Depends on: P21-30, P21-31
 
 ## Goal
@@ -15,8 +15,8 @@ Exists today: `QueryTabView.axaml` (`ScriptButton`), `AutoRefreshMenu.cs` (Avalo
 - WinUI.
 
 ## Tasks
-- [ ] Headless tests; publish and drive (recipe 3).
-- [ ] README line (query tab section), `CHANGELOG.md` line.
+- [x] Headless tests; publish and drive (recipe 3).
+- [x] README line (query tab section), `CHANGELOG.md` line.
 
 ## Acceptance criteria
 - Recipe 2 and 3 acceptance (Avalonia).

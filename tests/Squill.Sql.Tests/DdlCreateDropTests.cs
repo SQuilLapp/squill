@@ -85,14 +85,14 @@ public sealed class DdlCreateDropTests
     [InlineData(DatabaseDialect.PostgreSql, "CREATE INDEX \"ix\" ON \"s\".\"t\" (\"a\")")]
     [InlineData(DatabaseDialect.SqlServer, "CREATE INDEX [ix] ON [s].[t] ([a])")]
     [InlineData(DatabaseDialect.MySql, "CREATE INDEX `ix` ON `s`.`t` (`a`)")]
-    [InlineData(DatabaseDialect.Sqlite, "CREATE INDEX \"s\".\"ix\" ON \"s\".\"t\" (\"a\")")]
+    [InlineData(DatabaseDialect.Sqlite, "CREATE INDEX \"s\".\"ix\" ON \"t\" (\"a\")")]
     public void CreateTable_IndexOnSchemaTable_QualifiesNameByDialect(DatabaseDialect d, string expected) =>
         Assert.Equal(expected, Create(d, Table("s", [Col("a", "int")], indexes: [new IndexDesign(null, "ix", false, ["a"])]))[1]);
 
     [Fact]
     public void CreateTable_SqliteMainSchema_LeavesIndexNameUnqualified() =>
         Assert.Equal(
-            "CREATE INDEX \"ix\" ON \"main\".\"t\" (\"a\")",
+            "CREATE INDEX \"ix\" ON \"t\" (\"a\")",
             Create(DatabaseDialect.Sqlite, Table("main", [Col("a", "int")], indexes: [new IndexDesign(null, "ix", false, ["a"])]))[1]);
 
     [Fact]
@@ -136,6 +136,7 @@ public sealed class DdlCreateDropTests
     [InlineData(DatabaseDialect.SqlServer, true)]
     [InlineData(DatabaseDialect.Sqlite, true)]
     [InlineData(DatabaseDialect.MySql, false)]
+    [InlineData(DatabaseDialect.Oracle, false)]
     public void UsesTransactionalDdl_ByDialect(DatabaseDialect d, bool expected) =>
         Assert.Equal(expected, DdlGenerators.UsesTransactionalDdl(d));
 }

@@ -82,6 +82,19 @@ public sealed class PaletteActionRegistryTests
     }
 
     [Fact]
+    public async Task Search_WithAShortcutLookup_ShowsTheKeymapShortcut()
+    {
+        using var _ = UiText.Override(UiLanguage.English);
+        var host = new PanelsHost();
+        await host.ConnectAsync();
+        var registry = PaletteActionRegistry.ForWorkspace(host.Workspace);
+        registry.ShortcutOf = id => id == "workspace.newTab" ? "Ctrl+Alt+N" : null;
+
+        Assert.Equal("Ctrl+Alt+N", Find(registry, "", "New query tab").Shortcut);
+        Assert.Equal("Ctrl+W", Find(registry, "", "Close tab").Shortcut);
+    }
+
+    [Fact]
     public async Task Run_DisabledItem_DoesNothing()
     {
         using var _ = UiText.Override(UiLanguage.English);

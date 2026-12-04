@@ -72,6 +72,9 @@ public static class CoreMessageCodes
     /// <summary>The <c>design.indexNeedsLength</c> message.</summary>
     public const string DesignIndexNeedsLength = "design.indexNeedsLength";
 
+    /// <summary>The <c>design.oracleForeignKeyAction</c> message.</summary>
+    public const string DesignOracleForeignKeyAction = "design.oracleForeignKeyAction";
+
     /// <summary>The <c>design.schemaMove</c> message.</summary>
     public const string DesignSchemaMove = "design.schemaMove";
 
@@ -111,6 +114,24 @@ public static class CoreMessageCodes
     /// <summary>The <c>connection.commandTimeoutRange</c> message.</summary>
     public const string ConnectionCommandTimeoutRange = "connection.commandTimeoutRange";
 
+    /// <summary>The <c>connection.tlsFileMissing</c> message.</summary>
+    public const string ConnectionTlsFileMissing = "connection.tlsFileMissing";
+
+    /// <summary>The <c>connection.tlsKeyWithoutCertificate</c> message.</summary>
+    public const string ConnectionTlsKeyWithoutCertificate = "connection.tlsKeyWithoutCertificate";
+
+    /// <summary>The <c>crossengine.loss.lengthUnknown</c> message.</summary>
+    public const string CrossEngineLossLengthUnknown = "crossengine.loss.lengthUnknown";
+
+    /// <summary>The <c>crossengine.loss.precisionUnknown</c> message.</summary>
+    public const string CrossEngineLossPrecisionUnknown = "crossengine.loss.precisionUnknown";
+
+    /// <summary>The <c>crossengine.loss.affinityGuess</c> message.</summary>
+    public const string CrossEngineLossAffinityGuess = "crossengine.loss.affinityGuess";
+
+    /// <summary>The <c>crossengine.loss.noEquivalent</c> message.</summary>
+    public const string CrossEngineLossNoEquivalent = "crossengine.loss.noEquivalent";
+
     /// <summary>Every code of this class.</summary>
     public static readonly IReadOnlyList<string> All =
     [
@@ -137,6 +158,7 @@ public static class CoreMessageCodes
         DesignForeignKeyColumnCount,
         DesignForeignKeyNoTable,
         DesignIndexNeedsLength,
+        DesignOracleForeignKeyAction,
         DesignSchemaMove,
         DesignSqliteSchema,
         DesignDropColumnDataLoss,
@@ -150,5 +172,11 @@ public static class CoreMessageCodes
         EditDuplicateKey,
         ConnectionConnectTimeoutRange,
         ConnectionCommandTimeoutRange,
+        ConnectionTlsFileMissing,
+        ConnectionTlsKeyWithoutCertificate,
+        CrossEngineLossLengthUnknown,
+        CrossEngineLossPrecisionUnknown,
+        CrossEngineLossAffinityGuess,
+        CrossEngineLossNoEquivalent,
     ];
 }

@@ -13,8 +13,8 @@ using Squill.Sql.Transactions;
 namespace Squill.Presentation.Security;
 
 /// <summary>
-/// The security tab of one PostgreSQL connection: the roles, the privilege matrix of the selected role, the generated GRANT / REVOKE
-/// script and its application. Everything is read-only until <see cref="ApplyCommand"/>, which always asks the production
+/// The security tab of one connection (PostgreSQL, MySQL, SQL Server): the roles, the privilege matrix of the selected role, the user and role
+/// editor, the generated GRANT / REVOKE and user / role script and its application. Everything is read-only until <see cref="ApplyCommand"/>, which always asks the production
 /// confirmation on a production connection.
 /// </summary>
 public sealed partial class SecurityViewModel : ViewModelBase, IDisposable
@@ -28,6 +28,7 @@ public sealed partial class SecurityViewModel : ViewModelBase, IDisposable
     private readonly IDialogService _dialogs;
     private IReadOnlyList<RoleInfo> _roles = [];
     private PrivilegeChangeSet _changes = new("");
+    private readonly List<RoleChange> _roleChanges = [];
     private CancellationTokenSource? _loadCts;
     private int _sequence;
     private bool _disposed;
@@ -101,6 +102,12 @@ public sealed partial class SecurityViewModel : ViewModelBase, IDisposable
     public partial string RoleFilter { get; set; } = "";
 
     partial void OnRoleFilterChanged(string value) => RebuildRoleLists();
+
+    partial void OnSelectedRoleChanged(RoleInfo? value)
+    {
+        EditRoleCommand.NotifyCanExecuteChanged();
+        DropRoleCommand.NotifyCanExecuteChanged();
+    }
 
     /// <summary>Gets the role whose privileges are shown.</summary>
     [ObservableProperty]
@@ -224,6 +231,16 @@ public sealed partial class SecurityViewModel : ViewModelBase, IDisposable
         CopyScriptCommand.NotifyCanExecuteChanged();
     }
 
+    /// <summary>Tells whether the engine has this privilege to grant: <c>TRUNCATE</c> is not one on MySQL and SQL Server, <c>TRIGGER</c> is not one on SQL Server.</summary>
+    /// <param name="kind">The privilege.</param>
+    /// <returns><see langword="false"/> when a toggle on it would not produce a statement.</returns>
+    public bool IsGrantable(PrivilegeKind kind) => kind switch
+    {
+        PrivilegeKind.Truncate => _profile.Dialect == DatabaseDialect.PostgreSql,
+        PrivilegeKind.Trigger => _profile.Dialect != DatabaseDialect.SqlServer,
+        _ => true,
+    };
+
     /// <summary>Toggles one cell of the matrix; the head calls it on a click or <c>Espace</c>.</summary>
     /// <param name="row">Index into <see cref="Rows"/>.</param>
     /// <param name="column">Index of the privilege, in <see cref="PrivilegeKind"/> order.</param>
@@ -234,6 +251,8 @@ public sealed partial class SecurityViewModel : ViewModelBase, IDisposable
             return null;
         var item = Rows[row];
         var kind = item.Cells[column].Kind;
+        if (!IsGrantable(kind))
+            return null;
         var result = _changes.Toggle(item.Privileges.Key, kind, item.Privileges.StateOf(kind)); // inherited stays inert, shown or not
         if (result != ToggleResult.InheritedCannotRevoke)
             ChangesChanged();
@@ -246,20 +265,28 @@ public sealed partial class SecurityViewModel : ViewModelBase, IDisposable
     {
         if (SelectedRole is null || row < 0 || row >= Rows.Count)
             return;
-        _changes.ToggleRow(Rows[row].Privileges.Key, Rows[row].Privileges.States);
+        _changes.ToggleRow(Rows[row].Privileges.Key, Rows[row].Privileges.States, Enum.GetValues<PrivilegeKind>().Where(IsGrantable));
         ChangesChanged();
     }
 
     // ---- pending changes and script ---------------------------------------------------------------------------------
 
     /// <summary>Gets the number of pending changes.</summary>
-    public int ChangeCount => _changes.Count;
+    public int ChangeCount => _changes.Count + _roleChanges.Count;
 
     /// <summary>Gets the counter of the script panel and the status bar, <c>2 changements</c>.</summary>
     public string ChangesText => UiText.Format(ChangeCount == 1 ? "security.changes.one" : "security.changes.other", ChangeCount);
 
-    /// <summary>Gets the generated GRANT / REVOKE script; empty without pending changes.</summary>
-    public string ScriptText => SelectedRole is { } r ? PostgresPrivilegeScript.Build(r.Name, _changes, _profile.Name).Text : "";
+    /// <summary>Gets the generated script, passwords masked (this is also the text the history keeps); empty without pending changes.</summary>
+    public string ScriptText => string.Join(System.Environment.NewLine, new[] { RoleScript.Build(_profile.Dialect, _roleChanges).Text, PrivilegeScript().Text }.Where(t => t.Length > 0));
+
+    // The key the readers and the GRANT builders know a role by: MySQL `name@host` when the host is not `%`.
+    private static string RoleKey(RoleInfo role) => role.Host is { } host && host != "%" ? $"{role.Name}@{host}" : role.Name;
+
+    private PrivilegeScript PrivilegeScript() =>
+        SelectedRole is not { } r || _changes.Count == 0 ? new PrivilegeScript(string.Empty, [])
+        : _profile.Dialect == DatabaseDialect.PostgreSql ? PostgresPrivilegeScript.Build(r.Name, _changes, _profile.Name)
+        : PrivilegeScripts.Build(_profile.Dialect, RoleKey(r), _changes, _profile.Name);
 
     /// <summary>Gets the status bar text.</summary>
     public string StatusText => ChangeCount > 0
@@ -271,6 +298,47 @@ public sealed partial class SecurityViewModel : ViewModelBase, IDisposable
 
     private bool HasChanges() => ChangeCount > 0;
 
+    // ---- user and role editing --------------------------------------------------------------------------------------
+
+    /// <summary>Gets the open user / role editor, or <see langword="null"/> when none is; the head shows it while set.</summary>
+    [ObservableProperty]
+    public partial RoleEditorViewModel? Editor { get; private set; }
+
+    /// <summary>Gets the names of every role, as the editor lists them for a membership (MySQL <c>name@host</c> when the host is not <c>%</c>).</summary>
+    public IReadOnlyList<string> RoleNames => [.. _roles.Select(RoleKey)];
+
+    private void OpenEditor(RoleInfo? existing, bool canLogin) =>
+        Editor = new RoleEditorViewModel(_profile.Dialect, existing, canLogin, changes =>
+        {
+            _roleChanges.AddRange(changes);
+            Editor = null;
+            ChangesChanged();
+        }, () => Editor = null);
+
+    /// <summary>Opens the editor on a new user (a role that logs in).</summary>
+    [RelayCommand]
+    private void NewUser() => OpenEditor(null, canLogin: true);
+
+    /// <summary>Opens the editor on a new group role.</summary>
+    [RelayCommand]
+    private void NewRole() => OpenEditor(null, canLogin: false);
+
+    private bool HasRole() => SelectedRole is not null;
+
+    /// <summary>Opens the editor on the selected role.</summary>
+    [RelayCommand(CanExecute = nameof(HasRole))]
+    private void EditRole() => OpenEditor(SelectedRole, SelectedRole?.CanLogin ?? false);
+
+    /// <summary>Adds the drop of the selected role to the pending script; the engine refuses it when the role still owns objects.</summary>
+    [RelayCommand(CanExecute = nameof(HasRole))]
+    private void DropRole()
+    {
+        if (SelectedRole is not { } role)
+            return;
+        _roleChanges.Add(new RoleChange(RoleChangeKind.Drop, role.Name) { CanLogin = role.CanLogin, Host = role.Host });
+        ChangesChanged();
+    }
+
     /// <summary>Puts the generated script on the clipboard.</summary>
     [RelayCommand(CanExecute = nameof(HasChanges))]
     private void CopyScript() => CopyRequested?.Invoke(ScriptText);
@@ -280,6 +348,7 @@ public sealed partial class SecurityViewModel : ViewModelBase, IDisposable
     private void DiscardChanges()
     {
         _changes.Clear();
+        _roleChanges.Clear();
         ChangesChanged();
     }
 
@@ -349,9 +418,9 @@ public sealed partial class SecurityViewModel : ViewModelBase, IDisposable
 
     private async ValueTask<bool> ConfirmDiscardAsync()
     {
-        if (ChangeCount == 0)
+        if (_changes.Count == 0)
             return true;
-        return await _dialogs.ConfirmAsync(UiText.Get("security.pending.title"), UiText.Format("security.pending.message", ChangeCount));
+        return await _dialogs.ConfirmAsync(UiText.Get("security.pending.title"), UiText.Format("security.pending.message", _changes.Count));
     }
 
     private async Task ReloadPrivilegesAsync()
@@ -361,7 +430,7 @@ public sealed partial class SecurityViewModel : ViewModelBase, IDisposable
         {
             IReadOnlyList<ObjectPrivileges> privileges = [];
             if (SelectedRole is { } role && SelectedSchemas.Count > 0)
-                privileges = await _reader.ReadPrivilegesAsync(role.Name, SelectedSchemas, token);
+                privileges = await _reader.ReadPrivilegesAsync(RoleKey(role), SelectedSchemas, token);
             if (id != _sequence)
                 return; // a newer selection superseded this read
             _privileges = privileges;
@@ -404,18 +473,33 @@ public sealed partial class SecurityViewModel : ViewModelBase, IDisposable
     [RelayCommand(CanExecute = nameof(HasChanges))]
     private async Task ApplyAsync()
     {
-        if (SelectedRole is not { } role || _changes.Count == 0)
+        if (ChangeCount == 0)
             return;
-        var script = PostgresPrivilegeScript.Build(role.Name, _changes, _profile.Name);
-        if (_profile.Environment == ConnectionEnvironment.Production && !await ConfirmProductionAsync(script))
+        // (executed text, text shown and recorded): they differ only by the password literals, which never leave the executed text.
+        var statements = new List<(string Run, string Shown)>();
+        foreach (var change in _roleChanges)
+        {
+            var run = Lines(RoleScript.BuildExecutable(_profile.Dialect, [change]).Text);
+            var shown = Lines(RoleScript.Build(_profile.Dialect, [change]).Text);
+            if (run.Length != shown.Length)
+            {
+                await _dialogs.ShowErrorAsync(UiText.Get("security.apply.error"), UiText.Get("security.editor.passwordLine"));
+                return;
+            }
+
+            statements.AddRange(run.Zip(shown));
+        }
+
+        statements.AddRange(PrivilegeScript().Statements.Select(x => (x, x)));
+        if (_profile.Environment == ConnectionEnvironment.Production && !await ConfirmProductionAsync([.. statements.Select(x => x.Shown)]))
             return;
         StatementScope? scope = null;
         using var operation = _transaction?.BeginOperation();
         try
         {
             scope = await SqlRunner.BeginScopeAsync(_connection, _profile.Dialect, _transaction, Title, CancellationToken.None);
-            foreach (var statement in script.Statements)
-                scope.Observe(statement, await SqlRunner.ExecuteAsync(_connection, statement, [], CancellationToken.None));
+            foreach (var (run, shown) in statements)
+                scope.Observe(shown, await SqlRunner.ExecuteAsync(_connection, run, [], CancellationToken.None));
             await scope.CompleteAsync(CancellationToken.None);
         }
         catch (Exception ex)
@@ -428,18 +512,44 @@ public sealed partial class SecurityViewModel : ViewModelBase, IDisposable
         }
 
         _changes.Clear();
+        var hadRoleChanges = _roleChanges.Count > 0;
+        _roleChanges.Clear();
+        if (hadRoleChanges)
+            await ReloadRolesAsync();
         await ReloadPrivilegesAsync();
     }
 
-    private async Task<bool> ConfirmProductionAsync(PrivilegeScript script)
+    private static string[] Lines(string text) => text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+
+    // Re-reads the role lists after a user / role change; the selection follows the role if it still exists.
+    private async Task ReloadRolesAsync()
     {
-        var listed = script.Statements.Take(Listed).Select(s => new ConfirmedStatement(s, null, StatementKind.Other)).ToList();
-        if (script.Statements.Count > Listed)
-            listed.Add(new ConfirmedStatement(UiText.Format("prod.more", script.Statements.Count - Listed), null, StatementKind.Empty));
+        try
+        {
+            _roles = await _reader.ReadRolesAsync(CancellationToken.None);
+            var current = SelectedRole;
+            SelectedRole = current is null ? null : _roles.FirstOrDefault(r => r.Name == current.Name && r.Host == current.Host);
+            _changes = new PrivilegeChangeSet(SelectedRole?.Name ?? "");
+            OnPropertyChanged(nameof(RoleBadges));
+            OnPropertyChanged(nameof(RoleSubtitleText));
+            RebuildRoleLists();
+        }
+        catch (Exception ex)
+        {
+            Error = ex.Message;
+        }
+    }
+
+    private async Task<bool> ConfirmProductionAsync(IReadOnlyList<string> statements)
+    {
+        var listed = statements.Take(Listed).Select(s => new ConfirmedStatement(s, null, StatementKind.Other)).ToList();
+        if (statements.Count > Listed)
+            listed.Add(new ConfirmedStatement(UiText.Format("prod.more", statements.Count - Listed), null, StatementKind.Empty));
+        var role = SelectedRole?.Name ?? _roleChanges.FirstOrDefault()?.Name ?? "";
         var request = new ProductionConfirmationRequest(
             ConfirmationKind.SchemaChange, _profile.Name, _profile.Database ?? "", listed, null,
             ProductionGuard.RequiredText(_profile), false, false,
-            UiText.Get("security.confirm.title"), UiText.Format("security.confirm.message", SelectedRole?.Name ?? ""), UiText.Get("security.confirm.button"));
+            UiText.Get("security.confirm.title"), UiText.Format("security.confirm.message", role), UiText.Get("security.confirm.button"));
         return (await _dialogs.ConfirmProductionAsync(request)).Confirmed;
     }
 
