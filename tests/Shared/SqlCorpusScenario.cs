@@ -13,12 +13,16 @@ internal static class SqlCorpusScenario
     /// <param name="file">Corpus file prefix.</param>
     /// <param name="begin">Statement that opens a transaction.</param>
     /// <param name="rollback">Statement that rolls it back.</param>
+    /// <param name="skip">Optional filter for entries the engine variant under test does not support (for example MariaDB without the JSON arrow operators).</param>
     /// <returns>One line per rejected entry; empty when the server accepted everything.</returns>
-    public static async Task<List<string>> RunAsync(IDatabaseConnection connection, DatabaseDialect dialect, string file, string begin, string rollback)
+    public static async Task<List<string>> RunAsync(IDatabaseConnection connection, DatabaseDialect dialect, string file, string begin, string rollback, Func<CorpusEntry, bool>? skip = null)
     {
         var failures = new List<string>();
         foreach (var entry in SqlCorpus.Load(file, "valid"))
         {
+            if (skip?.Invoke(entry) == true)
+                continue;
+
             // Transaction control would nest inside the wrapping transaction: not executed.
             if (entry.Sql.StartsWith("begin", StringComparison.OrdinalIgnoreCase) || entry.Sql.StartsWith("start transaction", StringComparison.OrdinalIgnoreCase))
                 continue;
