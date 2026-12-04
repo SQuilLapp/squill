@@ -554,7 +554,7 @@ Depends on: <card ids, ranges allowed>
 | [P21-118](phase-21/P21-118-presentation-foreign-key-cell-button.md) | Presentation: which grid cells get a foreign key button, and what it opens | P21-41 | done |
 | [P21-119](phase-21/P21-119-winui-foreign-key-cell-button.md) | WinUI: a foreign key button inside the grid cell | P21-118 | done |
 | [P21-121](phase-21/P21-121-typed-foreign-key-follow-values.md) | Typed values for follow-a-foreign-key navigation (`integer = text` on PostgreSQL) | P21-41 | done |
-| [P21-122](phase-21/P21-122-editor-input-after-following-a-key.md) | Query tab editor stops accepting typed text after following a foreign key and coming back (investigation) | P21-119, P21-121 | todo |
+| [P21-122](phase-21/P21-122-editor-input-after-following-a-key.md) | Query tab editor stops accepting typed text after following a foreign key and coming back (investigation) | P21-119, P21-121 | done |
 | [P21-120](phase-21/P21-120-avalonia-foreign-key-cell-button.md) | Avalonia: a foreign key button inside the grid cell | P21-118, P21-119 | todo |
 
 ### Phase 9 - Visual conformance

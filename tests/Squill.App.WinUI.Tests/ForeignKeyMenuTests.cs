@@ -17,6 +17,19 @@ public class ForeignKeyMenuTests
     }
 
     [Fact]
+    public void Show_keeps_the_editor_in_place_when_the_same_tab_is_shown_again()
+    {
+        // P21-122: the workspace shows the source tab again when a tab is added; re-parenting its editor left LoomEditor without
+        // a renderer, so a click in the editor never took the focus.
+        var view = Read("QueryTabView.cs");
+        var start = view.IndexOf("public void Show(QueryTabViewModel? tab)", StringComparison.Ordinal);
+        Assert.True(start >= 0);
+        var body = view[start..(start + 2500)];
+        Assert.Contains("if (!ReferenceEquals(_editorHost.Child, editorControl))", body);
+        Assert.Contains("_editorHost.Child ??= editorControl;", body);
+    }
+
+    [Fact]
     public void Grid_canvas_draws_the_key_glyph_and_raises_Ctrl_B()
     {
         var canvas = Read("DataGridCanvas.cs");

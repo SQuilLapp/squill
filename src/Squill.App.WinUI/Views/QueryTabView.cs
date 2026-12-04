@@ -786,8 +786,13 @@ public sealed partial class QueryTabView : UserControl
             _tab.ResultsReplaced -= OnResultsReplaced;
         }
 
-        // A control has a single parent: release the previous editor before another tab shows its own.
-        _editorHost.Child = null;
+        // A control has a single parent: release the previous editor before another tab shows its own. Showing the same tab again
+        // (the workspace does it when a tab is added, just before it selects the new one) keeps the editor in place: detaching and
+        // re-attaching it within one layout pass makes LoomEditor release its renderer after the last draw, and its pointer
+        // handler then refuses to take the focus (P21-122).
+        var editorControl = (tab?.Editor as IEditorControl)?.Control;
+        if (!ReferenceEquals(_editorHost.Child, editorControl))
+            _editorHost.Child = null;
         if (_clickEditor is not null)
             _clickEditor.DefinitionRequested -= OnDefinitionRequested;
         _clickEditor = tab?.Editor as LoomSqlEditor;
@@ -806,7 +811,7 @@ public sealed partial class QueryTabView : UserControl
             tab.Results.CollectionChanged += OnResultsChanged;
             tab.ResultsReplacing += OnResultsReplacing;
             tab.ResultsReplaced += OnResultsReplaced;
-            _editorHost.Child = (tab.Editor as IEditorControl)?.Control;
+            _editorHost.Child ??= editorControl;
         }
 
         _parameters.Attach(tab);

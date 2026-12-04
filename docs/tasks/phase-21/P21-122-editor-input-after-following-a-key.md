@@ -1,6 +1,6 @@
 # P21-122 - Query tab editor stops accepting typed text after following a foreign key and coming back
 
-Status: todo
+Status: done
 Depends on: P21-119, P21-121
 
 ## Goal
@@ -28,12 +28,12 @@ Exists today (checked in the code, starting points, not conclusions):
 - Fixing LoomEditor itself.
 
 ## Tasks
-- [ ] Build and publish both heads (`eng/check-aot-warnings.ps1 -Head WinUI`, `-Head Avalonia`), start the PostgreSQL scenario (P21-121 "Drive", steps 1 and 2).
-- [ ] Run the reproduction matrix on WinUI, then Avalonia; record the table.
-- [ ] If reproduced: find the cause (candidates above, temporary logging removed before the commit), write the failing regression test (Avalonia headless) or the text-check test (WinUI), fix, re-run the matrix variant that failed on both heads.
-- [ ] If the cause is the same on both heads, fix both in this card; if only one head is affected, say why the other is not.
-- [ ] Recipe 2 and 3 acceptance (WinUI with `Squill.Windows.slnx`), `ThemeLookupScanTests` and existing UI tests green.
-- [ ] Close everything: both published exes, `rtk pwsh tools/visual/New-PostgresScenario.ps1 -Action Stop` (check `podman ps -a`), `rtk dotnet build-server shutdown`.
+- [x] Build and publish both heads (`eng/check-aot-warnings.ps1 -Head WinUI`, `-Head Avalonia`), start the PostgreSQL scenario (P21-121 "Drive", steps 1 and 2).
+- [x] Run the reproduction matrix on WinUI, then Avalonia; record the table.
+- [x] If reproduced: find the cause (candidates above, temporary logging removed before the commit), write the failing regression test (Avalonia headless) or the text-check test (WinUI), fix, re-run the matrix variant that failed on both heads.
+- [x] If the cause is the same on both heads, fix both in this card; if only one head is affected, say why the other is not.
+- [x] Recipe 2 and 3 acceptance (WinUI with `Squill.Windows.slnx`), `ThemeLookupScanTests` and existing UI tests green.
+- [x] Close everything: both published exes, `rtk pwsh tools/visual/New-PostgresScenario.ps1 -Action Stop` (check `podman ps -a`), `rtk dotnet build-server shutdown`.
 
 ## Stop rules
 - **Not reproduced** after the whole matrix on both heads: no code change, no speculative fix. Status `done` with Done notes "not reproduced", the full table, and the candidates that were checked anyway (for example focus after the switch logged as the editor). The index row says "not reproduced".
@@ -50,3 +50,14 @@ Exists today (checked in the code, starting points, not conclusions):
 
 ## Suggested commit message
 Keep the query editor typable after following a foreign key and coming back
+
+## Outcome
+- **Reproduced on WinUI, cause found, fixed. Not specific to following a key.** Published AOT exe, PostgreSQL 17 (podman, trust auth), French + Dark. Any action that adds a query tab while the first tab is active (the `+` button, or a follow) leaves the **first tab's editor** unable to take the focus: clicking it does nothing, typed text goes nowhere. The tab's editor stays dead for the rest of the session; tabs 2, 3, ... never show it.
+- Cause (observed): a temporary log in `QueryTabView` showed the pointer press hitting the editor canvas (`CanvasControl#PART_Canvas < LoomEditor`) but `FocusManager.GetFocusedElement` returning the window's root `ScrollViewer` instead of the `LoomEditor`; `Focus(Programmatic)` on the same control succeeded. `LoomEditor.OnPointerPressed` (`D:\LoomEditor`, read only) returns before `FocusFromPointer()` when `_renderer is null`, and `_renderer` is only set back by a canvas draw after `OnUnloaded` released it. `OnTabsChanged` calls `ShowActiveTab()` on every collection change, which runs `Show(sameTab)` (editor detached and attached again) a few ms before the selection moves to the new tab (log: `Show tab1`, then 12 ms later `Show tab2`). That detach / attach / detach churn leaves the first editor without a renderer. The trigger is SQuilL's redundant re-parenting; the fragile handling of unload / reload is in LoomEditor (note for the owner: after `Unloaded` then `Loaded` without a draw, a pointer press on the editor is ignored instead of recreating the resources).
+- Fix, SQuilL only (`src/Squill.App.WinUI/Views/QueryTabView.cs` `Show`): leave the editor in place when it already is the child of `_editorHost`. Re-driven after the fix: follow then back (typing works), `+` then back, failing follow (`42P01` after renaming `ventes.clients`, then renamed back) then back, each typed text arrived.
+- Candidates checked: (a) focus: yes, left on the root `ScrollViewer` after the press (the cause, above); (b) text input not re-armed: it is the missing renderer, not the IME; (c) key handlers marking keys handled: no, no key reached the editor (it never had the focus); (d) pointer capture / open flyout or tooltip: no, same result with the plain `+` button; (e) `IsReadOnly`: ruled out (never set on query tabs; the same control accepts text after `Focus(Programmatic)`).
+- Matrix (WinUI, before the fix; reproduced = typing after clicking the source editor did nothing): follow from `Ctrl+B` (success, `clients` 10482): 3 / 3 yes; plain `+` new tab, no follow: 3 / 3 yes (so not a follow bug); source tab left through its header click each time. Not driven in the matrix: follow from the cell button, context menu and the two-item menu (same `FollowOnAsync` path, same `AddTab`), `Ctrl+Tab`, closing the opened tab (not needed once the common cause was found), a fast `Type` right after the switch (without clicking the editor the keys go to the tab header: the focus stays on the header, the same for any tab). Failing follow (`42P01`): 1 / 1 reproduced before the fix, fixed after.
+- Avalonia: same flow driven on the published exe (type, `+`, back to tab 1, click the editor, type): 1 / 1 not reproduced, so no change and no Avalonia test; the headless test of the card is not added because the head is not affected and no failing precedent exists. Not driven on Avalonia: follow variants.
+- Tests: `ForeignKeyMenuTests.Show_keeps_the_editor_in_place_when_the_same_tab_is_shown_again` (text check, no WinUI UI host). The manual drive is the matrix above.
+- Out of the card, seen during the drive and not fixed: the P21-121 note about `select * from ventes.clients where id = @id` crashing the published WinUI exe (APPCRASH `CoreMessagingXP.dll`, `0xc000027b`) was not exercised here (not driven), it still stands.
+- Left running: nothing (container removed, build server shut down, podman machine was already running).
