@@ -25,6 +25,9 @@ internal sealed class BridgeClient : IAsyncDisposable
     private long _active;
     private volatile bool _broken;
 
+    /// <summary>Gets a value indicating whether the bridge was killed or exited, so that every further request fails.</summary>
+    internal bool IsBroken => _broken;
+
     /// <summary>Gets what the bridge process wrote on its error output (for example a missing .NET runtime), added to the error raised when it exits.</summary>
     internal Func<string>? ExitDetail { get; init; }
 

@@ -30,6 +30,12 @@ public sealed class OracleDatabaseProvider : IDatabaseProvider
         if (string.IsNullOrEmpty(profile.Host))
             throw new ArgumentException("An Oracle profile requires a host.", nameof(profile));
 
+        var (client, version) = await OpenClientAsync(profile, password, cancellationToken);
+        return new OracleDatabaseConnection(client, version, async ct => (await OpenClientAsync(profile, password, ct)).Client);
+    }
+
+    private async ValueTask<(BridgeClient Client, string Version)> OpenClientAsync(ConnectionProfile profile, string? password, CancellationToken cancellationToken)
+    {
         var service = string.IsNullOrEmpty(profile.Database) ? DefaultService : profile.Database;
         var client = _startBridge();
         try
@@ -39,13 +45,13 @@ public sealed class OracleDatabaseProvider : IDatabaseProvider
                 Host: profile.Host,
                 Port: profile.Port ?? 1521,
                 Service: service,
-                Descriptor: OracleDescriptor.Build(profile.Host, profile.Port ?? 1521, service, profile.Tls),
+                Descriptor: OracleDescriptor.Build(profile.Host!, profile.Port ?? 1521, service, profile.Tls),
                 WalletPath: profile.WalletPath,
                 User: profile.UserName,
                 Password: password,
                 ConnectTimeoutSeconds: profile.ConnectTimeoutSeconds,
                 CommandTimeoutSeconds: profile.CommandTimeoutSeconds), cancellationToken);
-            return new OracleDatabaseConnection(client, response.ServerVersion ?? "");
+            return (client, response.ServerVersion ?? "");
         }
         catch
         {

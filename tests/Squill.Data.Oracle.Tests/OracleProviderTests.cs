@@ -198,6 +198,24 @@ public sealed class OracleProviderTests
     }
 
     [Fact]
+    public async Task ExecuteAsync_AfterKilledBridge_ReopensAndRunsOnTheNextRun()
+    {
+        await using var first = new FakeBridge(r => r.Op == "execute" ? null : new BridgeResponse(0, true, ServerVersion: "v"));
+        await using var second = new FakeBridge(FakeBridge.Scripted(new() { ["dual"] = ([], []) }));
+        var bridges = new Queue<FakeBridge>([first, second]);
+        await using var connection = await new OracleDatabaseProvider(() => bridges.Dequeue().Client).OpenAsync(Profile(), "tiger", CancellationToken.None);
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await connection.ExecuteAsync("select slow", [], cts.Token));
+        var lost = await Assert.ThrowsAsync<OracleBridgeException>(async () => await connection.ExecuteAsync("select 1 from dual", [], CancellationToken.None));
+        await (await connection.ExecuteAsync("select 1 from dual", [], CancellationToken.None)).DisposeAsync();
+
+        Assert.Contains("transaction", lost.Message);
+        Assert.Equal(["open", "execute"], second.Ops);
+        Assert.Equal("tiger", second.Requests[0].Password);
+    }
+
+    [Fact]
     public async Task ExecuteAsync_CancelledWhileBridgeAnswers_KeepsTheConnection()
     {
         await using var bridge = new FakeBridge(r => r.Op == "execute" && r.Sql == "slow" ? null : r.Op == "open" ? new BridgeResponse(0, true, ServerVersion: "v") : new BridgeResponse(0, true, Done: true), honourCancel: true);

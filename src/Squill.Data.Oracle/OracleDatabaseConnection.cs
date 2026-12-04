@@ -5,24 +5,40 @@ using Squill.Core.Transactions;
 
 namespace Squill.Data.Oracle;
 
-/// <summary>An Oracle connection held by a bridge process.</summary>
-internal sealed class OracleDatabaseConnection(BridgeClient client, string serverVersion) : IDatabaseConnection, IPlanReader, ITransactionProbe
+/// <summary>An Oracle connection held by a bridge process; a bridge killed by a cancel is replaced on the next run.</summary>
+internal sealed class OracleDatabaseConnection(BridgeClient first, string serverVersion, Func<CancellationToken, ValueTask<BridgeClient>> reopen) : IDatabaseConnection, IPlanReader, ITransactionProbe
 {
+    private BridgeClient _client = first;
+
     /// <inheritdoc />
     public string ServerVersion { get; } = serverVersion;
 
     /// <inheritdoc />
     public async ValueTask<IResultReader> ExecuteAsync(string sql, IReadOnlyList<QueryParameter> parameters, CancellationToken cancellationToken)
     {
+        if (_client.IsBroken)
+        {
+            // Reopen once, then ask the user to run again: the session state (a manual transaction, session settings) died with the old bridge.
+            await _client.DisposeAsync();
+            try
+            {
+                _client = await reopen(cancellationToken);
+            }
+            catch (OracleBridgeException ex)
+            {
+                throw new OracleBridgeException("The Oracle bridge was lost (a cancelled statement the server did not interrupt) and reconnecting failed: " + ex.Message, ex);
+            }
+            throw new OracleBridgeException("The Oracle bridge was lost after a cancelled statement and the connection was reopened: any open transaction was rolled back and session settings were reset. Run the statement again.");
+        }
         if (parameters.Count == 0 && OracleTransactionStatement.TryParse(sql, out var op, out var name))
-            return new OracleResultReader(client, await client.SendAsync(new BridgeRequest(0, op, Name: name), cancellationToken));
+            return new OracleResultReader(_client, await _client.SendAsync(new BridgeRequest(0, op, Name: name), cancellationToken));
         var outs = OracleReturning.OutParameters(sql, parameters);
-        var response = await client.SendAsync(new BridgeRequest(
+        var response = await _client.SendAsync(new BridgeRequest(
             0, "execute",
             Sql: sql,
             Parameters: [.. parameters.Select(p => new WireParameter(p.Name, WireValue.Encode(p.Value)))],
             OutParameters: outs), cancellationToken);
-        return new OracleResultReader(client, response, outs);
+        return new OracleResultReader(_client, response, outs);
     }
 
     /// <inheritdoc />
@@ -120,7 +136,7 @@ internal sealed class OracleDatabaseConnection(BridgeClient client, string serve
     {
         try
         {
-            return new TransactionProbeResult((await client.SendAsync(new BridgeRequest(0, "probe"), cancellationToken)).InTransaction, false);
+            return new TransactionProbeResult((await _client.SendAsync(new BridgeRequest(0, "probe"), cancellationToken)).InTransaction, false);
         }
         catch (OracleBridgeException)
         {
@@ -129,5 +145,5 @@ internal sealed class OracleDatabaseConnection(BridgeClient client, string serve
     }
 
     /// <inheritdoc />
-    public ValueTask DisposeAsync() => client.DisposeAsync();
+    public ValueTask DisposeAsync() => _client.DisposeAsync();
 }
