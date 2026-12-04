@@ -28,6 +28,15 @@ public sealed class OracleProviderTests
     }
 
     [Fact]
+    public async Task OpenAsync_NullPassword_SendsEmptyPasswordNotNull()
+    {
+        await using var bridge = new FakeBridge(FakeBridge.Scripted([]));
+        await using var connection = await new OracleDatabaseProvider(() => bridge.Client).OpenAsync(Profile(), null, CancellationToken.None);
+
+        Assert.Equal("", Assert.Single(bridge.Requests).Password);
+    }
+
+    [Fact]
     public async Task OpenAsync_NoTls_SendsNoDescriptor()
     {
         await using var bridge = new FakeBridge(FakeBridge.Scripted([]));

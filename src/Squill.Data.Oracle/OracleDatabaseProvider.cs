@@ -48,7 +48,7 @@ public sealed class OracleDatabaseProvider : IDatabaseProvider
                 Descriptor: OracleDescriptor.Build(profile.Host!, profile.Port ?? 1521, service, profile.Tls),
                 WalletPath: profile.WalletPath,
                 User: profile.UserName,
-                Password: password,
+                Password: password ?? "", // ODP.NET throws ArgumentNullException ("Value cannot be null") on a null password; the server answers ORA-01005/01017 instead.
                 ConnectTimeoutSeconds: profile.ConnectTimeoutSeconds,
                 CommandTimeoutSeconds: profile.CommandTimeoutSeconds), cancellationToken);
             return (client, response.ServerVersion ?? "");
