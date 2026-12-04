@@ -22,6 +22,7 @@ using Squill.Presentation.Query;
 using Squill.Presentation.Localization;
 using Squill.Presentation.Settings;
 using Squill.Presentation.Terminal;
+using Squill.Presentation.Updates;
 using Squill.Presentation.Workspace;
 
 namespace Squill.App.Avalonia;
@@ -254,6 +255,13 @@ public sealed partial class MainWindow : Window
     {
         if (sender is RadioButton { IsChecked: true } rail)
             Sidebar.ShowPanel(rail == RailHistory ? SidebarPanel.History : rail == RailSnippets ? SidebarPanel.Snippets : rail == RailFiles ? SidebarPanel.Files : SidebarPanel.Explorer);
+    }
+
+    private async void OnReportIssueClicked(object? sender, RoutedEventArgs e)
+    {
+        var report = IssueReport.Create(Squill.Core.AppVersion.Current, "Avalonia", System.Runtime.InteropServices.RuntimeInformation.OSDescription, UiText.Language);
+        if (await IssueReportWindow.ShowAsync(this, report, null))
+            await Launcher.LaunchUriAsync(new Uri(report.Url));
     }
 
     private async void OnOpenDataFolder(object? sender, RoutedEventArgs e)

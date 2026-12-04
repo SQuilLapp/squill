@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Input;
 using Squill.App.WinUI.Controls;
 using Squill.App.WinUI.Services;
 using Squill.Presentation.Keymap;
+using Squill.Presentation.Localization;
 using Squill.App.WinUI.Views;
 using Squill.Platform.Settings;
 using Squill.Presentation;
@@ -20,6 +21,7 @@ using Squill.Presentation.Query;
 using Squill.Presentation.Security;
 using Squill.Presentation.Settings;
 using Squill.Presentation.Terminal;
+using Squill.Presentation.Updates;
 using Squill.Presentation.Workspace;
 using Windows.System;
 
@@ -149,6 +151,14 @@ public sealed partial class MainWindow : Window
         _settingsWindow = window;
         window.Closed += (_, _) => _settingsWindow = null;
         window.Activate();
+    }
+
+    private async void OnReportIssueClicked(object sender, RoutedEventArgs e)
+    {
+        var report = IssueReport.Create(Squill.Core.AppVersion.Current, "WinUI", System.Runtime.InteropServices.RuntimeInformation.OSDescription, UiText.Language);
+        var crashLog = Path.Combine(_dataDirectory!, "logs", "crash.log");
+        if (Content is FrameworkElement root && await IssueReportDialog.ShowAsync(root, report, crashLog))
+            await Launcher.LaunchUriAsync(new Uri(report.Url));
     }
 
     private void OnAboutClicked(object sender, RoutedEventArgs e)

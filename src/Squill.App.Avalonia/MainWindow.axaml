@@ -143,6 +143,7 @@
             </MenuItem>
             <MenuItem Header="{loc:Text menu.help}">
               <MenuItem Name="UpdatesMenuItem" Classes="appmenu" Header="{loc:Text menu.checkForUpdates}" Click="OnCheckForUpdatesClicked" />
+              <MenuItem Name="ReportIssueMenuItem" Classes="appmenu" Header="{loc:Text menu.reportIssue}" Click="OnReportIssueClicked" />
               <Separator />
               <MenuItem Name="AboutMenuItem" Classes="appmenu" Header="{loc:Text menu.about}" Click="OnAboutClicked" />
             </MenuItem>

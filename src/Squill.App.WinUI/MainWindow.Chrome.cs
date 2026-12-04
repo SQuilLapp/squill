@@ -184,7 +184,7 @@ public sealed partial class MainWindow
         MainMenu.Items.Add(Menu("menu.database", Item("menu.newTable", () => Workspace.NewTableCommand, null, OnNewTableClicked), _compareItem, _monitorItem, _securityItem));
         ToolsMenu = Menu("menu.tools", Plain("menu.settings", OnSettingsClicked, "app.settings"));
         MainMenu.Items.Add(ToolsMenu);
-        MainMenu.Items.Add(Menu("menu.help", Plain("menu.checkForUpdates", OnCheckForUpdatesClicked), Plain("menu.about", OnAboutClicked)));
+        MainMenu.Items.Add(Menu("menu.help", Plain("menu.checkForUpdates", OnCheckForUpdatesClicked), Plain("menu.reportIssue", OnReportIssueClicked), Plain("menu.about", OnAboutClicked)));
     }
 
     private MenuBarItem ToolsMenu { get; set; } = null!;

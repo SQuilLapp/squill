@@ -8,6 +8,7 @@
 
 ### Added
 
+- `Help > Report an issue...` in both heads: shows the exact text (app version, head, OS, language; nothing else) and opens the GitHub new-issue page with it after you confirm.
 - Local history of scripts, in both heads: saves and a 5-minute snapshot of unsaved or scratch tabs are kept on disk (30 days, 200 MB); `Local history...` in the palette lists the versions, opens a diff against the current text and `Restore this version` puts it back.
 - Collapsible properties panel, in both heads: a close button in the header of the right panel (or `Ctrl+Alt+P`, `Show or hide the properties panel` in the palette) folds it to a narrow right rail whose table button opens it again; the choice is kept in the settings.
 - Custom themes, in both heads: Settings, Appearance has a `Custom theme` list (presets and the JSON files of the themes folder) that overrides colour tokens over the light or dark theme without a restart, with colour chips, `Import...`, `Open themes folder`, and a note for import errors or low text contrast.
