@@ -23,6 +23,10 @@ internal sealed class AvaloniaDialogService : IDialogService
         await ShowAsync(title, message, null, (UiText.Get("dialog.ok"), true), (UiText.Get("dialog.cancel"), false)) is true;
 
     /// <inheritdoc />
+    public async ValueTask<bool> ConfirmLicenceAsync(string title, string text) =>
+        await ShowAsync(title, "", new TextBox { Text = text, IsReadOnly = true, AcceptsReturn = true, Height = 420, TextWrapping = global::Avalonia.Media.TextWrapping.Wrap }, (UiText.Get("ibmLicence.accept"), true), (UiText.Get("ibmLicence.decline"), false)) is true;
+
+    /// <inheritdoc />
     public async ValueTask<bool> ConfirmSshHostKeyAsync(Squill.Platform.Ssh.SshHostKeyRequest request) =>
         Owner is { } owner && await Views.SshHostKeyWindow.ShowAsync(owner, request);
 

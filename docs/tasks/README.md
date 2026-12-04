@@ -543,7 +543,7 @@ Depends on: <card ids, ranges allowed>
 | [P21-104](phase-21/P21-104-informix-odbc-values-cancel-transactions.md) | Data.Informix: typed values, parameters, cancel, transactions and the database connection | P21-103 | done |
 | [P21-105](phase-21/P21-105-informix-schema-reading.md) | Data.Informix: schema reading (tables, columns, keys, indexes, routines, triggers, views) | P21-104 | done |
 | [P21-106](phase-21/P21-106-informix-provider-registration.md) | Informix: DatabaseDialect, provider registration, connection editor tile, clidriver packaging, AOT check and docs | P21-105 | done |
-| [P21-110](phase-21/P21-110-installer-ibm-eula-screen.md) | Installer: a real EULA screen for the IBM clidriver licence | P21-106 | todo |
+| [P21-110](phase-21/P21-110-installer-ibm-eula-screen.md) | Installer: a real EULA screen for the IBM clidriver licence | P21-106 | done |
 | [P21-111](phase-21/P21-111-informix-clidriver-linux-macos.md) | Informix: clidriver for Linux and macOS | P21-106 | todo |
 | [P21-112](phase-21/P21-112-editable-source-reasons-uitext.md) | Editor: localise the read-only reasons of EditableSourceAnalyzer | P21-12 | todo |
 | [P21-113](phase-21/P21-113-avalonia-tests-hang.md) | Avalonia tests hang intermittently (DesignerUiTests) | none | done |

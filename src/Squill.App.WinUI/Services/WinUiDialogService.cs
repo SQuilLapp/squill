@@ -23,6 +23,32 @@ internal sealed class WinUiDialogService : IDialogService
         await ShowAsync(title, message, null, UiText.Get("dialog.ok"), UiText.Get("dialog.cancel")) == ContentDialogResult.Primary;
 
     /// <inheritdoc />
+    public async ValueTask<bool> ConfirmLicenceAsync(string title, string text)
+    {
+        if (_window?.Content?.XamlRoot is not { } root)
+            return false;
+        var dialog = new ContentDialog
+        {
+            XamlRoot = root,
+            Title = title,
+            Content = new TextBox { Text = text, IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 400, Width = 560 },
+            PrimaryButtonText = UiText.Get("ibmLicence.accept"),
+            CloseButtonText = UiText.Get("ibmLicence.decline"),
+            DefaultButton = ContentDialogButton.Close,
+            RequestedTheme = ((FrameworkElement)_window.Content).ActualTheme,
+        };
+        await Gate.WaitAsync();
+        try
+        {
+            return await dialog.ShowAsync() == ContentDialogResult.Primary;
+        }
+        finally
+        {
+            Gate.Release();
+        }
+    }
+
+    /// <inheritdoc />
     public async ValueTask<bool> ConfirmSshHostKeyAsync(Squill.Platform.Ssh.SshHostKeyRequest request) =>
         _window?.Content is FrameworkElement { XamlRoot: not null } root && await Views.SshHostKeyDialog.ShowAsync(root, request);
 

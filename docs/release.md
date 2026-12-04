@@ -9,6 +9,10 @@ How users install, update and uninstall SQuilL on Windows, and how a maintainer 
 3. Your data (profiles, encrypted secrets, history, snippets, settings, diagram layouts) lives in `%APPDATA%\SQuilL`, never under the install folder. The installer, the updater and the uninstaller never write there.
 4. While the installer is **unsigned**, Windows SmartScreen shows "Windows protected your PC": choose *More info*, then *Run anyway*. The warning disappears with a signed installer and an established reputation (see Signing).
 
+## IBM licence for Informix
+
+The installer has no licence screen (Velopack's `vpk pack` Setup.exe has none; only its `--msi` output has one, and an MSI would change how updates are delivered). Instead the app shows IBM's `clidriver/license/Lic_en.txt`, unchanged, before the first Informix connection (every path that opens one, the editor's test button included). *Decline* blocks the connection; *Accept* stores the SHA-256 of the text in `install-state.json` (data folder), so it is asked once and again only if IBM's text changes. Other engines never see it.
+
 ## Updating
 
 - **Settings > Updates**: *Check for updates* (Never, At every start, At start and every hour, Every day, Every week; the hourly, daily and weekly choices also check while the app stays open) and *Update channel* (Stable, Beta). The first run asks once; until you answer, nothing is checked and no network call is made.

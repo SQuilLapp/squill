@@ -34,6 +34,17 @@ public sealed class InstallStateStore
         File.Move(temp, _path, overwrite: true);
     }
 
+    /// <summary>Tells whether the user accepted exactly this IBM licence text.</summary>
+    /// <param name="sha256">Hex SHA-256 of the licence text.</param>
+    /// <returns><see langword="true"/> when that fingerprint is stored.</returns>
+    public bool IsIbmLicenceAccepted(string sha256) => Load()?.IbmLicenceSha256 == sha256;
+
+    /// <summary>Stores the acceptance of an IBM licence text, keeping the other fields.</summary>
+    /// <param name="sha256">Hex SHA-256 of the accepted licence text.</param>
+    /// <param name="currentVersion">Version used when no state file exists yet.</param>
+    public void AcceptIbmLicence(string sha256, string currentVersion) =>
+        Save((Load() ?? new InstallState(currentVersion)) with { IbmLicenceSha256 = sha256 });
+
     /// <summary>Classifies the start against the stored version, then stores <paramref name="currentVersion"/>.</summary>
     /// <param name="currentVersion">SemVer 2 version of the running build.</param>
     /// <returns>The kind of start. A file that cannot be written is ignored: the next start then simply classifies again.</returns>
@@ -42,7 +53,7 @@ public sealed class InstallStateStore
         var kind = InstallLifecycle.Classify(Load()?.LastRunVersion, currentVersion);
         try
         {
-            Save(new InstallState(currentVersion));
+            Save((Load() ?? new InstallState(currentVersion)) with { LastRunVersion = currentVersion });
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

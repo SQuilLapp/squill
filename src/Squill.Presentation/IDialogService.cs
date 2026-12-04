@@ -96,4 +96,10 @@ public interface IDialogService
     /// <param name="message">The error message.</param>
     /// <returns>The choice. The default implementation, kept until the heads draw the question, stops the run.</returns>
     ValueTask<Query.ScriptErrorChoice> AskScriptErrorAsync(string statement, string message) => ValueTask.FromResult(Query.ScriptErrorChoice.Stop);
+
+    /// <summary>Shows a licence text in a scrollable read-only box with accept and decline buttons.</summary>
+    /// <param name="title">Dialog title.</param>
+    /// <param name="text">The licence, shown unchanged.</param>
+    /// <returns><see langword="true"/> when the user accepted. The default implementation declines.</returns>
+    ValueTask<bool> ConfirmLicenceAsync(string title, string text) => ValueTask.FromResult(false);
 }

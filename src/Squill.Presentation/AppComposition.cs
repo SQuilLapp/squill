@@ -88,6 +88,8 @@ public static class AppComposition
         var installState = new InstallStateStore(paths);
         var previousVersion = installState.Load()?.LastRunVersion;
         var runKind = installState.Record(currentVersion);
+        var ibmLicence = new Squill.Presentation.Licensing.IbmLicenceGate(installState, currentVersion, platform.Dialogs);
+        platform.Providers.Wrap(DatabaseDialect.Informix, inner => new Squill.Presentation.Licensing.IbmLicenceGatedProvider(inner, ibmLicence));
         var profiles = new JsonProfileStore(paths, secretStore ?? SecretStoreFactory.Create(paths.DataDirectory));
         var history = new JsonQueryHistoryStore(paths);
         var settings = new JsonSettingsStore(paths);
