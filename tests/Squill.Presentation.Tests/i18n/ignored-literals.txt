@@ -133,6 +133,8 @@ src/Squill.Presentation/Plans/PlanViewModel.cs|EXPLAIN ANALYZE|SQL statement fam
 src/Squill.Presentation/Plans/PlanViewModel.cs|EXPLAIN FORMAT=JSON|SQL statement family of the engine, not translated
 src/Squill.Presentation/Plans/PlanViewModel.cs|EXPLAIN QUERY PLAN|SQL statement family of the engine, not translated
 src/Squill.Presentation/Plans/PlanViewModel.cs|STATISTICS XML|SQL statement family of the engine, not translated
+src/Squill.Presentation/Query/QueryTabViewModel.cs|query.readOnly.|Catalog key prefix of the EditableSourceReasons codes, not user text
+
 src/Squill.Presentation/Results/CellFormatter.cs|<unsupported: |placeholder for a value that cannot be formatted, data not UI text
 src/Squill.Presentation/Results/CellFormatter.cs|yyyy-MM-dd HH:mm:ss.fffzzz|invariant data format string
 src/Squill.Presentation/Results/CellFormatter.cs|yyyy-MM-dd HH:mm:ss.fff|invariant data format string

@@ -12,7 +12,7 @@ public static class EditableSourceAnalyzer
     /// <param name="dialect">The dialect of the text.</param>
     /// <param name="schema">The schema used to resolve the table.</param>
     /// <param name="resultColumns">The columns of the result, in result order.</param>
-    /// <returns>The edit target, or the reason the result is read-only.</returns>
+    /// <returns>The edit target, or the <see cref="EditableSourceReasons"/> code of why the result is read-only.</returns>
     public static EditableSourceResult Analyze(string sql, DatabaseDialect dialect, SchemaSnapshot schema, IReadOnlyList<ColumnInfo> resultColumns)
     {
         var (source, reason) = MapSource(sql, dialect, schema, resultColumns);
@@ -21,18 +21,18 @@ public static class EditableSourceAnalyzer
         var table = source.Table;
         var keys = table.Columns.Where(c => c.IsPrimaryKey).ToList();
         if (keys.Count == 0)
-            return ReadOnly("table has no primary key");
+            return ReadOnly(EditableSourceReasons.NoPrimaryKey);
         if (resultColumns.GroupBy(c => c.Name, StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1))
-            return ReadOnly("duplicate column names");
+            return ReadOnly(EditableSourceReasons.DuplicateColumns);
         var mapped = source.Columns;
 
         foreach (var key in keys)
         {
             if (!mapped.Any(m => string.Equals(m.Definition.Name, key.Name, StringComparison.OrdinalIgnoreCase)))
-                return ReadOnly($"primary key column {key.Name} is not selected");
+                return ReadOnly(EditableSourceReasons.KeyNotSelected, key.Name);
         }
 
-        return new EditableSourceResult(new EditTarget(table.Schema, table.Name, mapped, [.. keys.Select(k => k.Name)], table), null);
+        return new EditableSourceResult(new EditTarget(table.Schema, table.Name, mapped, [.. keys.Select(k => k.Name)], table), null, null);
     }
 
     /// <summary>Finds the single source table of a plain SELECT and the result columns that are plain, unaliased columns of it (a key is not required).</summary>
@@ -40,20 +40,20 @@ public static class EditableSourceAnalyzer
     /// <param name="dialect">The dialect of the text.</param>
     /// <param name="schema">The schema used to resolve the table.</param>
     /// <param name="resultColumns">The columns of the result, in result order.</param>
-    /// <returns>The mapping, or the reason there is none.</returns>
+    /// <returns>The mapping, or the <see cref="EditableSourceReasons"/> code of why there is none.</returns>
     public static (SourceMapping? Source, string? Reason) MapSource(string sql, DatabaseDialect dialect, SchemaSnapshot schema, IReadOnlyList<ColumnInfo> resultColumns)
     {
         var script = SqlParser.Parse(sql, dialect);
         if (script.Diagnostics.Count > 0 || script.Statements.Count != 1)
-            return (null, "not a single statement");
+            return (null, EditableSourceReasons.NotSingleStatement);
         if (script.Statements[0] is not SelectStatement select)
-            return (null, "not a plain SELECT");
+            return (null, EditableSourceReasons.NotPlainSelect);
         if (select.Ctes.Count > 0 || select.Distinct || select.GroupBy.Count > 0 || select.Having is not null)
-            return (null, "query is aggregated or uses WITH/DISTINCT");
+            return (null, EditableSourceReasons.Aggregated);
         if (select.From is not TableRef from)
-            return (null, "query does not read a single table");
+            return (null, EditableSourceReasons.NotSingleTable);
         if (schema.FindTable(from.Schema, from.Name) is not { Kind: TableKind.Table } table)
-            return (null, "source is not a table");
+            return (null, EditableSourceReasons.NotTable);
 
         var plain = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var item in select.Items)
@@ -82,5 +82,5 @@ public static class EditableSourceAnalyzer
         return (new SourceMapping(table, mapped), null);
     }
 
-    private static EditableSourceResult ReadOnly(string reason) => new(null, reason);
+    private static EditableSourceResult ReadOnly(string reason, string? argument = null) => new(null, reason, argument);
 }

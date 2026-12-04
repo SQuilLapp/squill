@@ -1,6 +1,6 @@
 # P21-112 - Editor: localise the read-only reasons of EditableSourceAnalyzer
 
-Status: todo
+Status: done
 Depends on: P21-12
 
 ## Goal
@@ -16,11 +16,14 @@ Exists today: `EditableSourceAnalyzer.Analyze` (Squill.Sql) returns `EditableSou
 - New editability rules.
 
 ## Tasks
-- [ ] Tests first: each reason code, catalog parity and used-keys tests.
-- [ ] Both catalogs, string scanner green.
+- [x] Tests first: each reason code, catalog parity and used-keys tests.
+- [x] Both catalogs, string scanner green.
 
 ## Acceptance criteria
 - Recipe 2 acceptance; the existing editable-source tests keep their meaning (assert codes instead of text).
 
 ## Suggested commit message
 Translate the read-only reasons of the editable source analyzer
+
+## Outcome
+Claims verified: the reasons were English literals handed to `SetReadOnly` (QueryTabViewModel.AttachEditor). Now `EditableSourceResult(Target, Reason, Argument)` carries an `EditableSourceReasons` code (`MapSource` returns the same code); the view-model shows `query.readOnly.<code>` (FR and EN, `keyNotSelected` takes the key column as `{0}`), `query.notEditable` stays the fallback. Analyzer tests assert codes; `EnforcementTests` checks the dynamic keys in both catalogs; one `ignored-literals.txt` entry for the key prefix.

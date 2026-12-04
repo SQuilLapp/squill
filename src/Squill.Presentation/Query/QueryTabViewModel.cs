@@ -645,7 +645,8 @@ public sealed partial class QueryTabViewModel : ViewModelBase
             var verdict = EditableSourceAnalyzer.Analyze(original, _session.Profile.Dialect, _session.Schema, grid.Columns);
             if (verdict.Target is null)
             {
-                result.SetReadOnly(verdict.Reason ?? UiText.Get("query.notEditable"));
+                var reasonKey = "query.readOnly." + verdict.Reason;
+                result.SetReadOnly(verdict.Reason is null ? UiText.Get("query.notEditable") : UiText.Format(reasonKey, verdict.Argument));
                 return;
             }
 
