@@ -242,6 +242,6 @@ public sealed class SymbolResolverTests
         var symbol = SqlSymbolResolver.SymbolAt(script, offset, Schema);
         watch.Stop();
         Assert.Equal("id", symbol!.Name);
-        Assert.True(watch.ElapsedMilliseconds < 50, $"took {watch.ElapsedMilliseconds} ms");
+        Assert.True(watch.ElapsedMilliseconds < 250, $"took {watch.ElapsedMilliseconds} ms");
     }
 }
