@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 using Squill.App.Avalonia.Views;
 using Squill.Core;
 using Squill.Data;

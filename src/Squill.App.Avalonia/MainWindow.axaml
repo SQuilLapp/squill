@@ -93,8 +93,8 @@
       <Setter Property="HorizontalContentAlignment" Value="Center" />
     </Style>
   </Window.Styles>
-  <Grid Name="RootGrid" RowDefinitions="41,Auto,*,Auto" ColumnDefinitions="45,270,Auto,*,Auto,264">
-    <Border Name="TitleBar" Grid.ColumnSpan="6" Background="{DynamicResource SquillBgBaseBrush}"
+  <Grid Name="RootGrid" RowDefinitions="41,Auto,*,Auto" ColumnDefinitions="45,270,Auto,*,Auto,264,Auto">
+    <Border Name="TitleBar" Grid.ColumnSpan="7" Background="{DynamicResource SquillBgBaseBrush}"
             BorderBrush="{DynamicResource SquillBorderSubtleBrush}" BorderThickness="0,0,0,1">
       <Grid Name="TitleGrid" ColumnDefinitions="Auto,*,0">
         <StackPanel Name="TitleStart" Orientation="Horizontal" Margin="14,0,0,0">
@@ -162,7 +162,7 @@
         </Border>
       </Grid>
     </Border>
-    <Border Name="UpdateBar" Grid.Row="1" Grid.ColumnSpan="6" IsVisible="False" Padding="14,8,8,8" Background="{DynamicResource SquillAccentSoftBrush}"
+    <Border Name="UpdateBar" Grid.Row="1" Grid.ColumnSpan="7" IsVisible="False" Padding="14,8,8,8" Background="{DynamicResource SquillAccentSoftBrush}"
             BorderBrush="{DynamicResource SquillBorderSubtleBrush}" BorderThickness="0,0,0,1">
       <DockPanel>
         <Button DockPanel.Dock="Right" Name="BannerClose" Classes="ghost" Width="28" Height="28" MinHeight="28" Padding="0" VerticalAlignment="Center"
@@ -281,7 +281,14 @@
     <Panel Grid.Row="2" Grid.Column="5" Name="PropertiesHost">
       <v:PropertiesPanel Name="Properties" />
     </Panel>
-    <v:HomePage Name="HomeArea" Grid.Row="2" Grid.ColumnSpan="6" IsVisible="False" />
-    <v:StatusBar Grid.Row="3" Name="Status" Grid.ColumnSpan="6" />
+    <Border Name="PropertiesRail" Grid.Row="2" Grid.Column="6" Width="45" IsVisible="False" Background="{DynamicResource SquillBgSurfaceBrush}"
+            BorderBrush="{DynamicResource SquillBorderSubtleBrush}" BorderThickness="1,0,0,0">
+      <Button Name="RailProperties" Classes="rail ghost" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0"
+              ToolTip.Tip="{loc:Text properties.open}" Command="{Binding TogglePropertiesPanelCommand}">
+        <Path Classes="icon" Data="{StaticResource SquillIconTable}" />
+      </Button>
+    </Border>
+    <v:HomePage Name="HomeArea" Grid.Row="2" Grid.ColumnSpan="7" IsVisible="False" />
+    <v:StatusBar Grid.Row="3" Name="Status" Grid.ColumnSpan="7" />
   </Grid>
 </Window>

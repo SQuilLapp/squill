@@ -64,6 +64,7 @@ public sealed partial class MainWindow : Window
         keys.Add("script.saveAs", () => RunFileCommand(q => q.SaveAsCommand));
         keys.Add("script.open", () => Workspace()?.OpenScriptCommand.Execute(null));
         keys.Add("app.settings", OpenSettings);
+        keys.AddCommand("workspace.toggleProperties", () => Workspace()?.TogglePropertiesPanelCommand);
         keys.Add("query.explain", OnExplainKey);
         keys.Add("query.analyze", OnAnalyzeKey);
         keys.Add("query.commit", () => RunTransactionCommand(q => q.CommitCommand));
@@ -179,6 +180,12 @@ public sealed partial class MainWindow : Window
         TabStrip.SelectionChanged += OnTabSelectionChanged;
         _tabs.PropertyChanged += OnTabsChanged;
         AttachTerminals(services.Workspace);
+        Properties.CloseRequested += (_, _) => services.Workspace.TogglePropertiesPanelCommand.Execute(null);
+        services.Workspace.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(WorkspaceViewModel.IsPropertiesPanelClosed))
+                SyncPropertiesHost();
+        };
         Sidebar.SelectedNodeChanged += (_, node) => Properties.Show(node, services.Workspace);
         _dataDirectory = dataDirectory;
         _settings = services.Settings;
@@ -204,6 +211,7 @@ public sealed partial class MainWindow : Window
                 return ValueTask.CompletedTask;
             }));
         Head("app.settings", "palette.action.app.settings", "menu.tools", null, OpenSettings);
+        Head("workspace.toggleProperties", "palette.action.workspace.toggleProperties", "menu.view", null, () => workspace.TogglePropertiesPanelCommand.Execute(null));
         Head("app.newConnection", "palette.action.app.newConnection", "menu.database", null, () => workspace.ConnectionList.NewCommand.Execute(null));
         Head("app.checkUpdates", "palette.action.app.checkUpdates", "menu.help", null, () => OnCheckForUpdatesClicked(null, null!));
         Head("app.about", "palette.action.app.about", "menu.help", null, () => OnAboutClicked(null, null!));

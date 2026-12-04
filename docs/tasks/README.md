@@ -521,7 +521,7 @@ Depends on: <card ids, ranges allowed>
 | [P21-82](phase-21/P21-82-winui-custom-themes.md) | WinUI: apply custom themes at runtime | P21-81 | done |
 | [P21-83](phase-21/P21-83-avalonia-custom-themes.md) | Avalonia: apply custom themes at runtime | P21-81, P21-82 | done |
 | [P21-84](phase-21/P21-84-winui-collapsible-properties-panel.md) | Presentation and WinUI: collapsible right properties panel with an icon rail | none | done |
-| [P21-85](phase-21/P21-85-avalonia-collapsible-properties-panel.md) | Avalonia: collapsible right properties panel with an icon rail | P21-84 | todo |
+| [P21-85](phase-21/P21-85-avalonia-collapsible-properties-panel.md) | Avalonia: collapsible right properties panel with an icon rail | P21-84 | done |
 | [P21-86](phase-21/P21-86-linux-build-publish-first-run.md) | Linux: first build, Native AOT publish and start of the Avalonia head | none | todo |
 | [P21-87](phase-21/P21-87-linux-avalonia-drive.md) | Linux: verification pass of the Avalonia head | P21-86 | todo |
 | [P21-88](phase-21/P21-88-macos-build-publish-first-run.md) | macOS: first build, Native AOT publish and start of the Avalonia head | P21-86 | todo |
