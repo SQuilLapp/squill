@@ -1,6 +1,6 @@
 # P21-118 - Presentation: which grid cells get a foreign key button, and what it opens
 
-Status: todo
+Status: done
 Depends on: P21-41
 
 ## Goal
@@ -39,15 +39,15 @@ Exists today:
 - A UI Automation peer for the grid, `Ctrl+click` navigation, following a key from a result without a single source table (joins, renamed columns), changing `ForeignKeysAt` / `CanFollow` semantics.
 
 ## Tasks
-- [ ] Tests first, `tests/Squill.Presentation.Tests/Query/ForeignKeyCellButtonTests.cs`, on the SQLite scenario of `QueryTabForeignKeyTests` (reuse its `RunOn` helper; add test-local tables where the scenario lacks a case):
+- [x] Tests first, `tests/Squill.Presentation.Tests/Query/ForeignKeyCellButtonTests.cs`, on the SQLite scenario of `QueryTabForeignKeyTests` (reuse its `RunOn` helper; add test-local tables where the scenario lacks a case):
   - `NavigableColumns`: single key column present; non-key columns absent; empty with an unknown source (a join); a key whose referenced table is not in the snapshot is absent; a renamed column (`SELECT client_id AS c ...`) is absent.
   - `CanFollowAt`: true on a non-null key cell; false on a `NULL` cell; false for a composite key when another key column is `NULL`; false out of range (row -1, row = `RowCount`, column -1); false on a row marked deleted in the editor; still correct through an active filter view (row index of `DisplayGrid`).
   - `CanFollowAt` allocates nothing: `GC.GetAllocatedBytesForCurrentThread()` delta is 0 over 1 000 calls on a loaded result (warm up once first).
   - `FollowChoicesAt`: one key -> one choice; a column in two keys (a single key and a composite key sharing a column) -> two choices in schema order; a choice whose other column is `NULL` is dropped; executing `OpenReferencedRowCommand` with the first choice raises the same `FollowRequest` as the menu path.
   - `FollowTipAt` in English and French (`UiText.Override`): one key with and without a gesture, several keys, `null` without a choice. `FollowChoiceText` for a single and a composite key.
-- [ ] Tests `tests/Squill.Presentation.Tests/Results/GridFollowButtonTests.cs`: `Box` at scroll 0 and scrolled (x and y), `null` for a zone scrolled out on each side, `Contains` edges (half-open), `CellAt` in the header / gutter / past the last row and column / a normal cell at a scroll offset, `TextRoom` with and without the button.
-- [ ] Implement the cache, the four members, `GridFollowButton`, both catalog entries; catalog parity, used-keys and string scanner green.
-- [ ] XML doc on every new public type and member (grep check).
+- [x] Tests `tests/Squill.Presentation.Tests/Results/GridFollowButtonTests.cs`: `Box` at scroll 0 and scrolled (x and y), `null` for a zone scrolled out on each side, `Contains` edges (half-open), `CellAt` in the header / gutter / past the last row and column / a normal cell at a scroll offset, `TextRoom` with and without the button.
+- [x] Implement the cache, the four members, `GridFollowButton`, both catalog entries; catalog parity, used-keys and string scanner green.
+- [x] XML doc on every new public type and member (grep check).
 
 ## Acceptance criteria
 - Recipe 2 acceptance ([recipe.md](recipe.md)).
@@ -61,6 +61,11 @@ Exists today:
 ## Open points (defaults)
 - A row inserted in the grid and not yet saved shows the button when its key value is filled, and following it reads the typed value (same as the menu today). Default: allowed; only deleted rows are excluded.
 - If P21-115 is done first, `FollowTipAt` may call `ResultHeaderText.WithShortcut` instead of appending the gesture itself; same output, so either is fine.
+
+## Outcome
+- Claims checked against the code before coding: `ForeignKeysAt`, `CanFollow`, `OrdinalOf`, `GridEditController.GetRowState`, `GridLayout` and the sigil of commit 7377844 (`@pN`) all match the card; no deviation.
+- One test adjusted: SQLite refuses to insert rows into a table whose key points to a missing table, so the `orphan` table is empty and the missing-referenced-table case is asserted on `NavigableColumns` only. The two-key test compares with `ForeignKeysAt` order, because the SQLite reader lists keys in its own order (`PRAGMA foreign_key_list`), not in declaration order.
+- `FollowChoicesAt` re-checks the values per key (it may allocate); `CanFollowAt` allocates nothing (test over 1 000 calls).
 
 ## Suggested commit message
 Decide which grid cells can follow a foreign key and share the button geometry

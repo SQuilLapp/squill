@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.Input;
 using Squill.Core;
+using Squill.Presentation.Localization;
 using Squill.Presentation.Results;
 using Squill.Sql.Ddl;
 using Squill.Sql.Editing;
@@ -26,6 +27,8 @@ public sealed partial class ResultViewModel
 {
     private SourceMapping? _source;
     private SchemaSnapshot _schema = SchemaSnapshot.Empty;
+    private readonly Dictionary<int, (ForeignKeyInfo Key, int[] Ordinals)[]> _followable = [];
+    private static readonly IReadOnlySet<int> EmptyColumns = new HashSet<int>();
 
     /// <summary>Raised by <see cref="OpenReferencedRowCommand"/> and <see cref="OpenReferencingRowsCommand"/>; the workspace opens a query tab and runs the request.</summary>
     public event Action<FollowRequest>? FollowRequested;
@@ -34,11 +37,109 @@ public sealed partial class ResultViewModel
     {
         _source = source;
         _schema = schema;
+        BuildFollowable();
         OnPropertyChanged(nameof(HasSource));
+        OnPropertyChanged(nameof(NavigableColumns));
+    }
+
+    // Per result column, the keys that can be followed at all and the result ordinals they read; built once so the per-cell test does no lookup by name.
+    private void BuildFollowable()
+    {
+        _followable.Clear();
+        if (_source is null)
+        {
+            NavigableColumns = EmptyColumns;
+            return;
+        }
+
+        var columns = new HashSet<int>();
+        foreach (var key in _source.Table.ForeignKeys)
+        {
+            if (key.Columns.Count != key.ReferencedColumns.Count
+                || _schema.FindTable(key.ReferencedSchema, key.ReferencedTable) is null)
+                continue;
+            var ordinals = key.Columns.Select(OrdinalOf).ToArray();
+            if (ordinals.Any(o => o < 0))
+                continue;
+            foreach (var column in ordinals)
+            {
+                _followable.TryGetValue(column, out var list);
+                _followable[column] = [.. list ?? [], (key, ordinals)];
+                columns.Add(column);
+            }
+        }
+
+        NavigableColumns = columns;
     }
 
     /// <summary>Gets or sets the aggregate query of a result column over the whole source table; <see langword="null"/> when the source is unknown.</summary>
     internal Func<int, CancellationToken, Task<ServerStatistics?>>? ServerStats { get; set; }
+
+    /// <summary>Gets the result columns that have at least one foreign key that can be followed; empty when the source is unknown.</summary>
+    public IReadOnlySet<int> NavigableColumns { get; private set; } = EmptyColumns;
+
+    /// <summary>Tells whether a cell shows the follow button: a key of its column has a value in every column and the row is not deleted. Allocation-free, called for every visible cell on every frame.</summary>
+    /// <param name="row">The row index in <see cref="DisplayGrid"/>.</param>
+    /// <param name="column">The result column index.</param>
+    /// <returns><see langword="true"/> when at least one key can be followed from the cell.</returns>
+    public bool CanFollowAt(long row, int column)
+    {
+        if (!_followable.TryGetValue(column, out var keys) || DisplayGrid is not { } grid
+            || row < 0 || row >= grid.RowCount || EditController?.GetRowState(row) == RowState.Deleted)
+            return false;
+        foreach (var (_, ordinals) in keys)
+        {
+            if (HasValues(grid, row, ordinals))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool HasValues(IGridDataSource grid, long row, int[] ordinals)
+    {
+        foreach (var ordinal in ordinals)
+        {
+            if (grid.GetCell(row, ordinal) is null)
+                return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>Lists the keys a cell can follow, in schema order.</summary>
+    /// <param name="row">The row index in <see cref="DisplayGrid"/>.</param>
+    /// <param name="column">The result column index.</param>
+    /// <returns>The keys whose columns all have a value at the row; empty when <see cref="CanFollowAt"/> is false.</returns>
+    public IReadOnlyList<ForeignKeyInfo> FollowChoicesAt(long row, int column)
+    {
+        if (!CanFollowAt(row, column))
+            return [];
+        var grid = DisplayGrid!;
+        return [.. _followable[column].Where(k => HasValues(grid, row, k.Ordinals)).Select(k => k.Key)];
+    }
+
+    /// <summary>Gets the tooltip of the follow button of a cell.</summary>
+    /// <param name="row">The row index in <see cref="DisplayGrid"/>.</param>
+    /// <param name="column">The result column index.</param>
+    /// <param name="gesture">The shortcut to append in parentheses, or an empty string.</param>
+    /// <returns>The text, or <see langword="null"/> when the cell cannot follow a key.</returns>
+    public string? FollowTipAt(long row, int column, string gesture)
+    {
+        var choices = FollowChoicesAt(row, column);
+        if (choices.Count == 0)
+            return null;
+        var text = choices.Count == 1
+            ? UiText.Format("results.fk.open", choices[0].ReferencedTable, string.Join(", ", choices[0].ReferencedColumns))
+            : UiText.Format("results.fk.openChoose", choices.Count);
+        return gesture.Length == 0 ? text : $"{text} ({gesture})";
+    }
+
+    /// <summary>Gets the text of one item of the choice menu: identifiers only.</summary>
+    /// <param name="key">The foreign key.</param>
+    /// <returns>The referenced table, its columns and the local columns.</returns>
+    public static string FollowChoiceText(ForeignKeyInfo key) =>
+        $"{key.ReferencedTable} · {string.Join(", ", key.ReferencedColumns)} ({string.Join(", ", key.Columns)})";
 
     /// <summary>Gets whether the result is known to come from one table, so that its foreign keys can be read; changes after the grid is shown.</summary>
     public bool HasSource => _source is not null;

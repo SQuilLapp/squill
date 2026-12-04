@@ -450,6 +450,8 @@ internal static class UiTextCatalogFr
         ("results.copyAs.noKey", "Nécessite un résultat issu d'une seule table avec une clé primaire."),
         ("results.fk.goTo", "Aller à la ligne référencée"),
         ("results.fk.referencing", "Lignes référençantes"),
+        ("results.fk.open", "Ouvrir {0} · {1}"),
+        ("results.fk.openChoose", "Choisir la ligne à ouvrir : {0} clés"),
         ("results.copyAs.capped", "Seules les {0} premières lignes ont été copiées."),
         ("results.exportLoading", "Le résultat est encore en cours de chargement et ne peut pas être exporté."),
         ("results.invalidValue", "\"{0}\" n'est pas une valeur valide pour le type {1}"),
