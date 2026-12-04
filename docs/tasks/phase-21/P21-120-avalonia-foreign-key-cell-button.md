@@ -1,6 +1,6 @@
 # P21-120 - Avalonia: a foreign key button inside the grid cell
 
-Status: todo
+Status: done
 Depends on: P21-118, P21-119
 
 ## Goal
@@ -26,18 +26,18 @@ Exists today:
 - WinUI (P21-119), the referencing direction (context menu only, see P21-118), a grid automation peer, `Ctrl+click`, Tab focus stops on buttons, changes to the context menu items.
 
 ## Tasks
-- [ ] Headless tests first, `tests/Squill.App.Avalonia.Tests/GridFollowButtonUiTests.cs` (style of `GridCopyMenuUiTests`, a two-column source, `FollowColumns = {1}`, `CanFollowCell = (r, c) => r != 2`, `FollowTip = (r, c) => "tip " + r`):
+- [x] Headless tests first, `tests/Squill.App.Avalonia.Tests/GridFollowButtonUiTests.cs` (style of `GridCopyMenuUiTests`, a two-column source, `FollowColumns = {1}`, `CanFollowCell = (r, c) => r != 2`, `FollowTip = (r, c) => "tip " + r`):
   - a press inside the button box of row 0, column 1 raises `FollowCellRequested` with (0, 1), the anchor at the box's bottom-left, and makes (0, 1) the active cell; no capture is left (a following `MouseMove` does not extend the selection);
   - a press on the text part of the same cell selects it and raises nothing; a press at the button position on row 2 (cannot follow) selects and raises nothing; a press on column 0 at the same x offset raises nothing;
   - after scrolling right and down (`ScrollX`, `ScrollY`), the box moves with the cell (hit at the new place, miss at the old one);
   - a pointer move over the button sets `ToolTip.GetTip(canvas)` to `"tip 0"`, a move off it sets `null`;
   - `Ctrl+B` still raises `ForeignKeyRequested` (existing test stays green).
-- [ ] Implement the canvas API, drawing, hover, tooltip, click, measure change and the host changes.
-- [ ] `KeymapKeyTests`, `LayoutOverlapTests`, `ThemeLookupScanTests` and `GridCopyMenuUiTests` stay green.
-- [ ] AOT publish (`eng/check-aot-warnings.ps1 -Head Avalonia`, baseline only) and start the published exe.
-- [ ] Drive on PostgreSQL exactly as P21-119 "Drive" (same scenario start, same `ventes.avoirs` script, same steps) with the language / theme pairs swapped: English + Dark, then French + Light. Context menus and tooltips are popups invisible to the capture tools (P20-19): check the choice menu and the tooltip through the headless tests and the view-model (the new tab opened, `FollowMenuCell`), and write `not driven (popup)` for their look. Read every PNG.
-- [ ] README and `CHANGELOG.md` lines (above).
-- [ ] Close the published exe, `rtk pwsh tools/visual/New-PostgresScenario.ps1 -Action Stop`, `rtk dotnet build-server shutdown`.
+- [x] Implement the canvas API, drawing, hover, tooltip, click, measure change and the host changes.
+- [x] `KeymapKeyTests`, `LayoutOverlapTests`, `ThemeLookupScanTests` and `GridCopyMenuUiTests` stay green.
+- [x] AOT publish (`eng/check-aot-warnings.ps1 -Head Avalonia`, baseline only) and start the published exe.
+- [x] Drive on PostgreSQL exactly as P21-119 "Drive" (same scenario start, same `ventes.avoirs` script, same steps) with the language / theme pairs swapped: English + Dark, then French + Light. Context menus and tooltips are popups invisible to the capture tools (P20-19): check the choice menu and the tooltip through the headless tests and the view-model (the new tab opened, `FollowMenuCell`), and write `not driven (popup)` for their look. Read every PNG.
+- [x] README and `CHANGELOG.md` lines (above).
+- [x] Close the published exe, `rtk pwsh tools/visual/New-PostgresScenario.ps1 -Action Stop`, `rtk dotnet build-server shutdown`.
 
 ## Acceptance criteria
 - Recipe 2 and 3 acceptance (Avalonia).
@@ -56,3 +56,11 @@ Exists today:
 
 ## Suggested commit message
 Follow a foreign key from a button inside the Avalonia grid cell
+
+## Outcome
+- Claims checked before coding: `DataGridCanvas`, `QueryTabView.axaml.cs`, brushes and P21-118 members match the card; `ContextMenu.Placement` / `PlacementRect` / `PlacementTarget` exist on Avalonia 12 and are used. No deviation in the design.
+- Implemented as specified. Click acts on press and the release that follows did NOT close the `ContextMenu` (no change to `OnPointerReleased` needed). Pens and cursors are cached; `OnPointerMoved` touches nothing on grids without follow columns.
+- Tests: `GridFollowButtonUiTests` (4 headless tests: press in the box, text part / row without key / other column, scroll, tooltip); the whole suite is green.
+- AOT: `eng/check-aot-warnings.ps1 -Head Avalonia` OK (baseline only). That script publishes to a temp folder, so the exe was also published to the normal `publish` folder before driving.
+- Driven on PostgreSQL 17 (podman, trust auth, `avoirs` loaded with `psql`), published AOT exe, 2160x1350 px capture (scale 1.5), English + Dark then French + Light. Seen and read: no button with the pointer away, muted button on the hovered row (numbers end before it), pill + accent + tooltip ("Open clients · id (Ctrl+B)" / "Ouvrir clients · id (Ctrl+B)"; the tooltip and the menu popups were in the capture, contrary to the card's expectation), click opens a tab on `ventes.clients` (`@p1`, row 10482), `avoirs.commande_id` button opens the two-item menu under the button with the button lit and the cell active, item 1 and item 2 (composite `id = @p1 AND client_id = @p2`) open `commandes` row 1 with no `42883`, click on the text part then `Ctrl+B` opens the menu, `Ctrl+B` on `avoirs.client_id` (composite only) opens the tab directly, `avoirs` row 2 (NULL keys) has no button, typing in the editor still works after following a key.
+- not driven (no drag action): a narrow column (covered by `TextRoom` tests); not driven (scale): 100 / 125 / 200 % (driven at 150 %); not driven (time): live theme switch with the grid shown (brushes reset on `ActualThemeVariantChanged` as before), the hand cursor (not visible in the captures).

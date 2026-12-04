@@ -62,6 +62,12 @@ public sealed class DataGridCanvas : Control
     private IReadOnlySet<int> _filteredColumns = new HashSet<int>();
     private IReadOnlySet<int> _foreignKeyColumns = new HashSet<int>();
     private int _menuColumn = -1;
+    private IReadOnlySet<int> _followColumns = new HashSet<int>();
+    private long _hoverRow = -1;
+    private (long Row, int Column)? _hoverFollow;
+    private (long Row, int Column)? _followMenuCell;
+    private static readonly Cursor HandCursor = new(StandardCursorType.Hand);
+    private static readonly Cursor ResizeCursor = new(StandardCursorType.SizeWestEast);
 
     /// <summary>Creates the canvas, reading the row height from the token resources.</summary>
     public DataGridCanvas()
@@ -111,6 +117,54 @@ public sealed class DataGridCanvas : Control
             InvalidateVisual();
         }
     }
+
+    /// <summary>Raised when the user presses the foreign key button inside a cell; the host opens the referenced row or a choice menu.</summary>
+    public event EventHandler<CellRequestedEventArgs>? FollowCellRequested;
+
+    /// <summary>Gets or sets the columns whose cells may show the foreign key button.</summary>
+    public IReadOnlySet<int> FollowColumns
+    {
+        get => _followColumns;
+        set
+        {
+            if (_followColumns.SetEquals(value))
+            {
+                return;
+            }
+
+            _followColumns = value;
+            if (!_userResized)
+            {
+                MeasureColumns();
+            }
+
+            InvalidateVisual();
+        }
+    }
+
+    /// <summary>Gets or sets the test that tells whether a cell has the button; <see langword="null"/> means no button anywhere.</summary>
+    public Func<long, int, bool>? CanFollowCell { get; set; }
+
+    /// <summary>Gets or sets the function that returns the tooltip of the button of a cell.</summary>
+    public Func<long, int, string?>? FollowTip { get; set; }
+
+    /// <summary>Gets or sets the cell whose choice menu is open (its button stays lit), or <see langword="null"/>.</summary>
+    public (long Row, int Column)? FollowMenuCell
+    {
+        get => _followMenuCell;
+        set
+        {
+            _followMenuCell = value;
+            InvalidateVisual();
+        }
+    }
+
+    /// <summary>Gets the point where the choice menu of a cell's button hangs, in canvas coordinates.</summary>
+    /// <param name="row">Grid row index.</param>
+    /// <param name="column">Column index.</param>
+    /// <returns>The bottom-left corner of the button box, or <see langword="null"/> when it is scrolled out.</returns>
+    public Point? FollowAnchor(long row, int column) =>
+        FollowBox(row, column) is { } box ? new Point(box.X, box.Y + box.Height) : null;
 
     /// <summary>Raised by <c>Ctrl+Shift+C</c>: copy the selection in the last chosen format.</summary>
     public event EventHandler? CopyAgainRequested;
@@ -325,6 +379,7 @@ public sealed class DataGridCanvas : Control
             {
                 for (var col = firstCol; col < endCol; col++)
                 {
+                    var followCol = _followColumns.Contains(col) ? CanFollowCell : null;
                     var left = GutterWidth + _layout.ColumnLeft(col) - _scrollX;
                     var colWidth = _layout.ColumnWidth(col);
                     var info = source.Columns[col];
@@ -332,7 +387,7 @@ public sealed class DataGridCanvas : Control
                     {
                         for (var row = firstRow; row < endRow; row++)
                         {
-                            DrawCell(context, b, source, edit, row, col, info, left, headerHeight + (row * rowHeight) - _scrollY, colWidth, rowHeight);
+                            DrawCell(context, b, source, edit, followCol, row, col, info, left, headerHeight + (row * rowHeight) - _scrollY, colWidth, rowHeight);
                         }
 
                         DrawHeader(context, b, edit, col, info, left, colWidth, headerHeight);
@@ -359,7 +414,7 @@ public sealed class DataGridCanvas : Control
         LastRenderMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
     }
 
-    private void DrawCell(DrawingContext context, GridBrushes b, IGridDataSource source, GridEditController? edit, long row, int col, ColumnInfo info, double left, double top, double colWidth, double rowHeight)
+    private void DrawCell(DrawingContext context, GridBrushes b, IGridDataSource source, GridEditController? edit, Func<long, int, bool>? followCol, long row, int col, ColumnInfo info, double left, double top, double colWidth, double rowHeight)
     {
         var state = edit?.GetRowState(row) ?? RowState.Unchanged;
         var cell = new Rect(left, top, colWidth, rowHeight);
@@ -405,18 +460,52 @@ public sealed class DataGridCanvas : Control
         value = CellText.Preview(value);
         var struck = state == RowState.Deleted;
         var text = Text(value, brush, face, struck);
-        var room = (int)Math.Floor(colWidth - (2 * CellPadding));
+        var follow = followCol is not null && !struck && followCol(row, col);
+        var room = (int)Math.Floor(GridFollowButton.TextRoom(colWidth, CellPadding, follow));
         if (room > 0 && text.Width > room)
         {
             text = Text(value, brush, face, struck, room);
         }
 
-        var x = IsNumeric(info) && face == Face.Mono ? Math.Max(left + CellPadding, left + colWidth - CellPadding - text.Width) : left + CellPadding;
+        var x = IsNumeric(info) && face == Face.Mono ? Math.Max(left + CellPadding, left + colWidth - CellPadding - (follow ? GridFollowButton.Width : 0) - text.Width) : left + CellPadding;
         context.DrawText(text, new Point(x, top + ((rowHeight - text.Height) / 2)));
+        if (follow && (row == _hoverRow || IsActiveCell(row, col) || _followMenuCell == (row, col)))
+        {
+            DrawFollowButton(context, b, row, col);
+        }
+
         if (edit?.IsCellInvalid(row, col) == true)
         {
             context.DrawRectangle(null, b.DangerPen, new Rect(left + 0.5, top + 0.5, colWidth - 1, rowHeight - 1));
         }
+    }
+
+    private bool IsActiveCell(long row, int col) => Selection.HasSelection && Selection.ActiveRow == row && Selection.ActiveColumn == col;
+
+    private GridFollowButton.ButtonBox? FollowBox(long row, int column) =>
+        GridFollowButton.Box(_layout, row, column, _scrollX, _scrollY, Math.Max(0, Bounds.Width - GutterWidth), BodyHeight, GutterWidth);
+
+    // The link-out arrow at the right edge of a cell; lit (pill and accent) while hovered or while its menu is open.
+    private void DrawFollowButton(DrawingContext context, GridBrushes b, long row, int col)
+    {
+        if (FollowBox(row, col) is not { } box)
+        {
+            return;
+        }
+
+        var lit = _hoverFollow == (row, col) || _followMenuCell == (row, col);
+        var cx = Math.Round(box.X + (box.Width / 2)) + 0.5;
+        var cy = Math.Round(box.Y + (box.Height / 2)) + 0.5;
+        if (lit)
+        {
+            const double Pill = GridFollowButton.PillSize;
+            context.DrawRectangle(b.AccentSoft, null, new RoundedRect(new Rect(cx - (Pill / 2), cy - (Pill / 2), Pill, Pill), 4));
+        }
+
+        var pen = lit ? b.AccentPen : b.AccentLinePen;
+        context.DrawLine(pen, new Point(cx - 4, cy + 4), new Point(cx + 4, cy - 4));
+        context.DrawLine(pen, new Point(cx - 1, cy - 4), new Point(cx + 4, cy - 4));
+        context.DrawLine(pen, new Point(cx + 4, cy - 4), new Point(cx + 4, cy + 1));
     }
 
     private void DrawHeader(DrawingContext context, GridBrushes b, GridEditController? edit, int col, ColumnInfo info, double left, double colWidth, double headerHeight)
@@ -606,7 +695,16 @@ public sealed class DataGridCanvas : Control
         EditController?.Cancel();
         if (point.Y > _layout.HeaderHeight)
         {
-            if (e.GetCurrentPoint(this).Properties.IsRightButtonPressed)
+            var properties = e.GetCurrentPoint(this).Properties;
+            if (properties.IsLeftButtonPressed && !properties.IsRightButtonPressed && FollowHit(point) is { } followed)
+            {
+                SelectAt(point, false);
+                FollowCellRequested?.Invoke(this, new CellRequestedEventArgs(followed.Row, followed.Column, FollowAnchor(followed.Row, followed.Column) ?? point));
+                e.Handled = true;
+                return; // the host may have switched the grid to another result: no capture, edit or scroll on the old layout
+            }
+
+            if (properties.IsRightButtonPressed)
             {
                 SelectAt(point, false, true);
                 BodyMenuRequested?.Invoke(this, new ColumnMenuRequestedEventArgs(-1, point));
@@ -682,8 +780,23 @@ public sealed class DataGridCanvas : Control
 
         var (hover, hoverButton) = point.Y <= _layout.HeaderHeight ? HeaderHit(point) : (-1, 0);
         SetHover(hover, hoverButton);
+        var onFollow = false;
+        if (_followColumns.Count > 0 && CanFollowCell is not null)
+        {
+            var cell = point.Y > _layout.HeaderHeight && _source is { } src ? GridFollowButton.CellAt(_layout, point.X, point.Y, _scrollX, _scrollY, src.RowCount, GutterWidth) : null;
+            var hit = FollowHit(point);
+            onFollow = hit is not null;
+            SetFollowHover(cell?.Row ?? -1, hit);
+        }
+
+        if (onFollow)
+        {
+            Cursor = HandCursor;
+            return;
+        }
+
         var onHandle = point.Y <= _layout.HeaderHeight && _layout.ResizeHandleAt(point.X - GutterWidth, _scrollX, ResizeTolerance) >= 0;
-        Cursor = onHandle ? new Cursor(StandardCursorType.SizeWestEast) : null;
+        Cursor = onHandle ? ResizeCursor : null;
     }
 
     /// <inheritdoc />
@@ -691,6 +804,40 @@ public sealed class DataGridCanvas : Control
     {
         base.OnPointerExited(e);
         SetHover(-1, 0);
+        SetFollowHover(-1, null);
+    }
+
+    // The cell whose button box holds the point and that has the button.
+    private (long Row, int Column)? FollowHit(Point point)
+    {
+        if (_source is not { } source || _followColumns.Count == 0 || CanFollowCell is not { } can
+            || GridFollowButton.CellAt(_layout, point.X, point.Y, _scrollX, _scrollY, source.RowCount, GutterWidth) is not { } cell
+            || !_followColumns.Contains(cell.Column)
+            || FollowBox(cell.Row, cell.Column) is not { } box
+            || !box.Contains(point.X, point.Y))
+        {
+            return null;
+        }
+
+        return EditController?.GetRowState(cell.Row) != RowState.Deleted && can(cell.Row, cell.Column) ? cell : null;
+    }
+
+    private void SetFollowHover(long row, (long Row, int Column)? cell)
+    {
+        if (row == _hoverRow && cell == _hoverFollow)
+        {
+            return;
+        }
+
+        var tipChanged = cell != _hoverFollow;
+        _hoverRow = row;
+        _hoverFollow = cell;
+        if (tipChanged)
+        {
+            ToolTip.SetTip(this, cell is { } c ? FollowTip?.Invoke(c.Row, c.Column) : null);
+        }
+
+        InvalidateVisual();
     }
 
     // The column under a header point and the button under it (0 none, 1 sort, 2 filter); the resize handle wins over the buttons.
@@ -974,14 +1121,15 @@ public sealed class DataGridCanvas : Control
         for (var col = 0; col < widths.Length; col++)
         {
             var info = source.Columns[col];
-            var max = Text(info.Name, brush, Face.UiSemibold).Width + 6 + Text(info.DataTypeName, brush, Face.MonoSmall).Width + KeyGlyphWidth + ButtonsZone;
+            var header = Text(info.Name, brush, Face.UiSemibold).Width + 6 + Text(info.DataTypeName, brush, Face.MonoSmall).Width + KeyGlyphWidth + ButtonsZone;
+            var values = 0d;
             for (var row = 0; row < sample; row++)
             {
                 var value = CellText.Preview(CellFormatter.FormatDisplay(source.GetCell(row, col), info) ?? "NULL");
-                max = Math.Max(max, Text(value, brush, Face.Mono).Width);
+                values = Math.Max(values, Text(value, brush, Face.Mono).Width);
             }
 
-            widths[col] = max + (2 * CellPadding);
+            widths[col] = Math.Max(header, values + (_followColumns.Contains(col) ? GridFollowButton.Width : 0)) + (2 * CellPadding);
         }
 
         _layout.SetColumnWidths(widths);
@@ -1043,6 +1191,9 @@ public sealed class DataGridCanvas : Control
         new Pen(ResolveBrush("SquillBorderSubtleBrush")),
         ResolveBrush("SquillSelectionBrush"),
         ResolveBrush("SquillAccentBrush"),
+        ResolveBrush("SquillAccentSoftBrush"),
+        new Pen(ResolveBrush("SquillAccentBrush"), 1.5),
+        new Pen(ResolveBrush("SquillAccentLineBrush"), 1.5),
         ResolveBrush("SquillSuccessBrush"),
         ResolveBrush("SquillDangerBrush"),
         ResolveBrush("SquillCellNullBrush"),
@@ -1083,7 +1234,7 @@ public sealed class DataGridCanvas : Control
 
     private sealed record Faces(Typeface UiSemibold, Typeface Mono, Typeface MonoItalic, double MonoSize);
 
-    private sealed record GridBrushes(IBrush Surface, IBrush Raised, IBrush Text, IBrush HeaderText, IBrush Muted, Pen Border, Pen BorderSubtle, IBrush Selection, IBrush Accent, IBrush Success, IBrush Danger, IBrush CellNull, IBrush CellModified, IBrush CellAdded, IBrush CellDeleted, Pen DangerPen);
+    private sealed record GridBrushes(IBrush Surface, IBrush Raised, IBrush Text, IBrush HeaderText, IBrush Muted, Pen Border, Pen BorderSubtle, IBrush Selection, IBrush Accent, IBrush AccentSoft, Pen AccentPen, Pen AccentLinePen, IBrush Success, IBrush Danger, IBrush CellNull, IBrush CellModified, IBrush CellAdded, IBrush CellDeleted, Pen DangerPen);
 }
 
 /// <summary>Data of <see cref="DataGridCanvas.ColumnMenuRequested"/>.</summary>
@@ -1095,6 +1246,22 @@ public sealed class ColumnMenuRequestedEventArgs(int column, Point anchor) : Eve
     public int Column { get; } = column;
 
     /// <summary>Gets where the menu hangs, in canvas coordinates.</summary>
+    public Point Anchor { get; } = anchor;
+}
+
+/// <summary>Data of <see cref="DataGridCanvas.FollowCellRequested"/>.</summary>
+/// <param name="row">The row of the cell.</param>
+/// <param name="column">The column of the cell.</param>
+/// <param name="anchor">Where a choice menu hangs, in canvas coordinates.</param>
+public sealed class CellRequestedEventArgs(long row, int column, Point anchor) : EventArgs
+{
+    /// <summary>Gets the row of the cell.</summary>
+    public long Row { get; } = row;
+
+    /// <summary>Gets the column of the cell.</summary>
+    public int Column { get; } = column;
+
+    /// <summary>Gets where a choice menu hangs, in canvas coordinates.</summary>
     public Point Anchor { get; } = anchor;
 }
 

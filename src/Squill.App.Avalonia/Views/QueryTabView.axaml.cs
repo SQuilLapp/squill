@@ -65,6 +65,7 @@ public sealed partial class QueryTabView : UserControl
         ResultGrid.Canvas.ColumnMenuRequested += OnColumnMenuRequested;
         ResultGrid.Canvas.BodyMenuRequested += OnBodyMenuRequested;
         ResultGrid.Canvas.ForeignKeyRequested += (_, _) => OnForeignKeyKey();
+        ResultGrid.Canvas.FollowCellRequested += (_, e) => FollowAt(e.Row, e.Column, e.Anchor);
         ResultGrid.Canvas.CopyAgainRequested += (_, _) => _result?.CopyAsCommand.Execute(_lastCopyFormat);
         ResultGrid.Canvas.ColumnSortRequested += (_, e) => _viewState?.ToggleSort(e.Column);
         EditorHost.AddHandler(KeyDownEvent, OnEditorPreviewKeyDown, RoutingStrategies.Tunnel);
@@ -467,6 +468,10 @@ public sealed partial class QueryTabView : UserControl
         canvas.SortDescending = _viewState?.Sort?.Descending ?? false;
         canvas.FilteredColumns = _viewState is null ? new HashSet<int>() : _viewState.Filters.Select(c => c.Filter.Column).ToHashSet();
         canvas.ForeignKeyColumns = _result?.DisplayGrid is { } grid ? Enumerable.Range(0, grid.Columns.Count).Where(c => _result.ForeignKeysAt(c).Count > 0).ToHashSet() : new HashSet<int>();
+        var result = _result?.DisplayGrid is null ? null : _result;
+        canvas.FollowColumns = result is null ? new HashSet<int>() : result.NavigableColumns.ToHashSet();
+        canvas.CanFollowCell = result is null ? null : result.CanFollowAt;
+        canvas.FollowTip = result is null ? null : (r, c) => result.FollowTipAt(r, c, KeymapInput.Display("grid.followForeignKey"));
     }
 
     private void OnColumnMenuRequested(object? sender, ColumnMenuRequestedEventArgs e)
@@ -534,38 +539,58 @@ public sealed partial class QueryTabView : UserControl
         var menu = new ContextMenu();
         menu.Items.Add(Item(UiText.Get("results.copy"), RowTextFormat.Tsv, false));
         menu.Items.Add(copyAs);
-        AddKeyItems(menu, result, (int)ResultGrid.Canvas.PressedRow, ResultGrid.Canvas.PressedColumn, false);
+        AddKeyItems(menu, result, (int)ResultGrid.Canvas.PressedRow, ResultGrid.Canvas.PressedColumn);
         menu.Open(ResultGrid.Canvas);
     }
 
-    // Ctrl+B: follow the foreign key of the active cell; a menu when the column belongs to several keys.
+    // Ctrl+B: the same path as the cell button, from the active cell.
     private void OnForeignKeyKey()
     {
-        if (_result is not { } result || !ResultGrid.Canvas.Selection.HasSelection)
+        var canvas = ResultGrid.Canvas;
+        if (!canvas.Selection.HasSelection)
             return;
-        var row = (int)ResultGrid.Canvas.Selection.ActiveRow;
-        var column = ResultGrid.Canvas.Selection.ActiveColumn;
-        var keys = result.ForeignKeysAt(column);
-        if (keys.Count == 1)
+        var row = canvas.Selection.ActiveRow;
+        var column = canvas.Selection.ActiveColumn;
+        FollowAt(row, column, canvas.FollowAnchor(row, column) ?? new Point(48, 48));
+    }
+
+    // One key opens the referenced row; several open a menu under the button, one item per key.
+    private void FollowAt(long row, int column, Point anchor)
+    {
+        if (_result is not { } result)
+            return;
+        var choices = result.FollowChoicesAt(row, column);
+        if (choices.Count == 1)
         {
-            var jump = new KeyJump(row, keys[0]);
-            if (result.CanFollow(jump))
-                result.OpenReferencedRowCommand.Execute(jump);
+            result.OpenReferencedRowCommand.Execute(new KeyJump((int)row, choices[0]));
         }
-        else if (keys.Count > 1)
+        else if (choices.Count > 1)
         {
             var menu = new ContextMenu();
-            AddKeyItems(menu, result, row, column, true);
-            menu.Open(ResultGrid.Canvas);
+            foreach (var choice in choices)
+            {
+                // Avalonia reads "_" as an access key: double it.
+                var item = new MenuItem { Header = ResultViewModel.FollowChoiceText(choice).Replace("_", "__") };
+                item.Click += (_, _) => result.OpenReferencedRowCommand.Execute(new KeyJump((int)row, choice));
+                menu.Items.Add(item);
+            }
+
+            var canvas = ResultGrid.Canvas;
+            canvas.FollowMenuCell = (row, column);
+            menu.Closed += (_, _) => canvas.FollowMenuCell = null;
+            menu.PlacementTarget = canvas;
+            menu.Placement = PlacementMode.Bottom;
+            menu.PlacementRect = new Rect(anchor.X, anchor.Y - GridFollowButton.Width, GridFollowButton.Width, GridFollowButton.Width);
+            menu.Open(canvas);
         }
     }
 
     // Go to referenced row (a submenu when several keys include the column) and Referencing rows >.
-    private static void AddKeyItems(ContextMenu menu, ResultViewModel result, int row, int column, bool referencedOnly)
+    private static void AddKeyItems(ContextMenu menu, ResultViewModel result, int row, int column)
     {
         var keys = result.ForeignKeysAt(column);
-        var referencing = referencedOnly ? [] : result.ReferencingTables(row);
-        if ((keys.Count > 0 && !referencedOnly) || referencing.Count > 0)
+        var referencing = result.ReferencingTables(row);
+        if (keys.Count > 0 || referencing.Count > 0)
             menu.Items.Add(new Separator());
         MenuItem Item(string text, KeyJump jump, IRelayCommand command)
         {
