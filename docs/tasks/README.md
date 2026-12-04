@@ -523,7 +523,7 @@ Depends on: <card ids, ranges allowed>
 | [P21-84](phase-21/P21-84-winui-collapsible-properties-panel.md) | Presentation and WinUI: collapsible right properties panel with an icon rail | none | done |
 | [P21-85](phase-21/P21-85-avalonia-collapsible-properties-panel.md) | Avalonia: collapsible right properties panel with an icon rail | P21-84 | done |
 | [P21-123](phase-21/P21-123-winui-parameters-panel-crash.md) | WinUI crash when the parameters panel opens, then typed panel values | P21-29, P21-121 | done |
-| [P21-124](phase-21/P21-124-mysql-dump-unqualified-names.md) | MySQL / MariaDB: a schema dump restores into the connected database | P21-48, P21-49 | todo |
+| [P21-124](phase-21/P21-124-mysql-dump-unqualified-names.md) | MySQL / MariaDB: a schema dump restores into the connected database | P21-48, P21-49 | done |
 | [P21-86](phase-21/P21-86-linux-build-publish-first-run.md) | Linux: first build, Native AOT publish and start of the Avalonia head | none | todo |
 | [P21-87](phase-21/P21-87-linux-avalonia-drive.md) | Linux: verification pass of the Avalonia head | P21-86 | todo |
 | [P21-88](phase-21/P21-88-macos-build-publish-first-run.md) | macOS: first build, Native AOT publish and start of the Avalonia head | P21-86 | todo |

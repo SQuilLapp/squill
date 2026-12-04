@@ -1,6 +1,6 @@
 # P21-124 - MySQL / MariaDB: a schema dump restores into the connected database
 
-Status: todo
+Status: done
 Depends on: P21-48, P21-49
 
 ## Goal
@@ -25,12 +25,12 @@ Exists today (checked in the code):
 - Triggers (the dump does not write them today), a "target database" option in the dump dialog, PostgreSQL / SQL Server dumps into another schema.
 
 ## Tasks
-- [ ] Tests first (must fail on the current code), `tests/Squill.Presentation.Tests/Dump/SchemaDumpWriterTests.cs` with the `SchemaOnlyConnection` fake (`ServerVersion` is fine for MySQL too): a MySQL snapshot `new SchemaSnapshot("squill", [...])` with a parent, a child referencing it, a two-table foreign key cycle, an index, a view (`Definition` = `select 1`) and `DumpOptions { DropIfExists = true }`; assert the script contains `` CREATE TABLE `sd_parent` ``, `` REFERENCES `sd_parent` ``, `` DROP TABLE IF EXISTS `sd_parent` ``, `` CREATE VIEW `v` `` and the late `ALTER TABLE` unqualified, and does not contain `` `squill`. ``. Add a foreign key whose `ReferencedSchema` is `other`: it stays `` `other`.`x` ``. Add one PostgreSQL assertion that `"public".` is still written (no change for other dialects).
-- [ ] Implement in `SchemaDumpWriter` (comment the why in one line: on MySQL the schema is the database, so a qualified dump cannot be restored elsewhere).
-- [ ] Docker-gated proof: `rtk pwsh eng/run-docker-tests.ps1 -Engine mysql -Filter '--filter-class *SchemaDumpFlowTests'`, then `-Engine mariadb` with the same filter; both must pass (they fail before the fix with "Table 'sd_parent' already exists": record that first run in the Done notes). Then the full `-Engine mysql` and `-Engine mariadb` runs to check nothing else broke; write any unrelated failure in the Done notes, do not fix it here. Also run `-Engine postgres` and `-Engine sqlserver` with the same filter (unchanged behaviour). A skipped Docker test is never reported as verified.
-- [ ] Remove the "Bug: schema dump restore on MySQL / MariaDB" entry from `docs/ideas.md` (and add the view-body follow-up there only if it is not written as a card).
-- [ ] Recipe 2 acceptance: `rtk dotnet build Squill.slnx -c Release -warnaserror`, `rtk bypass dotnet test --solution Squill.slnx -c Release`; no head code changes, so no AOT publish and no drive.
-- [ ] Close everything: containers left by the Docker runs (`podman ps -a` lists nothing of this card), `rtk dotnet build-server shutdown`.
+- [x] Tests first (must fail on the current code), `tests/Squill.Presentation.Tests/Dump/SchemaDumpWriterTests.cs` with the `SchemaOnlyConnection` fake (`ServerVersion` is fine for MySQL too): a MySQL snapshot `new SchemaSnapshot("squill", [...])` with a parent, a child referencing it, a two-table foreign key cycle, an index, a view (`Definition` = `select 1`) and `DumpOptions { DropIfExists = true }`; assert the script contains `` CREATE TABLE `sd_parent` ``, `` REFERENCES `sd_parent` ``, `` DROP TABLE IF EXISTS `sd_parent` ``, `` CREATE VIEW `v` `` and the late `ALTER TABLE` unqualified, and does not contain `` `squill`. ``. Add a foreign key whose `ReferencedSchema` is `other`: it stays `` `other`.`x` ``. Add one PostgreSQL assertion that `"public".` is still written (no change for other dialects).
+- [x] Implement in `SchemaDumpWriter` (comment the why in one line: on MySQL the schema is the database, so a qualified dump cannot be restored elsewhere).
+- [x] Docker-gated proof: `rtk pwsh eng/run-docker-tests.ps1 -Engine mysql -Filter '--filter-class *SchemaDumpFlowTests'`, then `-Engine mariadb` with the same filter; both must pass (they fail before the fix with "Table 'sd_parent' already exists": record that first run in the Done notes). Then the full `-Engine mysql` and `-Engine mariadb` runs to check nothing else broke; write any unrelated failure in the Done notes, do not fix it here. Also run `-Engine postgres` and `-Engine sqlserver` with the same filter (unchanged behaviour). A skipped Docker test is never reported as verified.
+- [x] Remove the "Bug: schema dump restore on MySQL / MariaDB" entry from `docs/ideas.md` (and add the view-body follow-up there only if it is not written as a card).
+- [x] Recipe 2 acceptance: `rtk dotnet build Squill.slnx -c Release -warnaserror`, `rtk bypass dotnet test --solution Squill.slnx -c Release`; no head code changes, so no AOT publish and no drive.
+- [x] Close everything: containers left by the Docker runs (`podman ps -a` lists nothing of this card), `rtk dotnet build-server shutdown`.
 
 ## Acceptance criteria
 - Recipe 2 acceptance ([recipe.md](recipe.md)).
@@ -45,3 +45,9 @@ Exists today (checked in the code):
 
 ## Suggested commit message
 Restore MySQL and MariaDB schema dumps into the connected database
+
+## Outcome
+- Diagnosis checked in code: all claims held (qualification at the four places in `SchemaDumpWriter`, `TableDesign.FromTable` keeping `Schema`, unqualified routine signatures). No wrong diagnosis found.
+- Fix kept in `SchemaDumpWriter` only: `bare` (= `DefaultSchema` on `DatabaseDialect.MySql`, else null) and two helpers, `Bare` and `BareDesign`. The foreign key cycle is computed on the original design, only what is written is stripped.
+- Before the fix, `-Engine mysql --filter-class *SchemaDumpFlowTests` failed (`DumpAndRestore_GivesTheSameSchemaAndRows`, "Table 'sd_parent' already exists" path in `SchemaDumpFlowScenario`); after the fix it passes on mysql, mariadb, postgres and sqlserver. The new MySQL unit test failed before the fix too.
+- View bodies are not rewritten (out of scope). Not observed in a run (no view in the flow scenario). Proposed follow-up card: rewrite `` `db`.`table` `` references inside MySQL view definitions when dumping (needs a parser pass).

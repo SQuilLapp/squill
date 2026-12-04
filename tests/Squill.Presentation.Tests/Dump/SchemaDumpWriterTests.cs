@@ -157,6 +157,46 @@ public sealed class SchemaDumpWriterTests : IAsyncDisposable
         Assert.True(text.IndexOf("DROP TABLE IF EXISTS", StringComparison.Ordinal) < text.IndexOf("CREATE TABLE", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task WriteAsync_MySql_WritesNamesOfTheDumpedDatabaseUnqualified()
+    {
+        TableInfo T(string name, ForeignKeyInfo[] fks) =>
+            new("squill", name, TableKind.Table, [new ColumnDefinition("id", "int", false, true, null), new ColumnDefinition("o_id", "int", true, false, null)], [new IndexInfo("ix_" + name, false, ["o_id"])], fks);
+        var schema = new SchemaSnapshot("squill",
+        [
+            T("sd_parent", []),
+            T("sd_child", [new ForeignKeyInfo("fk_c", ["o_id"], "squill", "sd_parent", ["id"])]),
+            T("cyc_a", [new ForeignKeyInfo("fk_a", ["o_id"], "squill", "cyc_b", ["id"])]),
+            T("cyc_b", [new ForeignKeyInfo("fk_b", ["o_id"], "squill", "cyc_a", ["id"])]),
+            T("far", [new ForeignKeyInfo("fk_far", ["o_id"], "other", "x", ["id"])]),
+            new TableInfo("squill", "v", TableKind.View, [], [], [], Definition: "select 1"),
+        ]);
+        var writer = new StringWriter();
+
+        await SchemaDumpWriter.WriteAsync(writer, new SchemaOnlyConnection(), DatabaseDialect.MySql, schema, new DumpOptions { DropIfExists = true }, null, Ct);
+
+        var text = writer.ToString();
+        Assert.Contains("CREATE TABLE `sd_parent`", text, StringComparison.Ordinal);
+        Assert.Contains("REFERENCES `sd_parent`", text, StringComparison.Ordinal);
+        Assert.Contains("DROP TABLE IF EXISTS `sd_parent`", text, StringComparison.Ordinal);
+        Assert.Contains("DROP VIEW IF EXISTS `v`", text, StringComparison.Ordinal);
+        Assert.Contains("CREATE VIEW `v`", text, StringComparison.Ordinal);
+        Assert.Contains("ALTER TABLE `cyc_", text, StringComparison.Ordinal);
+        Assert.Contains("REFERENCES `other`.`x`", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("`squill`.", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WriteAsync_PostgreSql_StillQualifiesWithTheSchema()
+    {
+        var schema = new SchemaSnapshot("public", [Table("a", "fk_a", "b"), Table("b", "fk_b", "a")]);
+        var writer = new StringWriter();
+
+        await SchemaDumpWriter.WriteAsync(writer, new SchemaOnlyConnection(), DatabaseDialect.PostgreSql, schema, new DumpOptions(), null, Ct);
+
+        Assert.Contains("\"public\".", writer.ToString(), StringComparison.Ordinal);
+    }
+
     private sealed class SyncProgress(List<string> sink) : IProgress<string>
     {
         public void Report(string value) => sink.Add(value);

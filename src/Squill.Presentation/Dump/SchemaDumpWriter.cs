@@ -99,9 +99,11 @@ public static class SchemaDumpWriter
         var selected = (options.Tables ?? schema.Tables).Where(t => t.Kind == TableKind.Table).ToList();
         var order = TableDropPlan.Build(selected, schema).Order; // children first
         var generator = DdlGenerators.For(dialect);
+        // On MySQL the schema is the database: a script qualified with it cannot be restored into another database, so the dumped database's own names are written bare.
+        var bare = dialect == DatabaseDialect.MySql ? schema.DefaultSchema : null;
         var skipped = selected.ToDictionary(t => t, t => t.Columns.Where(IsSkipped).Select(c => c.Name).ToList());
 
-        await Put(output, $"-- SQuilL dump of {dialect} {connection.ServerVersion}\n-- Portable within {dialect} only.\n", ct).ConfigureAwait(false);
+        await Put(output, $"-- SQuilL dump of {dialect} {connection.ServerVersion}\n-- Portable within {dialect} only.\n" + (bare is null ? "" : "-- Names are not qualified: the script restores into the database it is run on.\n"), ct).ConfigureAwait(false);
         foreach (var (t, names) in skipped.Where(p => p.Value.Count > 0))
             await Put(output, $"-- Skipped columns of {t.Name} (generated or without a literal form): {string.Join(", ", names)}\n", ct).ConfigureAwait(false);
         await Put(output, "\n", ct).ConfigureAwait(false);
@@ -113,9 +115,9 @@ public static class SchemaDumpWriter
         if (options.DropIfExists)
         {
             foreach (var v in views.AsEnumerable().Reverse())
-                await Put(output, $"DROP {(v.Kind == TableKind.MaterializedView ? "MATERIALIZED VIEW" : "VIEW")} IF EXISTS {SqlQuoting.QualifiedName(v.Schema, v.Name, dialect)};\n", ct).ConfigureAwait(false);
+                await Put(output, $"DROP {(v.Kind == TableKind.MaterializedView ? "MATERIALIZED VIEW" : "VIEW")} IF EXISTS {SqlQuoting.QualifiedName(Bare(v.Schema, bare), v.Name, dialect)};\n", ct).ConfigureAwait(false);
             foreach (var t in order)
-                await Put(output, $"DROP TABLE IF EXISTS {SqlQuoting.QualifiedName(t.Schema, t.Name, dialect)};\n", ct).ConfigureAwait(false);
+                await Put(output, $"DROP TABLE IF EXISTS {SqlQuoting.QualifiedName(Bare(t.Schema, bare), t.Name, dialect)};\n", ct).ConfigureAwait(false);
             await Put(output, "\n", ct).ConfigureAwait(false);
         }
 
@@ -137,31 +139,39 @@ public static class SchemaDumpWriter
                 }
             }
 
-            await Put(output, DdlGenerators.ToScript(generator.CreateTable(design)) + "\n\n", ct).ConfigureAwait(false);
+            await Put(output, DdlGenerators.ToScript(generator.CreateTable(BareDesign(design, bare))) + "\n\n", ct).ConfigureAwait(false);
             created.Add(t);
         }
 
         foreach (var (without, full) in late)
-            await Put(output, DdlGenerators.ToScript(generator.Alter(without, full)) + "\n", ct).ConfigureAwait(false);
+            await Put(output, DdlGenerators.ToScript(generator.Alter(BareDesign(without, bare), BareDesign(full, bare))) + "\n", ct).ConfigureAwait(false);
 
         if (options.IncludeData)
         {
             foreach (var t in Enumerable.Reverse(order))
             {
                 progress?.Report(t.Name);
-                await WriteRowsAsync(output, connection, dialect, t, options.MaxRowsPerTable, ct).ConfigureAwait(false);
+                await WriteRowsAsync(output, connection, dialect, t, bare, options.MaxRowsPerTable, ct).ConfigureAwait(false);
             }
         }
 
         if (views.Count > 0)
             await Put(output, "\n-- Views are written in name order; dependencies between views are not sorted.\n", ct).ConfigureAwait(false);
         foreach (var v in views)
-            await WriteDefinitionAsync(output, DefinitionScript.View(dialect, v), $"view {v.Name}", ct).ConfigureAwait(false);
+            await WriteDefinitionAsync(output, DefinitionScript.View(dialect, v with { Schema = Bare(v.Schema, bare) }), $"view {v.Name}", ct).ConfigureAwait(false);
 
         if (options.IncludeRoutines)
             foreach (var r in schema.Routines.OrderBy(r => r.Schema, StringComparer.OrdinalIgnoreCase).ThenBy(r => r.Name, StringComparer.OrdinalIgnoreCase))
                 await WriteDefinitionAsync(output, DefinitionScript.Routine(dialect, r), $"routine {r.Name}", ct).ConfigureAwait(false);
     }
+
+    private static string? Bare(string? schema, string? bare) => bare is not null && string.Equals(schema, bare, StringComparison.OrdinalIgnoreCase) ? null : schema;
+
+    private static TableDesign BareDesign(TableDesign d, string? bare) => bare is null ? d : d with
+    {
+        Schema = Bare(d.Schema, bare),
+        ForeignKeys = [.. d.ForeignKeys.Select(f => f with { ReferencedSchema = Bare(f.ReferencedSchema, bare) })],
+    };
 
     private static Task Put(TextWriter output, string text, CancellationToken ct) => output.WriteAsync(text.AsMemory(), ct);
 
@@ -181,12 +191,12 @@ public static class SchemaDumpWriter
             await Put(output, "\n" + script.TrimEnd().TrimEnd(';') + ";\n", ct).ConfigureAwait(false);
     }
 
-    private static async Task WriteRowsAsync(TextWriter output, IDatabaseConnection connection, DatabaseDialect dialect, TableInfo table, long? max, CancellationToken ct)
+    private static async Task WriteRowsAsync(TextWriter output, IDatabaseConnection connection, DatabaseDialect dialect, TableInfo table, string? bare, long? max, CancellationToken ct)
     {
         var columns = table.Columns.Where(c => !IsSkipped(c)).ToList();
         if (columns.Count == 0 || max <= 0)
             return;
-        var name = SqlQuoting.QualifiedName(table.Schema, table.Name, dialect);
+        var name = SqlQuoting.QualifiedName(Bare(table.Schema, bare), table.Name, dialect);
         var list = string.Join(", ", columns.Select(c => SqlQuoting.Quote(c.Name, dialect)));
         var keys = table.Columns.Where(c => c.IsPrimaryKey).Select(c => SqlQuoting.Quote(c.Name, dialect)).ToList();
         var sql = $"SELECT {list} FROM {name}" + (keys.Count > 0 ? $" ORDER BY {string.Join(", ", keys)}" : "");

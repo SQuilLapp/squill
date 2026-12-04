@@ -48,6 +48,7 @@
 
 ### Fixed
 
+- MySQL / MariaDB schema dumps now restore into the connected database (names of the dumped database are no longer qualified); dumps made before still point at the source database.
 - Avalonia explorer context menu showed every entry for every node and its clicks found no node (the menu did not get the node as data context before opening).
 - Foreign keys in the grid, in both heads: a key glyph on foreign key column headers, `Go to referenced row` (`Ctrl+B`) and `Referencing rows` in the cell context menu, each opening the matching rows in a new query tab.
 - WinUI Git commit dialog colours were not repainted on a theme change.
