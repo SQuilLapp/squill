@@ -51,6 +51,11 @@ public interface IDialogService
     /// <returns>The chosen path, or <see langword="null"/> when cancelled. The default implementation, kept until the heads draw the import wizard, cancels.</returns>
     ValueTask<string?> PickOpenFileAsync(string title, IReadOnlyList<string> extensions) => ValueTask.FromResult<string?>(null);
 
+    /// <summary>Asks the user to choose an existing folder.</summary>
+    /// <param name="title">Dialog title.</param>
+    /// <returns>The chosen folder path, or <see langword="null"/> when cancelled.</returns>
+    ValueTask<string?> PickFolderAsync(string title) => ValueTask.FromResult<string?>(null);
+
     /// <summary>Shows the import wizard in its own modal window and returns when it is closed.</summary>
     /// <param name="wizard">The wizard to draw. The default implementation, kept until the heads draw it, shows nothing.</param>
     /// <returns>A task that completes when the window is closed.</returns>

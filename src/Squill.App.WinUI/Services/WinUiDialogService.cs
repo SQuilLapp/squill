@@ -119,6 +119,18 @@ internal sealed class WinUiDialogService : IDialogService
     }
 
     /// <inheritdoc />
+    public async ValueTask<string?> PickFolderAsync(string title)
+    {
+        if (_window is null)
+            return null;
+        var picker = new FolderPicker();
+        picker.FileTypeFilter.Add("*");
+        InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(_window));
+        var folder = await picker.PickSingleFolderAsync();
+        return folder?.Path;
+    }
+
+    /// <inheritdoc />
     public async ValueTask ShowImportWizardAsync(Squill.Presentation.Import.ImportWizardViewModel wizard)
     {
         if (_window is null)

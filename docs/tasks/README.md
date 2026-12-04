@@ -535,7 +535,7 @@ Depends on: <card ids, ranges allowed>
 | [P21-96](phase-21/P21-96-avalonia-ai-assistant.md) | AI assistant (5/5): Avalonia panel and settings, README and privacy notes | P21-94, P21-95 | todo |
 | [P21-97](phase-21/P21-97-mariadb-activity-statement-text.md) | MariaDB: blocked statement text in the activity reader | P21-01 | done |
 | [P21-98](phase-21/P21-98-mariadb-corpus-and-tls-tests.md) | MariaDB: SQL corpus JSON operators and the TLS test premise | P21-01 | done |
-| [P21-99](phase-21/P21-99-oracle-wallet-editor-field.md) | Oracle: wallet folder in the connection editors | P21-08 | todo |
+| [P21-99](phase-21/P21-99-oracle-wallet-editor-field.md) | Oracle: wallet folder in the connection editors | P21-08 | done |
 | [P21-100](phase-21/P21-100-oracle-session-after-killed-bridge.md) | Oracle: a killed bridge leaves the session looking connected | P21-03 | todo |
 | [P21-101](phase-21/P21-101-oracle-missing-password-message.md) | Oracle: an empty password gives "Value cannot be null" | P21-03 | todo |
 | [P21-102](phase-21/P21-102-presentation-tests-hang.md) | Presentation tests hang intermittently (SchemaCompareViewModelTests) | none | done |

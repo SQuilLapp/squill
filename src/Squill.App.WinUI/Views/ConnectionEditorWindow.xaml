@@ -156,6 +156,14 @@
                     </StackPanel>
                   </Expander>
                 </StackPanel>
+                <StackPanel x:Name="WalletFields" Spacing="6">
+                  <TextBlock Style="{StaticResource FieldLabelStyle}" loc:Loc.Key="connections.walletPath" />
+                  <Grid ColumnDefinitions="*,8,Auto">
+                    <TextBox x:Name="WalletBox" Style="{StaticResource FieldBoxStyle}" TextChanged="OnWalletChanged" />
+                    <Button x:Name="WalletBrowse" Grid.Column="2" Height="30" MinHeight="30" Click="OnWalletBrowse" loc:Loc.Key="connections.browse" />
+                  </Grid>
+                  <TextBlock Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" loc:Loc.Key="connections.walletHint" />
+                </StackPanel>
                 <Grid ColumnDefinitions="*,16,*">
                   <StackPanel x:Name="ConnectTimeoutFields" Spacing="6">
                     <TextBlock Style="{StaticResource FieldLabelStyle}" loc:Loc.Key="connections.connectTimeout" />

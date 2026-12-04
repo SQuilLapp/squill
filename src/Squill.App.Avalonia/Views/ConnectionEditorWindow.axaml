@@ -228,6 +228,14 @@
                         </StackPanel>
                       </Expander>
                     </StackPanel>
+                    <StackPanel Name="WalletFields" Spacing="6" IsVisible="{Binding SupportsWallet}">
+                      <TextBlock Text="{loc:Text connections.walletPath}" Classes="lbl" />
+                      <Grid ColumnDefinitions="*,Auto">
+                        <TextBox Name="WalletBox" Text="{Binding WalletPath, Mode=TwoWay}" />
+                        <Button Name="WalletBrowse" Grid.Column="1" Content="{loc:Text connections.browse}" Margin="6,0,0,0" Command="{Binding BrowseWalletCommand}" />
+                      </Grid>
+                      <TextBlock Text="{loc:Text connections.walletHint}" Classes="lbl" TextWrapping="Wrap" />
+                    </StackPanel>
                     <Grid ColumnDefinitions="*,16,*">
                       <StackPanel Name="ConnectTimeoutFields" Spacing="6">
                         <TextBlock Text="{loc:Text connections.connectTimeout}" Classes="lbl" />

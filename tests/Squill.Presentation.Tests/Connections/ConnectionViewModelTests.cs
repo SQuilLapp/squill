@@ -319,6 +319,27 @@ public sealed class ConnectionViewModelTests
     }
 
     [Fact]
+    public async Task Wallet_OracleOnly_BrowseFillsAndSaveKeepsIt()
+    {
+        var editor = NewEditor(Existing());
+        editor.Dialect = DatabaseDialect.Oracle;
+        Assert.True(editor.SupportsWallet);
+        _dialogs.FolderResult = "C:/wallet";
+
+        await editor.BrowseWalletCommand.ExecuteAsync(null);
+        Assert.Equal("C:/wallet", editor.WalletPath);
+        _dialogs.FolderResult = null;
+        await editor.BrowseWalletCommand.ExecuteAsync(null);
+        Assert.Equal("C:/wallet", editor.WalletPath);
+
+        await editor.SaveCommand.ExecuteAsync(null);
+        Assert.Equal("C:/wallet", Assert.Single(_store.Saved).Profile.WalletPath);
+
+        editor.Dialect = DatabaseDialect.PostgreSql;
+        Assert.False(editor.SupportsWallet);
+    }
+
+    [Fact]
     public async Task Save_TlsFiles_AreSavedAndPassphraseGoesToTheSecretStore()
     {
         var dir = Directory.CreateTempSubdirectory();

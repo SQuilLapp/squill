@@ -127,6 +127,16 @@ internal sealed class AvaloniaDialogService : IDialogService
     }
 
     /// <inheritdoc />
+    public async ValueTask<string?> PickFolderAsync(string title)
+    {
+        var storage = Owner?.StorageProvider;
+        if (storage is null)
+            return null;
+        var folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title, AllowMultiple = false });
+        return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
+    }
+
+    /// <inheritdoc />
     public async ValueTask ShowImportWizardAsync(Squill.Presentation.Import.ImportWizardViewModel wizard)
     {
         if (Owner is { } owner)

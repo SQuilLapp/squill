@@ -238,6 +238,7 @@ public sealed partial class ConnectionEditorWindow : Window
             TlsBox.SelectedIndex = (int)editor.Tls;
             TrustBox.IsChecked = editor.TrustServerCertificate;
             SyncText(TlsCaBox, editor.TlsCaFile);
+            SyncText(WalletBox, editor.WalletPath);
             SyncText(TlsCertBox, editor.TlsClientCertFile);
             SyncText(TlsKeyBox, editor.TlsClientKeyFile);
             SyncText(TlsNameBox, editor.TlsServerName);
@@ -264,6 +265,7 @@ public sealed partial class ConnectionEditorWindow : Window
         PasswordCommandFields.Visibility = editor.PasswordIsCommand ? Visibility.Visible : Visibility.Collapsed;
         TlsFields.Visibility = editor.SupportsTls ? Visibility.Visible : Visibility.Collapsed;
         TrustBox.Visibility = editor.SupportsTrustCertificate ? Visibility.Visible : Visibility.Collapsed;
+        WalletFields.Visibility = editor.SupportsWallet ? Visibility.Visible : Visibility.Collapsed;
         TlsFilesExpander.Visibility = editor.SupportsTlsFiles ? Visibility.Visible : Visibility.Collapsed;
         TlsNameFields.Visibility = editor.SupportsTlsServerName ? Visibility.Visible : Visibility.Collapsed;
         TlsPassFields.Visibility = editor.SupportsTlsKeyPassphrase ? Visibility.Visible : Visibility.Collapsed;
@@ -473,6 +475,10 @@ public sealed partial class ConnectionEditorWindow : Window
     private void OnTlsNameChanged(object sender, TextChangedEventArgs e) => Edit(editor => editor.TlsServerName = TlsNameBox.Text);
 
     private void OnTlsPassChanged(object sender, RoutedEventArgs e) => Edit(editor => editor.TlsKeyPassphrase = TlsPassInput.Password);
+
+    private void OnWalletChanged(object sender, TextChangedEventArgs e) => Edit(editor => editor.WalletPath = WalletBox.Text);
+
+    private void OnWalletBrowse(object sender, RoutedEventArgs e) => _editor?.BrowseWalletCommand.Execute(null);
 
     private void OnTlsCaBrowse(object sender, RoutedEventArgs e) => _editor?.BrowseTlsCaCommand.Execute(null);
 

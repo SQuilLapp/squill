@@ -107,6 +107,10 @@ internal sealed class FakeDialogService : IDialogService
 
     public List<Squill.Presentation.Import.ImportWizardViewModel> Wizards { get; } = [];
 
+    public string? FolderResult { get; set; }
+
+    public ValueTask<string?> PickFolderAsync(string title) => ValueTask.FromResult(FolderResult);
+
     public ValueTask<string?> PickOpenFileAsync(string title, IReadOnlyList<string> extensions) => ValueTask.FromResult(OpenFileResult);
 
     public ValueTask ShowImportWizardAsync(Squill.Presentation.Import.ImportWizardViewModel wizard)

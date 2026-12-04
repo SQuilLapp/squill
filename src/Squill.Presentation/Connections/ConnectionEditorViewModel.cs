@@ -252,6 +252,9 @@ public sealed partial class ConnectionEditorViewModel : ViewModelBase
     public bool SupportsTrustCertificate => Dialect == DatabaseDialect.SqlServer;
 
     /// <summary>Gets whether the CA file applies to the selected engine (PostgreSQL, MySQL and SQL Server).</summary>
+    public bool SupportsWallet => Dialect == DatabaseDialect.Oracle;
+
+    /// <summary>Gets whether the CA file applies to the selected engine (PostgreSQL, MySQL and SQL Server).</summary>
     public bool SupportsTlsFiles => Dialect is DatabaseDialect.PostgreSql or DatabaseDialect.MySql or DatabaseDialect.SqlServer;
 
     /// <summary>Gets whether the client certificate and key apply to the selected engine (PostgreSQL and MySQL).</summary>
@@ -382,6 +385,7 @@ public sealed partial class ConnectionEditorViewModel : ViewModelBase
         OnPropertyChanged(nameof(SupportsTrustCertificate));
         OnPropertyChanged(nameof(SupportsTimeouts));
         OnPropertyChanged(nameof(SupportsTlsFiles));
+        OnPropertyChanged(nameof(SupportsWallet));
         OnPropertyChanged(nameof(SupportsProxy));
         OnPropertyChanged(nameof(UseProxy));
         OnPropertyChanged(nameof(EffectivePasswordSource));
@@ -463,6 +467,13 @@ public sealed partial class ConnectionEditorViewModel : ViewModelBase
 
     [RelayCommand]
     private Task BrowseTlsClientKeyAsync() => PickAsync("connections.pickTlsKey", ["pem", "key"], path => TlsClientKeyFile = path);
+
+    [RelayCommand]
+    private async Task BrowseWalletAsync()
+    {
+        if (await _dialogs.PickFolderAsync(UiText.Get("connections.pickWallet")) is { } path)
+            WalletPath = path;
+    }
 
     private async Task PickAsync(string titleKey, string[] extensions, Action<string> apply)
     {
