@@ -101,8 +101,8 @@ public sealed class FilterBarUiTests
     {
         var bar = view.FindControl<FilterBar>("FilterBar")!;
         var state = tab.SelectedResult!.View!;
-        bar.FindControl<TextBox>("Search")!.Text = "b";
-        Assert.False(bar.FindControl<Border>("Shortcut")!.IsVisible);
+        view.FindControl<ResultSearchBox>("ResultSearch")!.FindControl<TextBox>("Search")!.Text = "b";
+        Assert.False(view.FindControl<ResultSearchBox>("ResultSearch")!.FindControl<Border>("Shortcut")!.IsVisible);
 
         await Task.Delay(400);
         global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
@@ -119,7 +119,7 @@ public sealed class FilterBarUiTests
         tab.SelectedResult!.Editor!.TrySetCell(0, 1, "z");
 
         Assert.False(bar.FindControl<Button>("AddFilter")!.IsEnabled);
-        Assert.False(bar.FindControl<TextBox>("Search")!.IsEnabled);
+        Assert.False(view.FindControl<ResultSearchBox>("ResultSearch")!.FindControl<TextBox>("Search")!.IsEnabled);
         return Task.CompletedTask;
     });
 

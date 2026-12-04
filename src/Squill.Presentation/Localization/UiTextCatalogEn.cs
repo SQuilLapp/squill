@@ -218,8 +218,6 @@ internal static class UiTextCatalogEn
         ("results.header.more", "More actions"),
         ("results.exportRows", "EXPORT {0} ROWS"),
         ("results.empty", "Run a query to see the results here."),
-        ("results.readOnly", "Read-only · {0}"),
-        ("results.editable", "Editable · primary key {0}"),
         ("results.footer", "Rows 1–{0} of {1} loaded"),
         ("results.footer.filtered.one", "{0} row of {1} loaded · filter active"),
         ("results.footer.filtered.other", "{0} rows of {1} loaded · filter active"),

@@ -41,6 +41,10 @@
 - Explorer filter popup, opened from an `n of m` badge on connection, database and schema rows or from the context menu: choose which databases, schemas and tables are shown, with wildcard patterns. It replaces the "Tables to show" dialog, is saved per connection, and filters saved by earlier versions are kept.
 - Auto-refresh of a query tab: a clock menu before `Stop` re-runs the last read-only query every 5 s, 10 s, 30 s, 1 m, 5 m or a custom interval; it keeps the sort, filters, scroll and column widths, pauses on pending edits and stops on error.
 
+### Changed
+
+- Result header, in both heads: two rows (view, then edit) with labelled edit buttons, the row count and the pending changes; on a narrow window labels fold to icons in a fixed order and never wrap.
+
 ### Fixed
 
 - Avalonia explorer context menu showed every entry for every node and its clicks found no node (the menu did not get the node as data context before opening).

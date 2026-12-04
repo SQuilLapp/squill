@@ -78,7 +78,6 @@ public sealed class QueryTabEditingTests : IAsyncLifetime
         var count = result.Grid!.RowCount;
         Assert.Equal(count == 1 ? "1 row" : $"{count:N0} rows", result.CountText);
         Assert.Equal($"{result.Title} ({result.CountText})", result.Header);
-        Assert.Equal($"{count:N0}", result.CountShort);
         using var __ = UiText.Override(UiLanguage.French);
         Assert.Equal("1 ligne", UiText.FormatPlural("results.rowCount", 1, "1"));
         Assert.Equal("1 000+ lignes", UiText.FormatPlural("results.rowCount", 1000, "1 000+"));

@@ -170,82 +170,131 @@
     <GridSplitter Grid.Row="2" Height="4" Background="{DynamicResource SquillBorderBrush}"
                   ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" />
     <Grid Name="ResultsPanel" Grid.Row="3" RowDefinitions="Auto,Auto,Auto,Auto,*,Auto" Background="{DynamicResource SquillBgBaseBrush}">
-      <Border Height="32" Padding="8,0" Background="{DynamicResource SquillBgBaseBrush}"
-              BorderBrush="{DynamicResource SquillBorderSubtleBrush}" BorderThickness="0,0,0,1">
-        <DockPanel>
-          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-            <StackPanel Name="ViewToggle" Orientation="Horizontal" Spacing="2" IsVisible="False">
-              <ToggleButton Name="GridToggle" Height="26" MinHeight="26" MinWidth="0" Padding="5,0" FontSize="12" IsChecked="True" />
-              <ToggleButton Name="ChartToggle" Height="26" MinHeight="26" MinWidth="0" Padding="5,0" FontSize="12" />
-            </StackPanel>
-            <StackPanel Name="RowTools" Orientation="Horizontal" Spacing="2" IsVisible="False">
-              <Button Name="AddRow" Classes="icon" Width="26" Height="26" MinHeight="26" Padding="0"
-                      ToolTip.Tip="{loc:Text results.addRow}" Click="OnAddRow">
-                <Path Classes="icon" Width="14" Height="14" Data="{StaticResource SquillIconPlus}" />
-              </Button>
-              <Button Name="DeleteRows" Classes="icon" Width="26" Height="26" MinHeight="26" Padding="0"
-                      ToolTip.Tip="{loc:Text results.deleteRows}" Click="OnDeleteRows">
-                <Path Classes="icon" Width="14" Height="14" Data="{StaticResource SquillIconTrash}" />
-              </Button>
-              <Button Name="RevertRows" Classes="icon" Width="26" Height="26" MinHeight="26" Padding="0"
-                      ToolTip.Tip="{loc:Text results.revertRows}" Click="OnRevertRows">
-                <Path Classes="icon" Width="14" Height="14" Data="{StaticResource SquillIconUndo}" />
-              </Button>
-            </StackPanel>
-            <Button Name="ExportButton" Height="26" MinHeight="26" Padding="10,0" VerticalAlignment="Center">
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <TextBlock Text="{loc:Text results.export}" VerticalAlignment="Center" />
-                <Path Classes="icon" Width="10" Height="10" Data="{StaticResource SquillIconCollapse}" />
-              </StackPanel>
-              <Button.Flyout>
-                <Flyout Placement="BottomEdgeAlignedRight">
-                  <StackPanel Name="ExportMenu" Width="284" Spacing="2">
-                    <TextBlock Name="ExportTitle" Classes="caps" Margin="8,4,8,6" />
-                    <Button Name="ExportCsv" Classes="ghost" Height="28" MinHeight="28" HorizontalAlignment="Stretch"
-                            HorizontalContentAlignment="Stretch" Click="OnExportCsv">
-                      <DockPanel>
-                        <TextBlock DockPanel.Dock="Right" Classes="mono" FontSize="12" Foreground="{DynamicResource SquillFg3Brush}"
-                                   Text="{loc:Text results.exportCsvDetail}" />
-                        <TextBlock Text="CSV" />
-                      </DockPanel>
-                    </Button>
-                    <Button Name="ExportJson" Classes="ghost" Height="28" MinHeight="28" HorizontalAlignment="Stretch"
-                            HorizontalContentAlignment="Stretch" Click="OnExportJson">
-                      <DockPanel>
-                        <TextBlock DockPanel.Dock="Right" Classes="mono" FontSize="12" Foreground="{DynamicResource SquillFg3Brush}"
-                                   Text="{loc:Text results.exportJsonDetail}" />
-                        <TextBlock Text="JSON" />
-                      </DockPanel>
-                    </Button>
+      <!-- Two rows, never wrapped: LayoutResultHeader() (code-behind) picks how much of their text to show from ResultHeaderLayout. -->
+      <StackPanel Grid.Row="0">
+        <Border Name="ViewRow" Padding="16,10" ClipToBounds="True" Background="{DynamicResource SquillBgBaseBrush}"
+                BorderBrush="{DynamicResource SquillBorderSubtleBrush}" BorderThickness="0,0,0,1">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+              <ScrollViewer Name="ChipScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" VerticalAlignment="Center">
+                <ListBox Name="ResultTabs" Classes="pills" ItemsSource="{Binding Results}"
+                         SelectedItem="{Binding SelectedResult}" VerticalAlignment="Center">
+                  <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <StackPanel Orientation="Horizontal" Spacing="2" />
+                    </ItemsPanelTemplate>
+                  </ListBox.ItemsPanel>
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="q:ResultViewModel">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="NoWrap" />
+                        <TextBlock Classes="mono" FontSize="12" Foreground="{DynamicResource SquillFg3Brush}" TextWrapping="NoWrap"
+                                   Text="{Binding CountText}" IsVisible="{Binding CountText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </ScrollViewer>
+              <StackPanel Name="ViewToggle" Orientation="Horizontal" IsVisible="False" VerticalAlignment="Center">
+                <ToggleButton Name="GridToggle" Height="28" MinHeight="28" MinWidth="0" Padding="10,0" FontSize="12" IsChecked="True"
+                              CornerRadius="6,0,0,6" ToolTip.Tip="{loc:Text chart.grid}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Path Classes="icon" Width="14" Height="14" Data="{StaticResource SquillIconTable}" />
+                    <TextBlock Name="GridLabel" Text="{loc:Text chart.grid}" TextWrapping="NoWrap" VerticalAlignment="Center" />
                   </StackPanel>
-                </Flyout>
-              </Button.Flyout>
-            </Button>
-          </StackPanel>
-          <ListBox Name="ResultTabs" DockPanel.Dock="Left" Classes="pills" ItemsSource="{Binding Results}"
-                   SelectedItem="{Binding SelectedResult}" VerticalAlignment="Center">
-            <ListBox.ItemsPanel>
-              <ItemsPanelTemplate>
-                <StackPanel Orientation="Horizontal" Spacing="2" />
-              </ItemsPanelTemplate>
-            </ListBox.ItemsPanel>
-            <ListBox.ItemTemplate>
-              <DataTemplate x:DataType="q:ResultViewModel">
+                </ToggleButton>
+                <ToggleButton Name="ChartToggle" Height="28" MinHeight="28" MinWidth="0" Padding="10,0" FontSize="12"
+                              CornerRadius="0,6,6,0" ToolTip.Tip="{loc:Text chart.chart}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Path Classes="icon" Width="14" Height="14" Data="{StaticResource SquillIconChart}" />
+                    <TextBlock Name="ChartLabel" Text="{loc:Text chart.chart}" TextWrapping="NoWrap" VerticalAlignment="Center" />
+                  </StackPanel>
+                </ToggleButton>
+              </StackPanel>
+            </StackPanel>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" Margin="12,0,0,0" VerticalAlignment="Center">
+              <v:ResultSearchBox Name="ResultSearch" />
+              <Button Name="ExportButton" Height="28" MinHeight="28" Padding="10,0" VerticalAlignment="Center" ToolTip.Tip="{loc:Text results.export}">
                 <StackPanel Orientation="Horizontal" Spacing="6">
-                  <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
-                  <TextBlock Classes="mono" FontSize="12" Foreground="{DynamicResource SquillFg3Brush}"
-                             Text="{Binding CountShort}" IsVisible="{Binding CountShort, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  <Path Classes="icon" Width="14" Height="14" Data="{StaticResource SquillIconDownload}" />
+                  <TextBlock Name="ExportLabel" Text="{loc:Text results.export}" TextWrapping="NoWrap" VerticalAlignment="Center" />
+                  <Path Name="ExportChevron" Classes="icon" Width="10" Height="10" Data="{StaticResource SquillIconCollapse}" />
                 </StackPanel>
-              </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
-          <!-- DockPanel, not StackPanel: the text gets the room left by the Export button and trims instead of running under it. -->
-          <DockPanel Name="Marker" Margin="10,0,8,0" VerticalAlignment="Center" IsVisible="False">
-            <Path Name="MarkerIcon" DockPanel.Dock="Left" Margin="0,0,6,0" Classes="icon" Width="12" Height="12" />
-            <TextBlock Name="MarkerText" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-          </DockPanel>
-        </DockPanel>
-      </Border>
+                <Button.Flyout>
+                  <Flyout Placement="BottomEdgeAlignedRight">
+                    <StackPanel Name="ExportMenu" Width="284" Spacing="2">
+                      <TextBlock Name="ExportTitle" Classes="caps" Margin="8,4,8,6" />
+                      <Button Name="ExportCsv" Classes="ghost" Height="28" MinHeight="28" HorizontalAlignment="Stretch"
+                              HorizontalContentAlignment="Stretch" Click="OnExportCsv">
+                        <DockPanel>
+                          <TextBlock DockPanel.Dock="Right" Classes="mono" FontSize="12" Foreground="{DynamicResource SquillFg3Brush}"
+                                     Text="{loc:Text results.exportCsvDetail}" />
+                          <TextBlock Text="CSV" />
+                        </DockPanel>
+                      </Button>
+                      <Button Name="ExportJson" Classes="ghost" Height="28" MinHeight="28" HorizontalAlignment="Stretch"
+                              HorizontalContentAlignment="Stretch" Click="OnExportJson">
+                        <DockPanel>
+                          <TextBlock DockPanel.Dock="Right" Classes="mono" FontSize="12" Foreground="{DynamicResource SquillFg3Brush}"
+                                     Text="{loc:Text results.exportJsonDetail}" />
+                          <TextBlock Text="JSON" />
+                        </DockPanel>
+                      </Button>
+                    </StackPanel>
+                  </Flyout>
+                </Button.Flyout>
+              </Button>
+              <Button Name="ViewMore" Classes="icon" Width="28" Height="28" MinHeight="28" Padding="0" IsVisible="False" VerticalAlignment="Center"
+                      ToolTip.Tip="{loc:Text results.header.more}">
+                <Path Classes="icon" Width="14" Height="14" Data="{StaticResource SquillIconMore}" />
+              </Button>
+            </StackPanel>
+          </Grid>
+        </Border>
+        <Border Name="EditRow" Padding="16,10" ClipToBounds="True" IsVisible="False" Background="{DynamicResource SquillBgSurfaceBrush}"
+                BorderBrush="{DynamicResource SquillBorderSubtleBrush}" BorderThickness="0,0,0,1">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+              <StackPanel Name="StatePanel" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <Path Name="UnlockIcon" Classes="icon" Width="14" Height="14" Stroke="{DynamicResource SquillSuccessBrush}" Data="{StaticResource SquillIconUnlock}" />
+                <Path Name="LockIcon" Classes="icon" Width="14" Height="14" Stroke="{DynamicResource SquillFg3Brush}" Data="{StaticResource SquillIconLock}" />
+                <TextBlock Name="StateText" FontWeight="SemiBold" TextWrapping="NoWrap" VerticalAlignment="Center" />
+              </StackPanel>
+              <TextBlock Name="KeyText" FontSize="12" TextWrapping="NoWrap" VerticalAlignment="Center" Foreground="{DynamicResource SquillFg2Brush}" />
+              <Border Name="StateSeparator" Width="1" Height="16" VerticalAlignment="Center" Background="{DynamicResource SquillBorderBrush}" />
+              <StackPanel Name="EditButtons" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                <Button Name="AddRow" Classes="ghost" Height="28" MinHeight="28" Padding="8,0" Click="OnAddRow">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Path Classes="icon" Width="14" Height="14" Data="{StaticResource SquillIconPlus}" />
+                    <TextBlock Name="AddLabel" Text="{loc:Text results.header.addRow}" TextWrapping="NoWrap" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+                <Button Name="DeleteRows" Classes="ghost" Height="28" MinHeight="28" Padding="8,0" Click="OnDeleteRows">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Path Classes="icon" Width="14" Height="14" Data="{StaticResource SquillIconTrash}" />
+                    <TextBlock Name="DeleteLabel" Text="{loc:Text results.header.delete}" TextWrapping="NoWrap" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+                <Button Name="RevertRows" Classes="ghost" Height="28" MinHeight="28" Padding="8,0" Click="OnRevertRows">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Path Classes="icon" Width="14" Height="14" Data="{StaticResource SquillIconUndo}" />
+                    <TextBlock Name="RevertLabel" Text="{loc:Text results.header.revert}" TextWrapping="NoWrap" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+                <Button Name="EditMore" Classes="icon" Width="28" Height="28" MinHeight="28" Padding="0" IsVisible="False"
+                        ToolTip.Tip="{loc:Text results.header.more}">
+                  <Path Classes="icon" Width="14" Height="14" Data="{StaticResource SquillIconMore}" />
+                </Button>
+              </StackPanel>
+            </StackPanel>
+            <!-- The reason is the only header text allowed to trim: it is not a label. -->
+            <TextBlock Name="ReasonText" Grid.Column="1" Margin="12,0,0,0" FontSize="12" VerticalAlignment="Center" TextWrapping="NoWrap"
+                       TextTrimming="CharacterEllipsis" Foreground="{DynamicResource SquillFg2Brush}" />
+            <TextBlock Name="PendingText" Grid.Column="2" FontSize="12" VerticalAlignment="Center" TextWrapping="NoWrap"
+                       Foreground="{DynamicResource SquillFg2Brush}" />
+          </Grid>
+        </Border>
+      </StackPanel>
       <v:FilterBar Name="FilterBar" Grid.Row="1" />
       <Border Name="EditBar" Grid.Row="2" Height="36" Padding="12,0" IsVisible="False"
               Background="{DynamicResource SquillInfoSoftBrush}" BorderBrush="{DynamicResource SquillBorderSubtleBrush}" BorderThickness="0,0,0,1">

@@ -550,7 +550,7 @@ Depends on: <card ids, ranges allowed>
 | [P21-114](phase-21/P21-114-workspace-timer-ticks-off-the-ui-thread.md) | Avalonia tests: workspace timer ticks ran off the UI thread | none | done |
 | [P21-115](phase-21/P21-115-result-header-layout-model.md) | Presentation: result header collapse rule, row count and pending texts | P21-112 | done |
 | [P21-116](phase-21/P21-116-winui-result-header.md) | WinUI: two-row result header that collapses without wrapping | P21-115 | done |
-| [P21-117](phase-21/P21-117-avalonia-result-header.md) | Avalonia: two-row result header that collapses without wrapping | P21-115, P21-116 | todo |
+| [P21-117](phase-21/P21-117-avalonia-result-header.md) | Avalonia: two-row result header that collapses without wrapping | P21-115, P21-116 | done |
 | [P21-118](phase-21/P21-118-presentation-foreign-key-cell-button.md) | Presentation: which grid cells get a foreign key button, and what it opens | P21-41 | todo |
 | [P21-119](phase-21/P21-119-winui-foreign-key-cell-button.md) | WinUI: a foreign key button inside the grid cell | P21-118 | todo |
 | [P21-120](phase-21/P21-120-avalonia-foreign-key-cell-button.md) | Avalonia: a foreign key button inside the grid cell | P21-118, P21-119 | todo |

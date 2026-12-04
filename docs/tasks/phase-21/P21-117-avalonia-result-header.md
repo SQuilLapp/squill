@@ -1,6 +1,6 @@
 # P21-117 - Avalonia: two-row result header that collapses without wrapping
 
-Status: todo
+Status: done
 Depends on: P21-115, P21-116
 
 ## Goal
@@ -21,13 +21,13 @@ Exists today: `src/Squill.App.Avalonia/Views/QueryTabView.axaml`, `ResultsPanel`
 - WinUI, the commit bar, new keymap actions, filter or chart features, the editor toolbar.
 
 ## Tasks
-- [ ] Headless tests first, `tests/Squill.App.Avalonia.Tests/ResultHeaderUiTests.cs` (style of `LayoutOverlapTests`): a query tab with an editable SQLite result and one with a read-only result, laid out at widths 1600, 1100, 800, 600 and 400, in French and in English: every header `TextBlock` is one line high (`Bounds.Height` equals its height at 1600), no two header elements overlap, the level reached is the one `ResultHeaderLayout.Choose` returns for the measured widths, French reaches each level at a larger width than English; Delete / Revert disabled without selection and enabled after selecting a modified row; the overflow menus hold the moved items at `Overflow`.
-- [ ] Update `EditBarUiTests`, `FilterBarUiTests` and `GridEditingUiTests` for the moved elements (search box now in `ResultSearchBox`, `RowTools` / `MarkerText` replaced); `KeymapKeyTests` and `LayoutOverlapTests` stay green.
-- [ ] Implement.
-- [ ] AOT publish (`eng/check-aot-warnings.ps1 -Head Avalonia`, baseline only), start the published exe, drive it as in P21-116: widths 1600, 1100, 800 and 600 (`Capture-Window.ps1 -Width/-Height`), French dark and English light, read every PNG, `Drive-Window.ps1 -Action Dump` heights for the no-wrap check; the flyouts (compact search, "..." menus) are invisible to the capture tools (P20-19): check them through the headless tests and write `not driven (popup)` in the Done notes.
-- [ ] README: in the grid editing paragraph, one line on the header (labelled Add row / Delete / Revert, pending count, read-only reason; the header folds labels to icons on a narrow window). `CHANGELOG.md` under `[Unreleased]`, `### Changed`: "Result header, in both heads: two rows (view, then edit) with labelled edit buttons, the row count and the pending changes; on a narrow window labels fold to icons in a fixed order and never wrap."
-- [ ] Catalog clean-up (above); parity, used-keys and string scanner green.
-- [ ] Close the published exe and `dotnet build-server shutdown`.
+- [x] Headless tests first, `tests/Squill.App.Avalonia.Tests/ResultHeaderUiTests.cs` (style of `LayoutOverlapTests`): a query tab with an editable SQLite result and one with a read-only result, laid out at widths 1600, 1100, 800, 600 and 400, in French and in English: every header `TextBlock` is one line high (`Bounds.Height` equals its height at 1600), no two header elements overlap, the level reached is the one `ResultHeaderLayout.Choose` returns for the measured widths, French reaches each level at a larger width than English; Delete / Revert disabled without selection and enabled after selecting a modified row; the overflow menus hold the moved items at `Overflow`.
+- [x] Update `EditBarUiTests`, `FilterBarUiTests` and `GridEditingUiTests` for the moved elements (search box now in `ResultSearchBox`, `RowTools` / `MarkerText` replaced); `KeymapKeyTests` and `LayoutOverlapTests` stay green.
+- [x] Implement.
+- [x] AOT publish (`eng/check-aot-warnings.ps1 -Head Avalonia`, baseline only), start the published exe, drive it as in P21-116: widths 1600, 1100, 800 and 600 (`Capture-Window.ps1 -Width/-Height`), French dark and English light, read every PNG, `Drive-Window.ps1 -Action Dump` heights for the no-wrap check; the flyouts (compact search, "..." menus) are invisible to the capture tools (P20-19): check them through the headless tests and write `not driven (popup)` in the Done notes.
+- [x] README: in the grid editing paragraph, one line on the header (labelled Add row / Delete / Revert, pending count, read-only reason; the header folds labels to icons on a narrow window). `CHANGELOG.md` under `[Unreleased]`, `### Changed`: "Result header, in both heads: two rows (view, then edit) with labelled edit buttons, the row count and the pending changes; on a narrow window labels fold to icons in a fixed order and never wrap."
+- [x] Catalog clean-up (above); parity, used-keys and string scanner green.
+- [x] Close the published exe and `dotnet build-server shutdown`.
 
 ## Acceptance criteria
 - Recipe 2 and 3 acceptance (Avalonia).
@@ -44,3 +44,21 @@ Exists today: `src/Squill.App.Avalonia/Views/QueryTabView.axaml`, `ResultsPanel`
 
 ## Suggested commit message
 Redesign the Avalonia result header into two rows that collapse without wrapping
+
+## Outcome
+Card claims checked against the code: row 0 of `ResultsPanel`, `FilterBar`, `ShowEditBar`, `RefreshEditBar` and `LayoutToolbar` were as described. Done as designed: `ResultsPanel` row 0 is a `StackPanel` with `ViewRow` and `EditRow` (XAML), `Views/ResultSearchBox.axaml(.cs)`, `MeasureHeader` / `LayoutResultHeader` / `InvalidateHeader` in the code-behind, overflow `MenuFlyout`s built in code, four icons, `FilterBar` without the search (height 44, padding `16,0`, `AddFilter` padding `12,0`). `ResultViewModel.CountShort` is removed (the chip binds `CountText`); `results.editable` and `results.readOnly` are removed from both catalogs (no use left).
+
+Deviations and notes:
+- Search `TextBox` keeps its `InnerLeftContent` / `InnerRightContent` (icon, `grid.find` chip, clear button). After a round trip through the compact flyout the published app showed it without the icon and the chip (headless does not reproduce it), so `ResultSearchBox.RefreshAdornments()` sets both contents again after each move. A first try with the adornments overlaid in a `Grid` was dropped: `TextOverlap` flags a chip drawn over its own box.
+- The view and edit rows have `ClipToBounds` so an overflowing row clips instead of drawing past the pane. Edit-row spacing around `PendingText` is not doubled (the flexible space already counts one `ItemSpacing`).
+- Improvement over WinUI: in Avalonia the view row's "..." is reachable at 800 and 600 px with the explorer open (the rows only clip below about 400 px of pane); I did not touch `ResultHeaderLayout`.
+- Tests: new `ResultHeaderUiTests` (editable and read-only result at 1600, 1300, 1100, 1000, 900, 800, 700, 600 and 500 and 400 px in both languages: every header `TextBlock` as high as at 1600, no overlap from 600 px up, the row as wide as the view, the chosen level fits, folding never unfolds on a narrower view, French folds earlier than English at some width, Delete / Revert follow the selection, the overflow menus hold Export CSV / JSON and Delete / Revert, the compact search flyout hosts the same box and gives it back); `EditBarUiTests` and `FilterBarUiTests` updated for the moved elements. The "level equals `Choose`" check is indirect (fits, monotonic, French earlier): the measured widths are private. Note: `Headless.Session.Dispatch(Func<Task>)` (used directly by older test classes) returns at the first await off the UI thread; the new tests use `Headless.Dispatch`.
+- `Squill.slnx` 5561 passed / 0 failed, `Squill.Windows.slnx` 5721 passed / 0 failed, 0 warnings; `eng/check-aot-warnings.ps1 -Head Avalonia` baseline only.
+
+Driven with the published AOT exe (`dotnet publish -r win-x64` into a temp folder after the last code change, `SQUILL_DATA_DIR` in a temp folder, `tools/visual` `Capture-Window` / `Drive-Window`, SQLite `-Scenario Full`, `select * from clients`), window width 1600 / 1100 / 800 / 600, French dark and English light, every PNG read, every `Dump` checked (header texts one line high and unchanged across widths, no overlap). Levels reached (explorer open):
+- French: 1600 = 0 (key and pending text shown), 1100 = 1 (no key / pending text, labels still shown), 800 and 600 = 5 (both "..." menus, compact search, icon-only toggle).
+- English: 1600 = 0, 1100 = 0, 800 = 2 (Search and Export icon-only, edit labels shown), 600 = 5.
+- Read-only `select count(*) from clients` (French, 1600): lock, "Lecture seule" and the reason, no buttons. Delete enabled after clicking a cell, Revert dimmed (English, 1600).
+- Popups are invisible to the capture tools (P20-19), so they were read from the UI Automation dump: view "..." lists `Export CSV` / `Export JSON`, edit "..." lists `Delete` / `Revert`; compact search: click the icon, type, the grid filters (state turns `Read-only`, `ClearSearch` present), `Esc` clears and closes, the box is back inline with its icon and chip at 1600.
+
+Not driven: the Export CSV / JSON and Delete / Revert actions from the overflow menus (menus opened and items listed only), `Ctrl+F` opening the compact flyout (covered by the headless test through `FocusSearch`), French light and English dark combinations, a theme switch at run time, the accent colour of the compact search icon while a search is active (seen only through the dump), the 400 px width (headless only).

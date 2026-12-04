@@ -44,13 +44,9 @@ public sealed partial class ResultViewModel : ViewModelBase
     [ObservableProperty]
     public partial string Header { get; private set; }
 
-    /// <summary>Gets the loaded row count shown after the title in a result tab: grouped digits and a <c>+</c> when the row limit truncated the result; empty for a message.</summary>
+    /// <summary>Gets the loaded row count shown after the title in a result tab ("2 rows"; the number has grouped digits and a <c>+</c> when the row limit truncated the result); empty for a message.</summary>
     [ObservableProperty]
     public partial string CountText { get; private set; } = "";
-
-    /// <summary>Gets the bare loaded row count (grouped digits, <c>+</c> when truncated) for the compact result chip; empty for a message.</summary>
-    [ObservableProperty]
-    public partial string CountShort { get; private set; } = "";
 
     /// <summary>Gets the editor of a single-table result, otherwise <see langword="null"/>.</summary>
     [ObservableProperty]
@@ -137,8 +133,7 @@ public sealed partial class ResultViewModel : ViewModelBase
 
     private void UpdateHeader()
     {
-        CountShort = Grid is null ? "" : DisplayFormat.Count(Grid.RowCount) + (Grid.IsTruncated ? "+" : "");
-        CountText = Grid is null ? "" : UiText.FormatPlural("results.rowCount", (int)Math.Min(Grid.RowCount, int.MaxValue), CountShort);
+        CountText = Grid is null ? "" : UiText.FormatPlural("results.rowCount", (int)Math.Min(Grid.RowCount, int.MaxValue), DisplayFormat.Count(Grid.RowCount) + (Grid.IsTruncated ? "+" : ""));
         Header = Grid is null
             ? Title
             : $"{Title} ({CountText}){(HasPendingChanges ? " *" : "")}";
