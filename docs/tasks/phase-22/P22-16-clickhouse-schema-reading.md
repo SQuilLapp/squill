@@ -38,4 +38,4 @@ Read ClickHouse tables, columns, views and indexes from the system tables
 ## Notes
 - Docker tests ran for real (21/21 pass, clickhouse-server:26.11 under Podman, container removed by the harness). ClickHouse reports `Decimal(18, 3)` with a space in `system.columns`.
 - `MATERIALIZED` and `ALIAS` columns get `IsGenerated` with no `DefaultExpression`; temporary tables are skipped; dictionaries would show as tables (out of scope).
-- Not run: Native AOT publish (not asked by the card); the explorer/properties panel was not exercised in a head (no registration until P22-17).
+- Not run: Native AOT publish (not asked by the card); the explorer/properties panel was not exercised in a head (no registration until P22-17a).

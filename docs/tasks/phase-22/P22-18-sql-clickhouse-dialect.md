@@ -1,7 +1,7 @@
 # P22-18 - Sql: ClickHouse dialect (tokenizer, splitter, keywords, quoting, types, functions, grammar)
 
 Status: todo
-Depends on: P22-17
+Depends on: P22-17a
 
 ## Goal
 Give the editor real ClickHouse support: highlighting, statement splitting, keyword and function completion, quoting and the type list, as P21-12 did for Informix.
@@ -20,7 +20,7 @@ Exists today (checked in the code):
 - `SqlCorpusScenario` on ClickHouse: begin / rollback are `null` and the scenario runs each valid statement outside a transaction against a scratch database dropped afterwards (add that mode only if it does not change other engines' runs).
 
 ## Out of scope
-- DDL generation (read-only engine, P22-17), plans, formatter rules beyond the generic ones.
+- DDL generation (read-only engine, P22-17a), plans, formatter rules beyond the generic ones.
 
 ## Tasks
 - [ ] Tests first: `ClickHouseDialectTests` (tokens for both quotes, `#` comments, `{id:UInt32}`, splitter on `;` inside strings and comments, quoting keeps case, keyword and function completion), `GrammarTests` for the new grammar, corpus files `clickhouse.valid.sql` / `clickhouse.invalid.sql` in `SqlCorpusTests`.

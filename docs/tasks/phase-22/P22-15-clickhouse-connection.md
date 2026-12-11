@@ -4,7 +4,7 @@ Status: done
 Depends on: P21-13
 
 ## Goal
-First ClickHouse card (`docs/ideas.md` engine list; [other-engines.md](../../poc/other-engines.md) verdict `go`, read-only first, measured under Native AOT). Create `Squill.Data.ClickHouse` with an `IDatabaseConnection` over `ClickHouse.Client` that connects, runs one statement, streams typed rows and cancels, proved against a container. No dialect registration yet (P22-17), no schema reading yet (P22-16).
+First ClickHouse card (`docs/ideas.md` engine list; [other-engines.md](../../poc/other-engines.md) verdict `go`, read-only first, measured under Native AOT). Create `Squill.Data.ClickHouse` with an `IDatabaseConnection` over `ClickHouse.Client` that connects, runs one statement, streams typed rows and cancels, proved against a container. No dialect registration yet (P22-17a), no schema reading yet (P22-16).
 
 Exists today (checked in the code):
 - Probe `tools/Squill.AotProbe.ClickHouse` (`ClickHouse.Client` 7.14.0, in no solution): measured publish with only the package's IL2104 / IL3053, connect, `ServerVersion`, typed `system.numbers` query (`UInt64`, `String`, `Decimal64(3)` returned as `ClickHouseDecimal`, `DateTime64(3, UTC)`, `Nullable(UInt8)`), `system.tables`. Container `docker.io/clickhouse/clickhouse-server` with `CLICKHOUSE_USER` / `CLICKHOUSE_PASSWORD`, ports 8123 (HTTP) and 9000.
@@ -23,7 +23,7 @@ Exists today (checked in the code):
 - `eng/run-docker-tests.ps1`: new `-Engine clickhouse` value (image `docker.io/clickhouse/clickhouse-server:<pinned version>`, pin the version measured in the card), not in `all`.
 
 ## Out of scope
-- Dialect enum, provider registration, editor tile (P22-17, P22-19), schema reading (P22-16), SQL dialect (P22-18), TLS proof, native protocol (port 9000).
+- Dialect enum, provider registration, editor tile (P22-17a, P22-19), schema reading (P22-16), SQL dialect (P22-18), TLS proof, native protocol (port 9000).
 
 ## Tasks
 - [x] Tests first: unit tests for the value conversion and the parameter rewrite (no server); Docker-gated `ClickHouseConnectionTests` (connect, `ServerVersion`, typed select over the types above, NULL, a 100,000-row `system.numbers` stream read in batches, `ListDatabasesAsync`, a bad password gives the server message), and the shared `CancelScenario` and `MultiResultScenario` linked from `tests/Shared` (multi-result: ClickHouse returns one result per statement; assert one).
@@ -41,7 +41,7 @@ Exists today (checked in the code):
 - `ClickHouse.Client` 7.14.0 restored; version kept.
 - Parameters: every `@name` that has a parameter is rewritten to `{name:Type}` (not only strings); the driver itself also substitutes `@name` inside a string literal when a parameter of that name exists (measured), so a literal `'@p'` next to a parameter `p` is not safe. Types without a mapping are sent as text (`shortcut:` comment).
 - `ColumnInfo.ClrType` of a `Decimal` column is `decimal` although an out-of-range value arrives as text. Decimal columns report `Decimal64(3)` style names (the server's, not `Decimal(18, 3)`).
-- Not verified: TLS (`Protocol=https`) against a server; `TlsCaFile`, client certificates and `TlsServerName` are ignored (`shortcut:` comment); the profile dialect in the tests is a placeholder (`MySql`) until P22-17.
+- Not verified: TLS (`Protocol=https`) against a server; `TlsCaFile`, client certificates and `TlsServerName` are ignored (`shortcut:` comment); the profile dialect in the tests is a placeholder (`MySql`) until P22-17a.
 - `ReadSchemaAsync` throws `NotSupportedException` until P22-16.
 
 ## Risks

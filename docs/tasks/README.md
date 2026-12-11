@@ -575,9 +575,11 @@ Depends on: <card ids, ranges allowed>
 | [P22-14](phase-22/P22-14-presentation-mysql-to-postgres-compare.md) | Presentation: offer the MySQL to PostgreSQL pair in schema compare, proof and docs | P22-13 | done |
 | [P22-15](phase-22/P22-15-clickhouse-connection.md) | Data.ClickHouse: connection, execute and stream (read-mostly) | P21-13 | done |
 | [P22-16](phase-22/P22-16-clickhouse-schema-reading.md) | Data.ClickHouse: schema reading | P22-15 | done |
-| [P22-17](phase-22/P22-17-clickhouse-registration-and-read-only-gates.md) | ClickHouse: dialect, provider registration and the read-only gates | P22-16 | todo |
-| [P22-18](phase-22/P22-18-sql-clickhouse-dialect.md) | Sql: ClickHouse dialect (tokenizer, splitter, keywords, quoting, types, functions, grammar) | P22-17 | todo |
-| [P22-19](phase-22/P22-19-heads-clickhouse-tile-and-docs.md) | ClickHouse in both heads: editor tile, icon, drive and docs | P22-17, P22-18 | todo |
+| [P22-17a](phase-22/P22-17a-clickhouse-dialect-and-registration.md) | ClickHouse: dialect, provider registration and the read-only answers | P22-16 | todo |
+| [P22-17b](phase-22/P22-17b-presentation-clickhouse-write-gates.md) | Presentation: refuse every write path on ClickHouse before any statement | P22-17a | todo |
+| [P22-17c](phase-22/P22-17c-clickhouse-query-flow-and-parity.md) | ClickHouse: query-tab flow against a container and the engine parity note | P22-17b | todo |
+| [P22-18](phase-22/P22-18-sql-clickhouse-dialect.md) | Sql: ClickHouse dialect (tokenizer, splitter, keywords, quoting, types, functions, grammar) | P22-17a | todo |
+| [P22-19](phase-22/P22-19-heads-clickhouse-tile-and-docs.md) | ClickHouse in both heads: editor tile, icon, drive and docs | P22-17b, P22-17c, P22-18 | todo |
 | [P22-20](phase-22/P22-20-db2-odbc-probe.md) | DB2 LUW: proof of concept on the own ODBC layer (decision card) | P21-104 | todo |
 | [P22-22](phase-22/P22-22-winui-multi-delete-and-import-drive.md) | WinUI: drive the multi-delete checklist and the import wizard past step 1 | P22-21 | todo |
 | [P22-23](phase-22/P22-23-avalonia-multi-delete-drive.md) | Avalonia: drive the multi-delete checklist | P22-21, P22-22 | todo |
@@ -747,9 +749,9 @@ Goal: fix the bugs the repository records, finish what phase 21 left half-built,
   3. AI assistant leftovers: P22-05 -> P22-06 -> P22-07 (the sample rows switch that does nothing today, the fix diff rows never drawn).
   4. DBeaver import: P22-08 -> P22-09 -> P22-10 (also after P22-21) -> P22-11.
   5. Cross-engine compare, second pair MySQL to PostgreSQL: P22-12 -> P22-13 -> P22-14 (no head code: the views are pair-agnostic).
-  6. ClickHouse, read-only: P22-15 -> P22-16 -> P22-17 -> P22-18 -> P22-19.
+  6. ClickHouse, read-only: P22-15 -> P22-16 -> P22-17a -> P22-17b -> P22-17c -> P22-18 -> P22-19 (P22-17 was split in three: dialect and registration, write gates, query-flow proof; P22-17b follows P22-17a directly).
   7. DB2: P22-20 (decision card; its report proposes the provider cards, written after the owner reads it).
   8. Verification left open by phase 20: P22-22 (WinUI multi-delete, M10 past step 1) -> P22-23 (Avalonia multi-delete).
 - Decision cards that can rewrite later work: P22-20 (DB2 verdict), P22-02 (may close as not reproduced).
-- Riskiest cards: P22-17 (every write path must refuse on ClickHouse before sending anything; a missed `BeginScopeAsync` caller sends `BEGIN`), P22-08 (DBeaver's format is not versioned; passwords are never imported), P22-12 (the comparer's mappers were hard-coded; the SQLite pair must behave exactly as before), P22-02 (heap corruption far from its cause). Bugs found by any P22 card too big for it get `P22-24` onwards (added to this index).
+- Riskiest cards: P22-17b (every write path must refuse on ClickHouse before sending anything; flows without transactional DDL never call `BeginScopeAsync`, so the gate is at each entry and a source-scan test keeps the list complete), P22-08 (DBeaver's format is not versioned; passwords are never imported), P22-12 (the comparer's mappers were hard-coded; the SQLite pair must behave exactly as before), P22-02 (heap corruption far from its cause). Bugs found by any P22 card too big for it get `P22-24` onwards (added to this index).
 - Not built (and why): Snowflake and BigQuery (no account or project to test with; [other-engines.md](../poc/other-engines.md): no cards before the owner has one), MongoDB and Redis (feasibility reports done in P21-14, [nosql.md](../poc/nosql.md); NoSQL stays out until the owner puts it in scope), PostgreSQL to SQLite and the other compare pairs (need a table-rebuild script builder), DB2 provider cards (after P22-20), binding a text-hint parameter value against a typed PostgreSQL column (P21-123 follow-up, needs an owner decision on untyped binding), the remaining "Left open by phase 20" drives other than items 3, 5 and 14.
