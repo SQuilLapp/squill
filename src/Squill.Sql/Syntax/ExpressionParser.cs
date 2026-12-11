@@ -82,6 +82,7 @@ internal sealed class ExpressionParser(SqlParserCore core)
 
             left = infix.Op switch
             {
+                "." => Binary(".", left, new LiteralExpr(LiteralKind.Number, core.LastEnd - 1, 1)),
                 "::" => new CastExpr(left, ParseTypeName(multiWord: false), left.Start, core.LastEnd - left.Start),
                 "[" => ParseSubscript(left),
                 "COLLATE" => ParseCollate(left),
@@ -138,6 +139,12 @@ internal sealed class ExpressionParser(SqlParserCore core)
         if (IsBracket(token, '['))
         {
             return ("[", Postfix, 1);
+        }
+
+        // ClickHouse tuple access (1, 'a').2 : the lexer reads ".2" as one number
+        if (core.Dialect == DatabaseDialect.ClickHouse && token.Kind == TokenKind.NumberLiteral && core.Text[token.Start] == '.')
+        {
+            return (".", Postfix, 1);
         }
 
         if (token.Kind is not (TokenKind.Keyword or TokenKind.Identifier))
@@ -228,6 +235,8 @@ internal sealed class ExpressionParser(SqlParserCore core)
                 return ParseKeywordPrefix(token);
             case TokenKind.EndOfFile:
                 return Missing();
+            case TokenKind.Unknown when core.Dialect == DatabaseDialect.ClickHouse && IsBracket(token, '['):
+                return ParseArrayConstructor(token.Start);
             default:
                 return Unexpected(token);
         }
@@ -396,6 +405,12 @@ internal sealed class ExpressionParser(SqlParserCore core)
         }
 
         core.Expect(')');
+        if (core.Dialect == DatabaseDialect.ClickHouse && core.IsPunct(core.Peek(), '('))
+        {
+            // parametric aggregate quantile(0.5)(x): the first list holds parameters, the second the arguments
+            return ParseCall(name, start);
+        }
+
         ParseCallTail(extra);
         return new FunctionCall(name, args, distinct, start, core.LastEnd - start, extra.Count == 0 ? null : extra);
     }
@@ -580,7 +595,7 @@ internal sealed class ExpressionParser(SqlParserCore core)
         {
             do
             {
-                items.Add(IsBracket(core.Peek(), '[') ? ParseArrayConstructor(core.Peek().Start) : ParseExpression());
+                items.Add(core.Dialect != DatabaseDialect.ClickHouse && IsBracket(core.Peek(), '[') ? ParseArrayConstructor(core.Peek().Start) : ParseExpression());
             }
             while (core.MatchPunct(','));
         }

@@ -125,4 +125,30 @@ public sealed class ClickHouseDialectTests
     [Fact]
     public void Parse_TypedParameterAndCast_HaveNoDiagnostic() =>
         Assert.Empty(SqlParser.Parse("select toUInt8(a)::UInt16 from t where id = {id:UInt32} and n > @n", ClickHouse).Diagnostics);
+
+    [Theory]
+    [InlineData("select id from customers final where id > 0")]
+    [InlineData("select id from customers as c final prewhere id > 0 where id < 9")]
+    [InlineData("select x from (select [1, 2] as a) left array join a as x, a as y")]
+    [InlineData("select number from numbers(5) limit 1 by number, number % 2 limit 3")]
+    [InlineData("select a from t limit 2 offset 1 by a")]
+    [InlineData("select 1 settings max_threads = 1, max_block_size = 10 format JSON")]
+    [InlineData("select [1, [2, 3][1]][2], (1, 'a').2, quantile(0.5)(x), quantiles(0.1, 0.9)(x)[1] from t")]
+    [InlineData("with 3 as k, (select 1) as s, c as (select 2) select k from c")]
+    public void Parse_ClickHouseConstructs_HaveNoDiagnostic(string sql) =>
+        Assert.Empty(SqlParser.Parse(sql, ClickHouse).Diagnostics);
+
+    [Fact]
+    public void Parse_PrewhereAndWhere_AreOneCondition()
+    {
+        var select = Assert.IsType<SelectStatement>(Assert.Single(SqlParser.Parse("select 1 from t prewhere a = 1 where b = 2", ClickHouse).Statements));
+
+        Assert.Equal("AND", Assert.IsType<BinaryExpr>(select.Where).Op);
+    }
+
+    [Theory]
+    [InlineData("select [1, 2]")]
+    [InlineData("select quantile(0.5)(x) from t")]
+    public void Parse_ClickHouseOnlySyntax_StillFailsElsewhere(string sql) =>
+        Assert.NotEmpty(SqlParser.Parse(sql, DatabaseDialect.PostgreSql).Diagnostics);
 }

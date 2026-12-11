@@ -1,6 +1,6 @@
 # P22-24 - Sql: ClickHouse constructs the parser rejects
 
-Status: todo
+Status: done
 Depends on: P22-18
 
 ## Goal
@@ -18,8 +18,12 @@ Exists today (found by P22-18, entries marked `-- unsupported: ... (P22-24)` in 
 - Formatter, completion inside these clauses, DDL (`CREATE TABLE ... ENGINE`) parsing.
 
 ## Tasks
-- [ ] Tests first (parser tests plus the corpus entries), then the parser branches.
-- [ ] `rtk bypass dotnet build Squill.slnx -c Release -warnaserror`, `rtk bypass dotnet test --solution Squill.slnx -c Release`; `rtk pwsh eng/run-docker-tests.ps1 -Engine clickhouse` if the corpus changed.
+- [x] Tests first (parser tests plus the corpus entries), then the parser branches.
+- [x] `rtk bypass dotnet build Squill.slnx -c Release -warnaserror`, `rtk bypass dotnet test --solution Squill.slnx -c Release`; `rtk pwsh eng/run-docker-tests.ps1 -Engine clickhouse` if the corpus changed.
 
 ## Suggested commit message
 Parse the ClickHouse FINAL, PREWHERE, ARRAY JOIN, SETTINGS and array literal syntax
+
+## Result
+- Parsed with `Dialect == ClickHouse` branches: `FINAL`, `PREWHERE` (kept as an `AND` with `WHERE`), `[LEFT] ARRAY JOIN` (an opaque joined table, so its aliases are never unknown columns), `LIMIT n [OFFSET m] BY ... [LIMIT n]`, trailing `SETTINGS` / `FORMAT` (skipped), array literals, tuple access `(..).2`, parametric calls `f(p)(x)`, `WITH <expr> AS <name>` (alias not resolved later). All `unsupported` marks of `clickhouse.valid.sql` were removed; `eng/run-docker-tests.ps1 -Engine clickhouse` passes (38 tests).
+- The `SELECT ... FORMAT JSON` driver bug was not fixed here: it is carded as P22-25.
