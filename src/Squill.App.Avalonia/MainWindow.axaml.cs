@@ -193,6 +193,11 @@ public sealed partial class MainWindow : Window
                 SyncPropertiesHost();
         };
         Sidebar.SelectedNodeChanged += (_, node) => Properties.Show(node, services.Workspace);
+        services.Workspace.Explorer.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == "SelectedNode" && services.Workspace.Explorer.SelectedNode is null)
+                Properties.Show(null, services.Workspace); // the selected table left the tree (dropped)
+        };
         _dataDirectory = dataDirectory;
         _settings = services.Settings;
         _settings.PropertyChanged += OnSettingsPropertyChanged;

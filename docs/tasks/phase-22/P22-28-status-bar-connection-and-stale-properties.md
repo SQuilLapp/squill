@@ -1,6 +1,6 @@
 # P22-28 - Status bar shows another connection's name; Properties panel keeps a dropped table
 
-Status: todo
+Status: partial
 Depends on: P22-23
 
 ## Goal
@@ -15,8 +15,10 @@ Two small defects seen on the published Avalonia head during P22-23 (the first m
 - Other status bar content.
 
 ## Tasks
-- [ ] Failing tests, fix, drive on both heads.
-- [ ] Build `-warnaserror`, tests.
+- [x] Failing tests, fix: `WorkspaceViewModel.ShownSession` (the tab's session, else `ActiveSession`) feeds the status bar name and server version in both heads, so it matches `ActiveEnvironment` (cause: the explorer selection moved `ActiveSession` to another connection while the environment followed the tab); `ExplorerTreeViewModel.Reload` clears or retargets `SelectedNode` when its node left the tree and both `MainWindow`s hide Properties on `SelectedNode == null`. Tests: `ShownSession_FollowsTheTabNotTheExplorerSelection`, `SelectedNode_is_cleared_when_a_reload_removes_its_table`.
+- [x] Driven on Avalonia (published AOT exe, SQLite): with `local-sqlite` and `sqlserver-dev` open and a `local-sqlite` table selected the status bar reads `DEV | sqlserver-dev | Ready`; after dropping five tables the Properties panel is hidden.
+- [ ] Not driven on WinUI (same shared Presentation fix and head hook, covered by the Presentation tests; the WinUI build is green).
+- [x] Build `-warnaserror` (both solutions), tests.
 
 ## Suggested commit message
 Show the active connection in the status bar and clear Properties for dropped tables

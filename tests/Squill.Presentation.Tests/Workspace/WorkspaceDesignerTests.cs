@@ -73,6 +73,20 @@ public sealed class WorkspaceDesignerTests : IDisposable
     }
 
     [Fact]
+    public async Task ShownSession_FollowsTheTabNotTheExplorerSelection()
+    {
+        await ConnectAsync(Profile() with { Name = "first", Environment = ConnectionEnvironment.None });
+        var first = _workspace.ActiveSession;
+        await ConnectAsync(Profile() with { Name = "second", Environment = ConnectionEnvironment.Development });
+        _workspace.ShowTab(_workspace.ActiveTab);
+
+        _workspace.ActiveSession = first; // the explorer selection moves to the other connection
+
+        Assert.Equal("second", _workspace.ShownSession?.Profile.Name);
+        Assert.Equal(ConnectionEnvironment.Development, _workspace.ActiveEnvironment);
+    }
+
+    [Fact]
     public async Task NewTable_OpensDesignerOnActiveSession()
     {
         Assert.False(_workspace.NewTableCommand.CanExecute(null));

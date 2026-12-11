@@ -250,6 +250,10 @@ public sealed partial class ExplorerTreeViewModel : ViewModelBase
         else if (session.Parent is null)
             Populate(node);
         ApplyFilter();
+        if (SelectedNode is { } selected && !Walk(Roots).Contains(selected))
+            SelectedNode = selected.Table is { } t && Walk(Roots).FirstOrDefault(n => n.Session == selected.Session && n.Kind == selected.Kind && n.Table is { } c && c.Name == t.Name && c.Schema == t.Schema) is { } same
+                ? same // the node was only rebuilt
+                : null; // its table was dropped: the Properties panel must not keep showing it
     }
 
     private void FillDatabase(ExplorerNode database, ConnectionSession session)

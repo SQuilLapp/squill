@@ -16,7 +16,7 @@ Found by the P22-23 Avalonia drive (SQLite, local file). Selecting `clients`, `c
 
 ## Tasks
 - [x] Failing tests (`SqliteSchemaReaderTests`, `WorkspaceDropTablesTests`), fix in the SQLite schema reader (a view whose columns cannot be read is listed empty) and in the drop flow (refresh failure: dropped tables removed from the session schema, explorer reloaded, error shown under `workspace.refreshFailed`, not `dropFailed`).
-- [ ] Drive again on the Avalonia exe with the same selection: NOT run in this session, still open.
+- [x] Drive again on the Avalonia exe with the same selection (done in P22-28: published AOT exe, throwaway SQLite data `local-sqlite`, `clients`, `commandes`, `factures`, `lignes_commande` and `m_a` selected with Ctrl+click, `Delete`, `OK`): no `Suppression impossible` dialog, the explorer reloaded without the five tables (view `v_ca_par_client` still listed), `sqlite3 .tables` shows only `produits`, `stocks` and the view.
 - [x] Build `-warnaserror`, tests.
 
 ## Suggested commit message

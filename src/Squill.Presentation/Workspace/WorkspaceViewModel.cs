@@ -614,6 +614,9 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
             ActivePlan = Plans.Count == 0 ? null : Plans[Math.Min(index, Plans.Count - 1)];
     }
 
+    /// <summary>Gets the session of the tab on screen, else <see cref="ActiveSession"/>; the status bar shows this one so that the connection name matches <see cref="ActiveEnvironment"/>.</summary>
+    public ConnectionSession? ShownSession => _shownSession ?? ActiveSession;
+
     /// <summary>Gets the environment of the tab on screen, else of <see cref="ActiveSession"/>, or <see cref="ConnectionEnvironment.None"/> when not connected.</summary>
     public ConnectionEnvironment ActiveEnvironment => _shownCompare is { Environment: not ConnectionEnvironment.None } compare ? compare.Environment : (_shownSession ?? ActiveSession)?.Profile.Environment ?? ConnectionEnvironment.None;
 
@@ -646,6 +649,7 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
             ActiveSession = session; // raises ActiveEnvironment
         else
             OnPropertyChanged(nameof(ActiveEnvironment));
+        OnPropertyChanged(nameof(ShownSession));
     }
 
     partial void OnActiveSessionChanged(ConnectionSession? value)
@@ -657,6 +661,7 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
         if (value is null)
             _shownSession = null; // not connected: no tab can be on screen
         OnPropertyChanged(nameof(ActiveEnvironment));
+        OnPropertyChanged(nameof(ShownSession));
     }
 
     partial void OnActiveTabChanged(QueryTabViewModel? value)
@@ -762,6 +767,7 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
             _shownSession = null;
         ActiveSession = Sessions.LastOrDefault();
         OnPropertyChanged(nameof(ActiveEnvironment));
+        OnPropertyChanged(nameof(ShownSession));
         ActiveTab = Tabs.LastOrDefault(t => t.Session == ActiveSession);
     }
 

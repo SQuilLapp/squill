@@ -172,6 +172,21 @@ public sealed class ExplorerMultiSelectionTests
     }
 
     [Fact]
+    public void SelectedNode_is_cleared_when_a_reload_removes_its_table()
+    {
+        var session = Connect("p", Table("a"), Table("b"));
+        _tree.SelectedNode = Find("a", ExplorerNodeKind.Table);
+
+        session.RemoveTables([session.Schema.Tables.Single(t => t.Name == "a")]);
+        _tree.Reload(session);
+        Assert.Null(_tree.SelectedNode);
+
+        _tree.SelectedNode = Find("b", ExplorerNodeKind.Table);
+        _tree.Reload(session);
+        Assert.NotNull(_tree.SelectedNode);
+    }
+
+    [Fact]
     public void SetSelectedNodes_raises_the_change_notifications_and_keeps_SelectedNode()
     {
         Connect("p", Table("a"), Table("b"));

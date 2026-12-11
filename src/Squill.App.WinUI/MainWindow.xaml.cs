@@ -105,6 +105,11 @@ public sealed partial class MainWindow : Window
         ActiveTabView.AttachPanels(services.History, services.Snippets);
         ActiveTabView.SetEnvironment(services.Workspace.ActiveEnvironment);
         Sidebar.SelectedNodeChanged += (_, node) => Properties.Show(node, services.Workspace);
+        services.Workspace.Explorer.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == "SelectedNode" && services.Workspace.Explorer.SelectedNode is null)
+                Properties.Show(null, services.Workspace); // the selected table left the tree (dropped)
+        };
         Status.Attach(services.Workspace);
         AttachMenu(services.Workspace);
         AttachUpdates();
