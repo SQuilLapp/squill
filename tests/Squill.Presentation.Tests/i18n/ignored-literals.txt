@@ -108,6 +108,8 @@ src/Squill.Presentation/Assistant/AssistantSettingsViewModel.cs|Reply with the s
 src/Squill.Presentation/Assistant/AssistantViewModel.cs|Explain what this SQL does, briefly and in plain words.|prompt sent to the AI model, not UI text
 src/Squill.Presentation/Assistant/AssistantViewModel.cs|The statement above failed (error near line {line}): {error}\n\nReply with the corrected statement in one ```sql block, then say briefly what was wrong.|prompt sent to the AI model, not UI text
 src/Squill.Presentation/Compare/DataCompareViewModel.cs|ORDER BY {string.Join(|SQL text, not shown
+src/Squill.Presentation/Connections/DBeaverImportViewModel.cs|SQL Server|product name, not translated
+src/Squill.Presentation/Connections/DBeaverImportViewModel.cs|connections.importDBeaver.code.|catalog key prefix completed with a code at run time
 src/Squill.Presentation/Designer/TableDesignerViewModel.cs|The foreign key '{fk.Name}' references the missing table '{fk.ReferencedTable}'.|English fallback of a coded issue, rendered through issue.design.foreignKeyTableMissing
 src/Squill.Presentation/Designer/TableDesignerViewModel.cs|Trigger '{name}' may use the column '{column}'.|English fallback of a coded issue, rendered through issue.design.triggerMentionsColumn
 src/Squill.Presentation/Designer/TableDesignerViewModel.cs|Views depending on this table are not recreated.|English fallback of a coded issue, rendered through issue.design.viewsNotRecreated
@@ -137,7 +139,6 @@ src/Squill.Presentation/Plans/PlanViewModel.cs|EXPLAIN FORMAT=JSON|SQL statement
 src/Squill.Presentation/Plans/PlanViewModel.cs|EXPLAIN QUERY PLAN|SQL statement family of the engine, not translated
 src/Squill.Presentation/Plans/PlanViewModel.cs|STATISTICS XML|SQL statement family of the engine, not translated
 src/Squill.Presentation/Query/QueryTabViewModel.cs|query.readOnly.|Catalog key prefix of the EditableSourceReasons codes, not user text
-
 src/Squill.Presentation/Results/CellFormatter.cs|<unsupported: |placeholder for a value that cannot be formatted, data not UI text
 src/Squill.Presentation/Results/CellFormatter.cs|yyyy-MM-dd HH:mm:ss.fffzzz|invariant data format string
 src/Squill.Presentation/Results/CellFormatter.cs|yyyy-MM-dd HH:mm:ss.fff|invariant data format string

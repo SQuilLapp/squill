@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Squill.Core;
 using Squill.Data;
+using Squill.Platform.Import.DBeaver;
 using Squill.Platform.Profiles;
 using Squill.Presentation.Localization;
 
@@ -67,6 +68,38 @@ public sealed partial class ConnectionListViewModel(IProfileStore store, Provide
         Profiles.Remove(profile);
         OnPropertyChanged(nameof(Groups));
         SelectedProfile = null;
+    }
+
+    [RelayCommand]
+    private async Task ImportDBeaverAsync(CancellationToken ct)
+    {
+        if (await dialogs.PickOpenFileAsync(UiText.Get("connections.importDBeaver.pick"), ["dbp", "json"]) is not { } path)
+            return;
+        IReadOnlyList<DBeaverImportEntry> entries;
+        try
+        {
+            await using var file = File.OpenRead(path);
+            entries = DBeaverProfileReader.Read(file, Path.GetFileName(path));
+        }
+        catch (DBeaverImportException e)
+        {
+            await dialogs.ShowErrorAsync(UiText.Get("connections.importDBeaver.errorTitle"), UiText.Format(DBeaverImportRowViewModel.CodeKeyPrefix + e.Code, ""));
+            return;
+        }
+        catch (IOException e)
+        {
+            await dialogs.ShowErrorAsync(UiText.Get("connections.importDBeaver.errorTitle"), e.Message);
+            return;
+        }
+
+        if (entries.Count == 0)
+        {
+            await dialogs.ShowErrorAsync(UiText.Get("connections.importDBeaver.title"), UiText.Get("connections.importDBeaver.empty"));
+            return;
+        }
+
+        var existing = await store.ListAsync(ct);
+        await dialogs.ShowDBeaverImportAsync(new DBeaverImportViewModel(entries, existing, store, LoadAsync));
     }
 
     private async Task RequestEditAsync(ConnectionProfile? profile, CancellationToken ct)

@@ -28,6 +28,7 @@ public sealed partial class EnforcementTests(ITestOutputHelper output)
     [
         ("issue.", [.. CoreMessageCodes.All, .. SqlMessageCodes.All]), // IssueText.Format: "issue." + code
         ("query.readOnly.", EditableSourceReasons.All), // QueryTabViewModel.AttachEditor: "query.readOnly." + code
+        ("connections.importDBeaver.code.", Squill.Platform.Import.DBeaver.DBeaverImportCodes.All), // DBeaverImportRowViewModel: prefix + code
     ];
 
     // UiText.Get/Format/FormatPlural/Has("k") in code, {loc:Text k} in Avalonia XAML, loc:Loc.*Key="k" in WinUI XAML, Loc.SetXxxKey(el, "k") in code.

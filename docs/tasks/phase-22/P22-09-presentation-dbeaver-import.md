@@ -1,6 +1,6 @@
 # P22-09 - Presentation: the DBeaver import flow
 
-Status: todo
+Status: done
 Depends on: P22-08
 
 ## Goal
@@ -25,9 +25,9 @@ Exists today (checked in the code):
 - The heads' window and menu (P22-10, P22-11).
 
 ## Tasks
-- [ ] Tests first in `tests/Squill.Presentation.Tests/Connections/DBeaverImportViewModelTests.cs` with an in-memory profile store and a fake dialog service: rows and default selection, duplicate detection and the renamed copy, unmapped rows cannot be selected, import saves only selected profiles with no secrets (`SaveAsync` received `null, null`), list reloaded, result text, invalid file -> error dialog, cancel on the picker -> nothing.
-- [ ] Implement; catalog parity, used-keys and string scanner tests green.
-- [ ] Recipe 2 acceptance.
+- [x] Tests first in `tests/Squill.Presentation.Tests/Connections/DBeaverImportViewModelTests.cs` with an in-memory profile store and a fake dialog service: rows and default selection, duplicate detection and the renamed copy, unmapped rows cannot be selected, import saves only selected profiles with no secrets (`SaveAsync` received `null, null`), list reloaded, result text, invalid file -> error dialog, cancel on the picker -> nothing.
+- [x] Implement; catalog parity, used-keys and string scanner tests green.
+- [x] Recipe 2 acceptance.
 
 ## Acceptance criteria
 - Recipe 2 acceptance ([phase 21 recipe](../phase-21/recipe.md)).
@@ -37,3 +37,10 @@ Exists today (checked in the code):
 
 ## Suggested commit message
 Add the DBeaver connection import view-model with a preview and a report
+
+## Done notes
+- Caveat from P22-08: the reader was built from hand-written fixtures, not a real DBeaver export; this card's tests (`DBeaverImportViewModelTests`) also use hand-written data. Not verified against a real DBeaver export.
+- `DBeaverImportCodes` gained `Provider`, `Driver` and `All`; the note texts are catalog keys `connections.importDBeaver.code.<code>` (a note is `code` or `code:detail`, the detail is `{0}`). `EnforcementTests.DynamicKeyPrefixes` lists the prefix; two literals are in `ignored-literals.txt`.
+- `IDialogService.ShowDBeaverImportAsync` is a default method (does nothing) until P22-10 / P22-11. `DBeaverImportViewModel.CloseRequested` is raised by `CancelCommand`; the heads close their window on it.
+- An unmapped row ignores `IsSelected` (`CanSelect` false). After the import the imported rows are unticked so the import cannot run twice.
+- Recipe 2 acceptance: build -warnaserror 0 warnings, `dotnet test` green (Presentation 2179 passed, 0 failed); no head code changed, so no AOT publish.

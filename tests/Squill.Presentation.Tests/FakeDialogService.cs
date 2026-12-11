@@ -118,4 +118,12 @@ internal sealed class FakeDialogService : IDialogService
         Wizards.Add(wizard);
         return ValueTask.CompletedTask;
     }
+
+    public List<Squill.Presentation.Connections.DBeaverImportViewModel> DBeaverImports { get; } = [];
+
+    public ValueTask ShowDBeaverImportAsync(Squill.Presentation.Connections.DBeaverImportViewModel import)
+    {
+        DBeaverImports.Add(import);
+        return ValueTask.CompletedTask;
+    }
 }

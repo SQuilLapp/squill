@@ -26,4 +26,14 @@ public static class DBeaverImportCodes
 
     /// <summary>Note: the SSH tunnel had no host and was dropped.</summary>
     public const string SshIncomplete = "sshIncomplete";
+
+    /// <summary>Note prefix: the DBeaver provider id of an unsupported entry, written <c>provider:x</c>.</summary>
+    public const string Provider = "provider";
+
+    /// <summary>Note prefix: the DBeaver driver id of an unsupported entry, written <c>driver:y</c>.</summary>
+    public const string Driver = "driver";
+
+    /// <summary>Gets every code and note prefix, for the translation tables.</summary>
+    public static IReadOnlyList<string> All { get; } =
+        [InvalidFile, UnsupportedDriver, InvalidEntry, PasswordNotImported, TlsDropped, BootstrapDropped, UnknownHandler, SshIncomplete, Provider, Driver];
 }

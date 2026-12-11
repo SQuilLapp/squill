@@ -102,4 +102,9 @@ public interface IDialogService
     /// <param name="text">The licence, shown unchanged.</param>
     /// <returns><see langword="true"/> when the user accepted. The default implementation declines.</returns>
     ValueTask<bool> ConfirmLicenceAsync(string title, string text) => ValueTask.FromResult(false);
+
+    /// <summary>Shows the DBeaver import preview in a modal window and returns when it is closed.</summary>
+    /// <param name="import">The view-model to draw. The default implementation, kept until the heads draw it, shows nothing.</param>
+    /// <returns>A task that completes when the window is closed.</returns>
+    ValueTask ShowDBeaverImportAsync(Connections.DBeaverImportViewModel import) => ValueTask.CompletedTask;
 }
