@@ -19,6 +19,7 @@ public sealed class SqlCorpusTests
         ("sqlite", DatabaseDialect.Sqlite, null),
         ("oracle", DatabaseDialect.Oracle, null),
         ("informix", DatabaseDialect.Informix, null),
+        ("clickhouse", DatabaseDialect.ClickHouse, "default"),
     ];
 
     private static ColumnDefinition Col(string name, string type = "int") => new(name, type, true, false, null);

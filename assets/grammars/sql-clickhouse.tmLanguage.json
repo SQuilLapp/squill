@@ -1,0 +1,68 @@
+{
+  "name": "SQL (clickhouse)",
+  "scopeName": "source.sql.clickhouse",
+  "patterns": [
+    {
+      "name": "comment.line.double-dash.sql",
+      "match": "(--|#(?=[\\s!]|$)).*$"
+    },
+    {
+      "name": "comment.block.sql",
+      "begin": "/\\*",
+      "end": "\\*/"
+    },
+    {
+      "name": "string.quoted.single.sql",
+      "begin": "'",
+      "end": "'",
+      "patterns": [
+        {
+          "name": "constant.character.escape.sql",
+          "match": "\\\\.|''"
+        }
+      ]
+    },
+    {
+      "name": "variable.other.quoted.sql",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        {
+          "name": "constant.character.escape.sql",
+          "match": "\\\\.|\"\""
+        }
+      ]
+    },
+    {
+      "name": "variable.other.quoted.sql",
+      "begin": "`",
+      "end": "`",
+      "patterns": [
+        {
+          "name": "constant.character.escape.sql",
+          "match": "\\\\.|``"
+        }
+      ]
+    },
+    {
+      "name": "variable.parameter.sql",
+      "match": "\\{\\s*[A-Za-z_][A-Za-z0-9_]*\\s*:[^}\\r\\n]*\\}|@[A-Za-z_][A-Za-z0-9_]*"
+    },
+    {
+      "name": "constant.numeric.sql",
+      "match": "\\b\\d+(\\.\\d*)?([eE][+-]?\\d+)?\\b|\\.\\d+([eE][+-]?\\d+)?\\b"
+    },
+    {
+      "name": "support.function.sql",
+      "match": "(?i)\\b(ABS|ARGMAX|ARGMIN|ARRAYJOIN|COALESCE|CONCAT|FORMATDATETIME|GROUPARRAY|IF|IFNULL|JSONEXTRACT|JSONEXTRACTFLOAT|JSONEXTRACTINT|JSONEXTRACTRAW|JSONEXTRACTSTRING|LENGTH|LOWER|MULTIIF|NOW|NULLIF|QUANTILE|REPLACE|REPLACEALL|ROUND|TODATE|TODATETIME|TODAY|TOINT64|TOSTARTOFDAY|TOSTARTOFMONTH|TOSTRING|UNIQ|UNIQEXACT|UPPER)\\b(?=\\s*\\()"
+    },
+    {
+      "name": "keyword.control.sql",
+      "match": "(?i)\\b(ADD|ALIAS|ALL|ALTER|AND|ANTI|ANY|ARRAY|AS|ASC|ASOF|ATTACH|AVG|BEGIN|BETWEEN|BIGINT|BOOLEAN|BOTH|BY|CASCADE|CASE|CAST|CHAR|CHECK|CLUSTER|CODEC|COLLATE|COLUMN|COMMIT|CONSTRAINT|COUNT|CREATE|CROSS|CURRENT|CURRENT_DATE|CURRENT_TIME|CURRENT_TIMESTAMP|CURSOR|DATABASE|DATABASES|DATE|DAY|DECIMAL|DECLARE|DEFAULT|DELETE|DESC|DESCRIBE|DETACH|DICTIONARY|DISTINCT|DOUBLE|DROP|ELSE|END|ENGINE|EPHEMERAL|ESCAPE|EXCEPT|EXEC|EXECUTE|EXISTS|EXPLAIN|EXTRACT|FALSE|FETCH|FILTER|FINAL|FLOAT|FOLLOWING|FOR|FOREIGN|FORMAT|FROM|FULL|GLOBAL|GRANT|GRANULARITY|GROUP|HAVING|HOUR|ILIKE|IN|INDEX|INNER|INSERT|INT|INTEGER|INTERPOLATE|INTERSECT|INTERVAL|INTO|IS|JOIN|KEY|LEADING|LEFT|LIKE|LIMIT|LOCAL|MATERIALIZED|MAX|MIN|MINUTE|MONTH|NATURAL|NEXT|NO|NOT|NULL|NUMERIC|OFFSET|ON|ONLY|OPTIMIZE|OR|ORDER|OUTER|OVER|PARTITION|POPULATE|PRECEDING|PRECISION|PREWHERE|PRIMARY|PROJECTION|QUALIFY|RANGE|REAL|RECURSIVE|REFERENCES|RENAME|RESTRICT|REVOKE|RIGHT|ROLLBACK|ROW|ROWS|SAMPLE|SECOND|SELECT|SEMI|SET|SETTINGS|SHOW|SMALLINT|SOME|SUBSTRING|SUM|SYSTEM|TABLE|TEMPORARY|THEN|TIME|TIMESTAMP|TO|TOP|TOTALS|TRAILING|TRIGGER|TRIM|TRUE|TRUNCATE|TTL|UNBOUNDED|UNDROP|UNION|UNIQUE|UPDATE|USE|USER|USING|VALUES|VARCHAR|VIEW|WATERMARK|WHEN|WHERE|WINDOW|WITH|YEAR|ZONE)\\b"
+    },
+    {
+      "name": "keyword.operator.sql",
+      "match": "<=|>=|<>|!=|\\|\\||[-+*/%=<>]|::"
+    }
+  ]
+}

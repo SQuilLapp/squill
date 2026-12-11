@@ -25,6 +25,7 @@ public sealed class GrammarTests
     [InlineData(DatabaseDialect.Sqlite, "sqlite")]
     [InlineData(DatabaseDialect.Oracle, "oracle")]
     [InlineData(DatabaseDialect.Informix, "informix")]
+    [InlineData(DatabaseDialect.ClickHouse, "clickhouse")]
     public void Committed_grammar_matches_generator(DatabaseDialect d, string name)
     {
         var generated = SqlGrammarGenerator.Generate(d);

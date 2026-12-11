@@ -200,6 +200,38 @@ public static class FunctionCatalog
         F("ROW_NUMBER", "", "int8", "Sequential number of the row within its window partition."),
     ];
 
+    private static readonly FunctionSignature[] ClickHouse =
+    [
+        F("uniq", "expr", "UInt64", "Approximate number of distinct values."),
+        F("uniqExact", "expr", "UInt64", "Exact number of distinct values."),
+        F("quantile", "level, expr", "any", "Approximate quantile of the values."),
+        F("groupArray", "expr", "Array", "Collects the values into an array."),
+        F("any", "expr", "any", "First value met in the group."),
+        F("argMax", "arg, val", "any", "The arg at the largest val."),
+        F("argMin", "arg, val", "any", "The arg at the smallest val."),
+        F("toDate", "expr", "Date", "Converts to a date."),
+        F("toDateTime", "expr, timezone", "DateTime", "Converts to a date and time."),
+        F("toStartOfDay", "datetime", "DateTime", "Rounds down to the start of the day."),
+        F("toStartOfMonth", "date", "Date", "Rounds down to the first day of the month."),
+        F("now", "", "DateTime", "Current date and time."),
+        F("today", "", "Date", "Current date."),
+        F("if", "cond, then, else", "any", "Chooses between two values."),
+        F("multiIf", "cond, then, ..., else", "any", "Chained conditional."),
+        F("ifNull", "expr, fallback", "any", "Fallback when the expression is NULL."),
+        F("arrayJoin", "array", "any", "Turns each array element into a row."),
+        F("length", "text", "UInt64", "Length in bytes, or the number of array elements."),
+        F("concat", "a, b, ...", "String", "Concatenates the arguments."),
+        F("replaceAll", "text, from, to", "String", "Replaces every occurrence of a substring."),
+        F("toString", "expr", "String", "Converts to text."),
+        F("toInt64", "expr", "Int64", "Converts to a 64-bit integer."),
+        F("formatDateTime", "datetime, format", "String", "Formats a date and time."),
+        F("JSONExtractString", "json, key", "String", "Reads a string from a JSON text."),
+        F("JSONExtractInt", "json, key", "Int64", "Reads an integer from a JSON text."),
+        F("JSONExtractFloat", "json, key", "Float64", "Reads a number from a JSON text."),
+        F("JSONExtractRaw", "json, key", "String", "Reads a value from a JSON text as raw JSON."),
+        F("JSONExtract", "json, key, type", "any", "Reads a value of the given type from a JSON text."),
+    ];
+
     private static readonly FunctionSignature[] Sqlite =
     [
         F("LENGTH", "text", "int", "Number of characters."),
@@ -239,6 +271,7 @@ public static class FunctionCatalog
         [DatabaseDialect.Sqlite] = [.. Common, .. Sqlite],
         [DatabaseDialect.Oracle] = [.. Common, .. Oracle],
         [DatabaseDialect.Informix] = [.. Common, .. Informix],
+        [DatabaseDialect.ClickHouse] = [.. Common, .. ClickHouse],
     };
 
     /// <summary>Lists the functions of a dialect: the common ones, then those specific to the engine.</summary>

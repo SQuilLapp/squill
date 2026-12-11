@@ -8,6 +8,7 @@ foreach (var (dialect, file) in new[]
 {
     (DatabaseDialect.PostgreSql, "postgresql"), (DatabaseDialect.MySql, "mysql"),
     (DatabaseDialect.SqlServer, "tsql"), (DatabaseDialect.Sqlite, "sqlite"), (DatabaseDialect.Oracle, "oracle"), (DatabaseDialect.Informix, "informix"),
+    (DatabaseDialect.ClickHouse, "clickhouse"),
 })
 {
     await File.WriteAllTextAsync(Path.Combine(args[0], $"sql-{file}.tmLanguage.json"), SqlGrammarGenerator.Generate(dialect));

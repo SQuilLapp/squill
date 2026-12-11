@@ -93,6 +93,7 @@ internal static class AliasGenerator
         DatabaseDialect.Sqlite => SqliteKeywords.Words,
         DatabaseDialect.Oracle => OracleKeywords.Words,
         DatabaseDialect.Informix => InformixKeywords.Words,
+        DatabaseDialect.ClickHouse => ClickHouseKeywords.Words,
         _ => AnsiKeywords.Words,
     };
 

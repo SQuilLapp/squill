@@ -578,11 +578,12 @@ Depends on: <card ids, ranges allowed>
 | [P22-17a](phase-22/P22-17a-clickhouse-dialect-and-registration.md) | ClickHouse: dialect, provider registration and the read-only answers | P22-16 | done |
 | [P22-17b](phase-22/P22-17b-presentation-clickhouse-write-gates.md) | Presentation: refuse every write path on ClickHouse before any statement | P22-17a | done |
 | [P22-17c](phase-22/P22-17c-clickhouse-query-flow-and-parity.md) | ClickHouse: query-tab flow against a container and the engine parity note | P22-17b | todo |
-| [P22-18](phase-22/P22-18-sql-clickhouse-dialect.md) | Sql: ClickHouse dialect (tokenizer, splitter, keywords, quoting, types, functions, grammar) | P22-17a | todo |
+| [P22-18](phase-22/P22-18-sql-clickhouse-dialect.md) | Sql: ClickHouse dialect (tokenizer, splitter, keywords, quoting, types, functions, grammar) | P22-17a | done |
 | [P22-19](phase-22/P22-19-heads-clickhouse-tile-and-docs.md) | ClickHouse in both heads: editor tile, icon, drive and docs | P22-17b, P22-17c, P22-18 | todo |
 | [P22-20](phase-22/P22-20-db2-odbc-probe.md) | DB2 LUW: proof of concept on the own ODBC layer (decision card) | P21-104 | todo |
 | [P22-22](phase-22/P22-22-winui-multi-delete-and-import-drive.md) | WinUI: drive the multi-delete checklist and the import wizard past step 1 | P22-21 | todo |
 | [P22-23](phase-22/P22-23-avalonia-multi-delete-drive.md) | Avalonia: drive the multi-delete checklist | P22-21, P22-22 | todo |
+| [P22-24](phase-22/P22-24-sql-clickhouse-parser-constructs.md) | Sql: ClickHouse constructs the parser rejects (FINAL, PREWHERE, ARRAY JOIN, SETTINGS, array literals) | P22-18 | todo |
 
 ### Phase 9 - Visual conformance
 

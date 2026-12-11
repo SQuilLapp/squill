@@ -1,6 +1,6 @@
 # P22-18 - Sql: ClickHouse dialect (tokenizer, splitter, keywords, quoting, types, functions, grammar)
 
-Status: todo
+Status: done
 Depends on: P22-17a
 
 ## Goal
@@ -23,10 +23,10 @@ Exists today (checked in the code):
 - DDL generation (read-only engine, P22-17a), plans, formatter rules beyond the generic ones.
 
 ## Tasks
-- [ ] Tests first: `ClickHouseDialectTests` (tokens for both quotes, `#` comments, `{id:UInt32}`, splitter on `;` inside strings and comments, quoting keeps case, keyword and function completion), `GrammarTests` for the new grammar, corpus files `clickhouse.valid.sql` / `clickhouse.invalid.sql` in `SqlCorpusTests`.
-- [ ] Implement; regenerate the grammar with `tools/Squill.GrammarGen`.
-- [ ] Docker: `rtk pwsh eng/run-docker-tests.ps1 -Engine clickhouse` with the corpus scenario linked into `Squill.Data.ClickHouse.Tests`.
-- [ ] Recipe 2 acceptance; remove the container.
+- [x] Tests first: `ClickHouseDialectTests` (tokens for both quotes, `#` comments, `{id:UInt32}`, splitter on `;` inside strings and comments, quoting keeps case, keyword and function completion), `GrammarTests` for the new grammar, corpus files `clickhouse.valid.sql` / `clickhouse.invalid.sql` in `SqlCorpusTests`.
+- [x] Implement; regenerate the grammar with `tools/Squill.GrammarGen`.
+- [x] Docker: `rtk pwsh eng/run-docker-tests.ps1 -Engine clickhouse` with the corpus scenario linked into `Squill.Data.ClickHouse.Tests`.
+- [x] Recipe 2 acceptance; container removed (Testcontainers deletes its own; my manual probe container was removed).
 
 ## Acceptance criteria
 - Recipe 2 and 4 acceptance ([phase 21 recipe](../phase-21/recipe.md)); every corpus statement is accepted by the server (valid) or rejected (invalid).
@@ -36,3 +36,13 @@ Exists today (checked in the code):
 
 ## Suggested commit message
 Add the ClickHouse SQL dialect for highlighting, splitting and completion
+
+## Done notes
+- Added `ClickHouseTokenizer` / `ClickHouseKeywords`, quoting (case kept, backticks), keyword completion, type list, function list (27, under the Informix size plus common), grammar `sql-clickhouse.tmLanguage.json`, `system.*` / `information_schema.*` never reported unknown. Tests: `ClickHouseDialectTests`, `GrammarTests`, `SqlCorpusTests` with `clickhouse.valid.sql` / `.invalid.sql`, `ParameterScannerTests`.
+- `SqlCorpusScenario` takes `begin` / `rollback` as `null` (no transaction, nothing rolled back) and splits multi-statement entries for ClickHouse; the other engines run unchanged. No scratch database was needed: the valid corpus only reads (`system.*`, `numbers()`) plus two sample tables created `if not exists` by the Docker test.
+- **Parameters (found by P22-17c): in scope, fixed here.** `@name` was not a parameter token for ClickHouse (it fell back to `AnsiTokenizer`), so the panel never raised. `ClickHouseTokenizer` now reads `@name` and `{name:Type}` as one `Parameter` token; `ParameterScanner.NameOf` accepts the `{name:Type}` form (rewritten to `@name`, the provider types the value), so it is not seen as a positional parameter. Tested in `ParameterScannerTests` and `ClickHouseDialectTests`. The other P22-17c failure (affected-rows message) is not part of this card.
+- Verified against ClickHouse 26.11.16.15 (`eng/run-docker-tests.ps1 -Engine clickhouse`, 27 tests green, including `ClickHouseDialectServerTests`: every valid corpus statement accepted, every invalid one rejected, every ClickHouse keyword, type family and function name of the lists exists in `system.keywords`, `system.data_type_families`, `system.functions`). The card's lists were written from memory; corrections: `countIf` is an aggregate combinator, not a function (removed); `TRIM` is syntax, not a function; `ARRAY JOIN` and `OPTIMIZE TABLE` are multi-word entries of `system.keywords`, so words are checked word by word. Types such as `Bool`, `Date`, `DateTime64`, `Decimal`, `JSON` are case-insensitive families.
+- Measured rules: `#` starts a comment only before a space, `!` or the end (`#c` is a syntax error); `/* */` nests; backslash escapes work in strings and in both identifier quotes; `{'a': 1}` is a map literal, not a parameter; `{name:Type}` without a value is refused by the server.
+- `system.keywords` lists 671 entries because ClickHouse reserves almost nothing; the keyword list keeps only words that start or join a clause (ANSI plus 40). Not verified: older server versions (only 26.11), the SQL reference pages (no network read; the server tables were the source).
+- Not parsed by the SQuilL parser yet (valid on the server, corpus entries marked `unsupported`): `FINAL`, `PREWHERE`, `ARRAY JOIN`, `LIMIT n BY`, `SETTINGS`, `FORMAT`, array literals, tuple access, parametric aggregates, `WITH expr AS name`. Carded as P22-24. Also found: `select 1 format JSON` fails in the driver ("Attempted to read past the end of the stream"); listed in P22-24.
+- Recipe 4 acceptance: Docker run above. Recipe 2: both solutions build with `-warnaserror` (0 warnings), full test run 0 failures. Not run: Native AOT publish (the card does not ask for it).

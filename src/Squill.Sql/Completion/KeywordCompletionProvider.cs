@@ -109,6 +109,7 @@ public sealed class KeywordCompletionProvider : ISqlCompletionProvider
                 DatabaseDialect.SqlServer => ["EXEC", "MERGE", "USE", "DECLARE", "TRUNCATE"],
                 DatabaseDialect.Oracle => ["MERGE", "DECLARE", "TRUNCATE", "EXPLAIN PLAN FOR", "GRANT"],
                 DatabaseDialect.Informix => ["EXECUTE PROCEDURE", "TRUNCATE", "SET", "GRANT", "LOCK TABLE"],
+                DatabaseDialect.ClickHouse => ["SHOW", "DESCRIBE", "EXPLAIN", "USE", "SYSTEM", "OPTIMIZE"],
                 _ => ["REPLACE", "PRAGMA", "VACUUM"],
             });
             return words;

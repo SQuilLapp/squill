@@ -131,6 +131,8 @@ public static partial class ParameterScanner
         }
     }
 
+    // "{name:Type}" is ClickHouse's own form; the type is dropped because the provider types the value it binds.
     private static string? NameOf(string text) =>
-        text.Length > 1 && text[0] is ':' or '@' or '$' && !char.IsAsciiDigit(text[1]) ? text[1..] : null;
+        text.Length > 1 && text[0] == '{' ? text[1..text.IndexOf(':', StringComparison.Ordinal)].Trim()
+        : text.Length > 1 && text[0] is ':' or '@' or '$' && !char.IsAsciiDigit(text[1]) ? text[1..] : null;
 }

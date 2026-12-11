@@ -15,6 +15,7 @@ internal static class IdentifierQuoting
     {
         // PostgreSQL folds an unquoted name to lower case, so a name with capitals only resolves when quoted.
         // Informix folds an unquoted name to lower case (DELIMIDENT: "..." is an identifier), like PostgreSQL.
+        // ClickHouse never folds case: names are case-sensitive, so capitals stay bare and only a keyword or an odd name is quoted (with backticks).
         // Oracle folds an unquoted name to upper case, so only [A-Z][A-Z0-9_$#]* resolves bare.
         if (dialect == DatabaseDialect.Oracle)
         {
@@ -28,7 +29,7 @@ internal static class IdentifierQuoting
 
         return dialect switch
         {
-            DatabaseDialect.MySql => "`" + name.Replace("`", "``", StringComparison.Ordinal) + "`",
+            DatabaseDialect.MySql or DatabaseDialect.ClickHouse => "`" + name.Replace("`", "``", StringComparison.Ordinal) + "`",
             DatabaseDialect.SqlServer => "[" + name.Replace("]", "]]", StringComparison.Ordinal) + "]",
             _ => "\"" + name.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"",
         };
@@ -42,6 +43,7 @@ internal static class IdentifierQuoting
         DatabaseDialect.Sqlite => SqliteKeywords.Words,
         DatabaseDialect.Oracle => OracleKeywords.Words,
         DatabaseDialect.Informix => InformixKeywords.Words,
+        DatabaseDialect.ClickHouse => ClickHouseKeywords.Words,
         _ => AnsiKeywords.Words,
     };
 

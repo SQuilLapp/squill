@@ -25,6 +25,16 @@ public sealed class ParameterScannerTests
         Assert.Equal("SELECT @a { :c }", ParameterScanner.Rewrite("SELECT :a { :c }", DatabaseDialect.Informix));
     }
 
+    [Fact]
+    public void Scan_ClickHouse_ReadsAtNamesAndTypedBraces()
+    {
+        const string sql = "SELECT @a, {b:UInt32}, {c : Array(String)}, @a, '@no', '{d:UInt8}' # @e\n, {'k': 1}";
+
+        Assert.Equal(["a", "b", "c"], ParameterScanner.Scan(sql, DatabaseDialect.ClickHouse));
+        Assert.False(ParameterScanner.HasPositional(sql, DatabaseDialect.ClickHouse));
+        Assert.Equal("SELECT @a, @b, @c, @a, '@no', '{d:UInt8}' # @e\n, {'k': 1}", ParameterScanner.Rewrite(sql, DatabaseDialect.ClickHouse));
+    }
+
     [Theory]
     [InlineData(DatabaseDialect.Sqlite, "SELECT ':a' -- :b\n, \":c\" /* :d */")]
     [InlineData(DatabaseDialect.SqlServer, "SELECT '@a' -- @b\n/* @d */")]

@@ -54,6 +54,9 @@ public static class SqlDiagnosticsProvider
         return [.. result.OrderBy(d => d.Range.Start)];
     }
 
+    private static bool IsClickHouseCatalog(string? name) =>
+        string.Equals(name, "system", StringComparison.OrdinalIgnoreCase) || string.Equals(name, "information_schema", StringComparison.OrdinalIgnoreCase);
+
     private static bool IsUnknownTable(SchemaSnapshot schema, TableRef t, IReadOnlyList<string> ctes, DatabaseDialect dialect)
     {
         // DUAL is the Oracle one-row table every schema can read
@@ -64,6 +67,12 @@ public static class SqlDiagnosticsProvider
 
         // The Informix system catalogue (systables, syscolumns, ...) is readable from every database but not listed in the snapshot
         if (dialect == DatabaseDialect.Informix && t.Name.StartsWith("sys", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        // ClickHouse's system and information_schema databases are readable from every connection but not listed in the snapshot
+        if (dialect == DatabaseDialect.ClickHouse && (IsClickHouseCatalog(t.Schema) || (t.Schema is null && IsClickHouseCatalog(t.Name))))
         {
             return false;
         }
