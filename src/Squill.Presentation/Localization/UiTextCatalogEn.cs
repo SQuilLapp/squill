@@ -996,6 +996,8 @@ internal static class UiTextCatalogEn
         ("assistant.replace", "Replace selection"),
         ("assistant.copy", "Copy"),
         ("assistant.apply", "Apply fix"),
+        ("assistant.sampleRows", "Include sample rows (5)"),
+        ("assistant.sampleRowsTip", "The first rows of the current result are added to the request. You see them in the preview before anything is sent."),
         ("assistant.preview.title", "Review what will be sent"),
         ("assistant.preview.size", "{0} characters, about {1} tokens, to {2} ({3})"),
         ("assistant.preview.note", "Nothing is sent until you press Send."),

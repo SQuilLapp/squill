@@ -996,6 +996,8 @@ internal static class UiTextCatalogFr
         ("assistant.replace", "Remplacer la sélection"),
         ("assistant.copy", "Copier"),
         ("assistant.apply", "Appliquer la correction"),
+        ("assistant.sampleRows", "Inclure des lignes d'exemple (5)"),
+        ("assistant.sampleRowsTip", "Les premières lignes du résultat courant sont ajoutées à la requête. Vous les voyez dans l'aperçu avant tout envoi."),
         ("assistant.preview.title", "Vérifiez ce qui sera envoyé"),
         ("assistant.preview.size", "{0} caractères, environ {1} jetons, vers {2} ({3})"),
         ("assistant.preview.note", "Rien n'est envoyé tant que vous n'appuyez pas sur Envoyer."),

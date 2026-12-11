@@ -1,6 +1,6 @@
 # P22-06 - AI assistant: sample rows tick and fix diff rows (WinUI)
 
-Status: todo
+Status: done
 Depends on: P22-05
 
 ## Goal
@@ -22,10 +22,10 @@ Exists today (checked in the code):
 - Avalonia (P22-07), any change to `DdlPane` beyond what reuse needs (if it needs a public change, keep it minimal and note it).
 
 ## Tasks
-- [ ] Tests first: text-check tests in `tests/Squill.App.WinUI.Tests` (link `AssistantPanel.cs` as `Content` like the other views): the panel builds `DdlPane` from `Diff` and a `CheckBox` bound to `IncludeSampleRows`; catalog parity and used-keys tests for the two keys.
-- [ ] Implement.
-- [ ] Drive (recipe 3) against a local fake OpenAI-compatible server (`HttpListener`, kept out of the repo, as P21-95): run a failing statement, `Fix`, see the two panes and `Apply fix`; with `Allow sample rows` on, run a select, tick, see the rows in the preview, `Send`; captures dark / English and light / French, read every PNG. Never a real paid key.
-- [ ] Recipe 2 and 3 acceptance (WinUI, `Squill.Windows.slnx`).
+- [x] Tests first: text-check tests in `tests/Squill.App.WinUI.Tests` (link `AssistantPanel.cs` as `Content` like the other views): the panel builds `DdlPane` from `Diff` and a `CheckBox` bound to `IncludeSampleRows`; catalog parity and used-keys tests for the two keys.
+- [x] Implement.
+- [x] Drive (recipe 3) against a local fake OpenAI-compatible server (`HttpListener`, kept out of the repo, as P21-95): run a failing statement, `Fix`, see the two panes and `Apply fix`; with `Allow sample rows` on, run a select, tick, see the rows in the preview, `Send`; captures dark / English and light / French, read every PNG. Never a real paid key.
+- [x] Recipe 2 and 3 acceptance (WinUI, `Squill.Windows.slnx`).
 
 ## Acceptance criteria
 - Recipe 2 and 3 acceptance; the preview shows the sample rows only after the tick; the diff panes show the failed and the fixed statement.
@@ -35,3 +35,8 @@ Exists today (checked in the code):
 
 ## Suggested commit message
 Show the AI fix diff and the sample rows choice in the WinUI assistant panel
+
+## Done notes
+- `AssistantPanel`: two `DdlPane`s (created lazily on the first non-empty `Diff`, scroll linked, height capped at 12 rows) above the reply; `Include sample rows (5)` check box beside the action buttons, shown while `CanIncludeSampleRows`. UiText `assistant.sampleRows` / `assistant.sampleRowsTip` in both catalogs. Tests: `AssistantPanelTests` (text checks, `AssistantPanel.cs` linked as Content).
+- Verified: build -warnaserror `Squill.slnx` and `Squill.Windows.slnx`, all tests green, `eng/check-aot-warnings.ps1 -Head WinUI` baseline only. Driven on the published exe with a fake OpenAI-compatible `HttpListener` (outside the repo): Fix on a failing statement shows both panes and `Apply fix` (dark English, light French, read); on a Local connection with `Allow sample rows` on, the ticked check box adds the `Sample rows` section to the preview and the sent request (the fake server log has it in exactly one of two requests).
+- Not driven: `Apply fix` click, scrolling of a diff longer than 12 rows, unticked check box captures in light / French. At a narrow window the prompt box shrinks and the `Fix error` button is clipped on the right (pre-existing layout, worse by the check box width).

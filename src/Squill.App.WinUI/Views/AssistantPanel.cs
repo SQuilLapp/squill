@@ -25,7 +25,11 @@ internal sealed partial class AssistantPanel : UserControl
     private readonly StackPanel _reasonRow = new() { Orientation = Orientation.Horizontal, Spacing = 6, Visibility = Visibility.Collapsed };
     private readonly TextBlock _error = new() { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
     private readonly StackPanel _reply = new() { Spacing = 8 };
+    private readonly CheckBox _sampleRows = new() { Content = UiText.Get("assistant.sampleRows"), Visibility = Visibility.Collapsed };
+    private readonly Grid _diff = new() { ColumnSpacing = 8, Visibility = Visibility.Collapsed };
     private readonly ScrollViewer _replyScroll;
+    private DdlPane? _failedPane;
+    private DdlPane? _fixedPane;
     private AssistantViewModel? _vm;
     private bool _previewOpen;
 
@@ -48,12 +52,18 @@ internal sealed partial class AssistantPanel : UserControl
         header.Children.Add(_close);
         _reasonRow.Children.Add(_reason);
         _reasonRow.Children.Add(_settingsLink);
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _generate, _explain, _fix, _stop } };
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _sampleRows, _generate, _explain, _fix, _stop } };
         var promptRow = new Grid { ColumnSpacing = 8, ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition { Width = GridLength.Auto } } };
         Grid.SetColumn(actions, 1);
         promptRow.Children.Add(_prompt);
         promptRow.Children.Add(actions);
-        Content = new StackPanel { Spacing = 8, Children = { header, _reasonRow, promptRow, _error, _replyScroll } };
+        Content = new StackPanel { Spacing = 8, Children = { header, _reasonRow, promptRow, _error, _diff, _replyScroll } };
+        ToolTipService.SetToolTip(_sampleRows, UiText.Get("assistant.sampleRowsTip"));
+        _sampleRows.Click += (_, _) =>
+        {
+            if (_vm is not null)
+                _vm.IncludeSampleRows = _sampleRows.IsChecked == true;
+        };
         _generate.Click += async (_, _) => await PrepareAsync(AssistantAction.Generate);
         _explain.Click += async (_, _) => await PrepareAsync(AssistantAction.Explain);
         _fix.Click += async (_, _) => await PrepareAsync(AssistantAction.Fix);
@@ -173,6 +183,33 @@ internal sealed partial class AssistantPanel : UserControl
         _stop.Visibility = _vm.IsBusy ? Visibility.Visible : Visibility.Collapsed;
         _error.Text = _vm.Error;
         _error.Visibility = _vm.Error.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _sampleRows.Visibility = _vm.CanIncludeSampleRows ? Visibility.Visible : Visibility.Collapsed;
+        _sampleRows.IsChecked = _vm.IncludeSampleRows;
+        ShowDiff(_vm.Diff);
+    }
+
+    // The two panes are created the first time a diff exists, not per tab.
+    private void ShowDiff(IReadOnlyList<Squill.Presentation.Compare.AlignedLine> diff)
+    {
+        _diff.Height = Math.Min(diff.Count, 12) * 24; // DdlPane row height
+        _diff.Visibility = diff.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (diff.Count == 0 || ReferenceEquals(_failedPane?.Lines, diff))
+            return;
+        if (_failedPane is null || _fixedPane is null)
+        {
+            _failedPane = new DdlPane(sourceSide: true);
+            _fixedPane = new DdlPane(sourceSide: false);
+            Grid.SetColumn(_fixedPane, 1);
+            _diff.ColumnDefinitions.Add(new ColumnDefinition());
+            _diff.ColumnDefinitions.Add(new ColumnDefinition());
+            _diff.Children.Add(_failedPane);
+            _diff.Children.Add(_fixedPane);
+            _failedPane.Scrolled += (_, _) => _fixedPane.Follow(_failedPane.Offset);
+            _fixedPane.Scrolled += (_, _) => _failedPane.Follow(_fixedPane.Offset);
+        }
+
+        _failedPane.Lines = diff;
+        _fixedPane.Lines = diff;
     }
 
     // Built in code: a bound item list is not AOT-safe in this head.
