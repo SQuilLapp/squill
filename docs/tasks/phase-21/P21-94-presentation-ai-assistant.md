@@ -1,6 +1,6 @@
 # P21-94 - AI assistant (3/5): Presentation (generate SQL, explain, fix an error)
 
-Status: todo
+Status: done
 Depends on: P21-93, P21-30
 
 ## Goal
@@ -19,7 +19,7 @@ Exists today: query tab, script report with error positions (P21-30), diagnostic
 - Heads (P21-95, P21-96), inline completion (ghost text), agents running statements.
 
 ## Tests and tasks
-- [ ] Tests with a fake provider: each action's request (through the preview), cancel, errors shown, insert/replace/apply edits, never-executes guard (no call to the runner), disabled reasons.
+- [x] Tests with a fake provider: each action's request (through the preview), cancel, errors shown, insert/replace/apply edits, never-executes guard (no call to the runner), disabled reasons.
 
 ## Acceptance criteria
 - Recipe 2 common acceptance.

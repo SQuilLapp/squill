@@ -789,6 +789,7 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
         tab.CancelPendingDiagnostics();
         tab.StopAutoRefresh();
         tab.ReleaseFile();
+        tab.Assistant?.Clear();
         RemovePlansOf(tab);
         if (ActiveTab == tab)
             ActiveTab = Tabs.Count == 0 ? null : Tabs[Math.Min(index, Tabs.Count - 1)];

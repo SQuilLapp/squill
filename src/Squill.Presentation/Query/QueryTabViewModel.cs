@@ -138,6 +138,12 @@ public sealed partial class QueryTabViewModel : ViewModelBase
     /// <summary>Gets the editor holding the script.</summary>
     public ISqlEditor Editor => _editor;
 
+    /// <summary>Gets or sets the AI assistant of this tab, set by the head when it offers one; <see langword="null"/> hides the palette actions.</summary>
+    public Assistant.AssistantViewModel? Assistant { get; set; }
+
+    /// <summary>Gets the statement that failed in the last run of this tab with its engine error, or <see langword="null"/> when the last statement succeeded.</summary>
+    public Assistant.AssistantFailure? LastFailure { get; private set; }
+
     /// <summary>Gets whether the script text changed since the tab was opened or last run; for a tab bound to a file, since the file was loaded or saved.</summary>
     public bool IsModified => FilePath is null ? _editor.Text != _baselineText : ScriptFileIo.Normalize(_editor.Text) != _savedText;
 
@@ -521,6 +527,7 @@ public sealed partial class QueryTabViewModel : ViewModelBase
         var succeeded = false;
         _stmtRows = null;
         _stmtError = "";
+        LastFailure = null;
         _stmtSkipped = false;
         var traits = StatementClassifier.Classify(original, dialect);
         try
@@ -622,6 +629,7 @@ public sealed partial class QueryTabViewModel : ViewModelBase
         catch (Exception ex)
         {
             _stmtError = ex.Message;
+            LastFailure = new(original, ex.Message);
             AddResult(ResultViewModel.ForMessage(NextTitle(), ex.Message, _dialogs));
             await Transaction.ObserveFailureAsync(ex, traits, CancellationToken.None);
             return false;

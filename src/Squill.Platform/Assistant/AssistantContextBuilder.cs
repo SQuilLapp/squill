@@ -78,8 +78,9 @@ public static partial class AssistantContextBuilder
     /// <summary>Builds the payload preview.</summary>
     /// <param name="input">The user request and the allowed options.</param>
     /// <param name="settings">Assistant settings.</param>
+    /// <param name="history">Earlier messages of the conversation, sent before the new one; <see langword="null"/> for none.</param>
     /// <returns>The preview holding the exact request.</returns>
-    public static AssistantPayloadPreview Build(AssistantContextInput input, AssistantSettings settings)
+    public static AssistantPayloadPreview Build(AssistantContextInput input, AssistantSettings settings, IReadOnlyList<AssistantMessage>? history = null)
     {
         var sb = new StringBuilder();
         sb.Append("Database: ").Append(input.Dialect);
@@ -111,7 +112,7 @@ public static partial class AssistantContextBuilder
         sb.Append("\nRequest:\n").Append(input.Instruction);
 
         const string system = "You are a SQL assistant. Use only the schema given; never invent tables or columns.";
-        var request = new AssistantRequest(system, [new("user", sb.ToString())]);
+        var request = new AssistantRequest(system, [.. history ?? [], new("user", sb.ToString())]);
         var baseUrl = string.IsNullOrWhiteSpace(settings.BaseUrl) ? "(provider default)" : settings.BaseUrl;
         var warning = input.Environment == ConnectionEnvironment.Production
             ? "Warning: this is a Production connection. Review the text below before sending it."
