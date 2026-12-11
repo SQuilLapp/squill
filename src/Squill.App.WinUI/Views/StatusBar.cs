@@ -173,7 +173,7 @@ public sealed partial class StatusBar : UserControl
 
     private void OnWorkspaceChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(WorkspaceViewModel.ActiveTab) or nameof(WorkspaceViewModel.ActiveSession) or nameof(WorkspaceViewModel.ActiveEnvironment))
+        if (e.PropertyName is nameof(WorkspaceViewModel.ActiveTab) or nameof(WorkspaceViewModel.ActiveSession) or nameof(WorkspaceViewModel.ActiveEnvironment) or nameof(WorkspaceViewModel.ShownSession))
             Refresh();
     }
 
@@ -215,9 +215,9 @@ public sealed partial class StatusBar : UserControl
         RefreshTransaction();
         RefreshEnvironment(workspace.ActiveEnvironment);
         RefreshCompare();
-        _connection.Text = ChromeFormat.Connection(workspace.ActiveSession?.Profile);
-        _connectionDot.Visibility = workspace.ActiveSession is null ? Visibility.Visible : Visibility.Collapsed;
-        _version.Text = _compare is { } c ? $"{c.SourceServerVersion} → {c.TargetServerVersion}" : _plan?.ServerVersion ?? workspace.ActiveSession?.Connection.ServerVersion ?? "";
+        _connection.Text = ChromeFormat.Connection(workspace.ShownSession?.Profile);
+        _connectionDot.Visibility = workspace.ShownSession is null ? Visibility.Visible : Visibility.Collapsed;
+        _version.Text = _compare is { } c ? $"{c.SourceServerVersion} → {c.TargetServerVersion}" : _plan?.ServerVersion ?? workspace.ShownSession?.Connection.ServerVersion ?? "";
         _segments[4].Visibility = _plan is null && _compare is null ? Visibility.Visible : Visibility.Collapsed;
         RefreshRunStatus();
         RefreshPosition();

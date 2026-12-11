@@ -1,6 +1,6 @@
 # P21-29 - Query parameters: `${name}` text variables and values kept across tabs
 
-Status: todo
+Status: done
 Depends on: none
 
 ## Goal
@@ -18,8 +18,8 @@ Exists today (most of the feature): `ParameterScanner` finds `:name`, `@name`, `
 - Saving values to disk, parameter sets.
 
 ## Tasks
-- [ ] Tests: substitution, `;` refused, mixed `${a}` and `:b`, cross-tab pre-fill, type validation; head tests (text check WinUI, headless Avalonia); drive both exes (recipe 3).
-- [ ] README line, `CHANGELOG.md` line.
+- [x] Tests: substitution, `;` refused, mixed `${a}` and `:b`, cross-tab pre-fill, type validation; head tests (text check WinUI, headless Avalonia); drive both exes (recipe 3).
+- [x] README line, `CHANGELOG.md` line.
 
 ## Acceptance criteria
 - Recipe 2 and 3 acceptance for both heads.

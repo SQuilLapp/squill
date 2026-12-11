@@ -51,6 +51,11 @@ public sealed partial class PropertiesPanel : UserControl
         OpenDesigner.IsVisible = !isView;
     }
 
+    /// <summary>Raised when the user presses the close button of the header.</summary>
+    public event EventHandler? CloseRequested;
+
+    private void OnCloseClicked(object? sender, RoutedEventArgs e) => CloseRequested?.Invoke(this, EventArgs.Empty);
+
     private void OnOpenDesignerClicked(object? sender, RoutedEventArgs e)
     {
         if (_table is not null)

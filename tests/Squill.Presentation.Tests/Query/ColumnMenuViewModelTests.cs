@@ -148,4 +148,25 @@ public sealed class ColumnMenuViewModelTests : ViewStateFixture
         Assert.Equal("qty", menu.ColumnName);
         Assert.Null(result.View!.OpenColumnMenu(7));
     }
+
+    [Fact]
+    public async Task Statistics_RowsAndHistogramOfANumericColumn()
+    {
+        var (_, menu) = await OpenAsync(2);
+        Assert.Empty(menu.StatisticsRows);
+
+        await menu.LoadStatisticsAsync().WaitAsync(Bound, TestContext.Current.CancellationToken);
+
+        Assert.Equal("4", menu.StatisticsRows.Single(r => r.Label == UiText.Get("results.stats.rows")).Value);
+        Assert.Contains(menu.StatisticsRows, r => r.Label == UiText.Get("results.stats.mean"));
+        Assert.Equal(ColumnStatistics.BucketCount, menu.HistogramCounts.Count);
+        Assert.Equal(4, menu.HistogramCounts.Sum());
+    }
+
+    [Fact]
+    public async Task ComputeOnServer_IsOfferedForAColumnOfASingleTableSource()
+    {
+        var (_, menu) = await OpenAsync(2);
+        Assert.True(menu.CanComputeOnServer);
+    }
 }

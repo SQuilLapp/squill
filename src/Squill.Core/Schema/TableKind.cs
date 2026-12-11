@@ -9,7 +9,7 @@ public enum TableKind
     /// <summary>A view defined by a query.</summary>
     View,
 
-    /// <summary>A view whose result is stored and refreshed on demand (PostgreSQL only); read-only, excluded from the ER diagram like a view.</summary>
+    /// <summary>A view whose result is stored and refreshed on demand (PostgreSQL, Oracle and ClickHouse); read-only, excluded from the ER diagram like a view.</summary>
     MaterializedView,
 }
 

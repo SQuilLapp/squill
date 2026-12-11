@@ -12,6 +12,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Squill.App.Avalonia.Controls;
+using Squill.App.Avalonia.Services;
 using Squill.Presentation.Activity;
 using Squill.Presentation.Localization;
 
@@ -93,15 +94,17 @@ public sealed class SessionsMonitorView : UserControl
     private readonly List<Border> _panels = [];
     private SessionsMonitorViewModel? _vm;
     private bool _syncQueued;
+    private readonly KeyBindingSet _keys;
 
     /// <summary>Creates the view; set <see cref="StyledElement.DataContext"/> to a <see cref="SessionsMonitorViewModel"/> to draw it.</summary>
     public SessionsMonitorView()
     {
         Content = BuildLayout();
         ActualThemeVariantChanged += (_, _) => Paint();
-        KeyBindings.Add(Accelerator(Key.P, KeyModifiers.None, TogglePause, typing: false));
-        KeyBindings.Add(Accelerator(Key.F, KeyModifiers.Control, () => _filter.Focus(), typing: true));
-        KeyBindings.Add(Accelerator(Key.Delete, KeyModifiers.None, () => Run(_vm?.TerminateSessionCommand), typing: false));
+        _keys = new KeyBindingSet(this);
+        Accelerator("monitor.pause", TogglePause, typing: false);
+        Accelerator("grid.find", () => _filter.Focus(), typing: true);
+        Accelerator("monitor.terminate", () => Run(_vm?.TerminateSessionCommand), typing: false);
         _pause.Click += (_, _) => TogglePause();
         _filter.TextChanged += (_, _) => { if (_vm is { } vm && vm.FilterText != (_filter.Text ?? "")) vm.FilterText = _filter.Text ?? ""; };
         _hideSystem.IsCheckedChanged += (_, _) => { if (_vm is { } vm && vm.HideSystem != (_hideSystem.IsChecked == true)) vm.HideSystem = _hideSystem.IsChecked == true; };
@@ -150,17 +153,8 @@ public sealed class SessionsMonitorView : UserControl
     }
 
     // A letter or Delete key binding must not steal the keys of a text box that has the focus.
-    private KeyBinding Accelerator(Key key, KeyModifiers modifiers, Action action, bool typing) =>
-        new()
-        {
-            Gesture = new KeyGesture(key, modifiers),
-            Command = new DelegateCommand(() =>
-            {
-                if (_vm is null || (!typing && TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox))
-                    return;
-                action();
-            }),
-        };
+    private void Accelerator(string actionId, Action action, bool typing) =>
+        _keys.Add(actionId, action, () => _vm is not null && (typing || TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is not TextBox));
 
     private async void OnCopyRequested(string text)
     {

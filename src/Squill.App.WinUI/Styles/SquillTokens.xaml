@@ -28,6 +28,14 @@
       <Color x:Key="SquillWarningColor">#FFF09A4A</Color>
       <Color x:Key="SquillDangerColor">#FFF26D63</Color>
       <Color x:Key="SquillInfoColor">#FF62A9F2</Color>
+      <Color x:Key="SquillChart1Color">#FF5B4CD6</Color>
+      <Color x:Key="SquillChart2Color">#FFE07A1F</Color>
+      <Color x:Key="SquillChart3Color">#FF1F9E89</Color>
+      <Color x:Key="SquillChart4Color">#FFD6455D</Color>
+      <Color x:Key="SquillChart5Color">#FF3B82C4</Color>
+      <Color x:Key="SquillChart6Color">#FF8A9A1F</Color>
+      <Color x:Key="SquillChart7Color">#FFB04FB0</Color>
+      <Color x:Key="SquillChart8Color">#FF7A7F8E</Color>
       <Color x:Key="SquillSuccessSoftColor">#244FBF86</Color>
       <Color x:Key="SquillWarningSoftColor">#24F09A4A</Color>
       <Color x:Key="SquillDangerSoftColor">#24F26D63</Color>
@@ -88,6 +96,14 @@
       <SolidColorBrush x:Key="SquillWarningBrush" Color="{ThemeResource SquillWarningColor}"/>
       <SolidColorBrush x:Key="SquillDangerBrush" Color="{ThemeResource SquillDangerColor}"/>
       <SolidColorBrush x:Key="SquillInfoBrush" Color="{ThemeResource SquillInfoColor}"/>
+      <SolidColorBrush x:Key="SquillChart1Brush" Color="{ThemeResource SquillChart1Color}"/>
+      <SolidColorBrush x:Key="SquillChart2Brush" Color="{ThemeResource SquillChart2Color}"/>
+      <SolidColorBrush x:Key="SquillChart3Brush" Color="{ThemeResource SquillChart3Color}"/>
+      <SolidColorBrush x:Key="SquillChart4Brush" Color="{ThemeResource SquillChart4Color}"/>
+      <SolidColorBrush x:Key="SquillChart5Brush" Color="{ThemeResource SquillChart5Color}"/>
+      <SolidColorBrush x:Key="SquillChart6Brush" Color="{ThemeResource SquillChart6Color}"/>
+      <SolidColorBrush x:Key="SquillChart7Brush" Color="{ThemeResource SquillChart7Color}"/>
+      <SolidColorBrush x:Key="SquillChart8Brush" Color="{ThemeResource SquillChart8Color}"/>
       <SolidColorBrush x:Key="SquillSuccessSoftBrush" Color="{ThemeResource SquillSuccessSoftColor}"/>
       <SolidColorBrush x:Key="SquillWarningSoftBrush" Color="{ThemeResource SquillWarningSoftColor}"/>
       <SolidColorBrush x:Key="SquillDangerSoftBrush" Color="{ThemeResource SquillDangerSoftColor}"/>
@@ -150,6 +166,14 @@
       <Color x:Key="SquillWarningColor">#FFB4580C</Color>
       <Color x:Key="SquillDangerColor">#FFC93A31</Color>
       <Color x:Key="SquillInfoColor">#FF1F68BF</Color>
+      <Color x:Key="SquillChart1Color">#FF5B4CD6</Color>
+      <Color x:Key="SquillChart2Color">#FFE07A1F</Color>
+      <Color x:Key="SquillChart3Color">#FF1F9E89</Color>
+      <Color x:Key="SquillChart4Color">#FFD6455D</Color>
+      <Color x:Key="SquillChart5Color">#FF3B82C4</Color>
+      <Color x:Key="SquillChart6Color">#FF8A9A1F</Color>
+      <Color x:Key="SquillChart7Color">#FFB04FB0</Color>
+      <Color x:Key="SquillChart8Color">#FF7A7F8E</Color>
       <Color x:Key="SquillSuccessSoftColor">#1A1F7A4D</Color>
       <Color x:Key="SquillWarningSoftColor">#1AB4580C</Color>
       <Color x:Key="SquillDangerSoftColor">#1AC93A31</Color>
@@ -210,6 +234,14 @@
       <SolidColorBrush x:Key="SquillWarningBrush" Color="{ThemeResource SquillWarningColor}"/>
       <SolidColorBrush x:Key="SquillDangerBrush" Color="{ThemeResource SquillDangerColor}"/>
       <SolidColorBrush x:Key="SquillInfoBrush" Color="{ThemeResource SquillInfoColor}"/>
+      <SolidColorBrush x:Key="SquillChart1Brush" Color="{ThemeResource SquillChart1Color}"/>
+      <SolidColorBrush x:Key="SquillChart2Brush" Color="{ThemeResource SquillChart2Color}"/>
+      <SolidColorBrush x:Key="SquillChart3Brush" Color="{ThemeResource SquillChart3Color}"/>
+      <SolidColorBrush x:Key="SquillChart4Brush" Color="{ThemeResource SquillChart4Color}"/>
+      <SolidColorBrush x:Key="SquillChart5Brush" Color="{ThemeResource SquillChart5Color}"/>
+      <SolidColorBrush x:Key="SquillChart6Brush" Color="{ThemeResource SquillChart6Color}"/>
+      <SolidColorBrush x:Key="SquillChart7Brush" Color="{ThemeResource SquillChart7Color}"/>
+      <SolidColorBrush x:Key="SquillChart8Brush" Color="{ThemeResource SquillChart8Color}"/>
       <SolidColorBrush x:Key="SquillSuccessSoftBrush" Color="{ThemeResource SquillSuccessSoftColor}"/>
       <SolidColorBrush x:Key="SquillWarningSoftBrush" Color="{ThemeResource SquillWarningSoftColor}"/>
       <SolidColorBrush x:Key="SquillDangerSoftBrush" Color="{ThemeResource SquillDangerSoftColor}"/>

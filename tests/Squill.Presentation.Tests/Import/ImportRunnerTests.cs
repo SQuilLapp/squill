@@ -265,4 +265,18 @@ public sealed class ImportRunnerTests : IDisposable
         Assert.Equal(1, result.Rejected);
         Assert.StartsWith("x,\"a,b\",", File.ReadAllLines(result.RejectsPath!)[1]);
     }
+
+    [Fact]
+    public async Task Run_on_a_read_only_engine_fails_before_any_statement()
+    {
+        var c = new Conn();
+        var dialogs = new FakeDialogService();
+
+        var result = await Runner(dialogs).RunAsync(Job(Session(c, DatabaseDialect.ClickHouse, ConnectionEnvironment.Production), Csv(Rows(3))), new Sink(), CancellationToken.None);
+
+        Assert.Equal(ImportOutcome.Failed, result.Completed);
+        Assert.Equal(ReadOnlyEngine.Reason(DatabaseDialect.ClickHouse), result.Error);
+        Assert.Empty(c.Sql);
+        Assert.Empty(dialogs.ProductionRequests);
+    }
 }

@@ -1,6 +1,6 @@
 # P21-90 - Local history of script files and query tabs (undo across sessions)
 
-Status: todo
+Status: done
 Depends on: P21-33
 
 ## Goal
@@ -18,8 +18,8 @@ Exists today: query history (statements run, `IQueryHistoryStore`), script files
 - Syncing history, history of snippets.
 
 ## Tasks
-- [ ] Store tests (dedup, pruning by age and size), view-model tests; both heads; drive (recipe 3).
-- [ ] README line, `CHANGELOG.md` line.
+- [x] Store tests (dedup, pruning by age and size), view-model tests; both heads (Restore button on the shared diff tab; entry point is the palette action `Local history...`). NOT done: driving both exes (recipe 3).
+- [x] README line, `CHANGELOG.md` line.
 
 ## Acceptance criteria
 - Recipe 2 and 3 acceptance for both heads.

@@ -52,9 +52,28 @@ public class SecurityViewTests
         Assert.Contains("vm.ToggleCell(", code);
         Assert.Contains("vm.ToggleRow(", code);
         Assert.Contains("VirtualKey.Space", code);
-        Assert.Contains("VirtualKey.S, Modifiers = VirtualKeyModifiers.Control", code);
+        Assert.Contains("\"script.save\"", code);
         Assert.Contains("ApplyCommand", code);
         Assert.Contains("AutomationProperties.SetName(wrap", code);
+    }
+
+    [Fact]
+    public void Security_view_drives_the_role_commands_and_the_editor_without_item_sources()
+    {
+        var view = File.ReadAllText("Xaml/SecurityView.cs");
+        var editor = File.ReadAllText("Xaml/SecurityEditorPanel.cs");
+
+        Assert.Contains("NewUserCommand", view);
+        Assert.Contains("NewRoleCommand", view);
+        Assert.Contains("EditRoleCommand", view);
+        Assert.Contains("DropRoleCommand", view);
+        Assert.Contains("new SecurityEditorPanel(", view);
+        Assert.Contains("vm.IsGrantable(", view);
+        Assert.DoesNotContain("ItemsSource", editor);
+        Assert.Contains("PasswordBox", editor);
+        Assert.Contains("AcceptCommand", editor);
+        Assert.Contains("CancelCommand", editor);
+        Assert.Contains("AddMemberOf", editor);
     }
 
     [Fact]

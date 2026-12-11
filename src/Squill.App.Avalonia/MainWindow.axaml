@@ -13,15 +13,6 @@
         ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="41"
         Icon="avares://Squill.App.Avalonia/Assets/squill.ico"
         Background="{DynamicResource SquillBgBaseBrush}">
-  <Window.KeyBindings>
-    <KeyBinding Gesture="F5" Command="{Binding ActiveTab.RunCommand}" />
-    <KeyBinding Gesture="Ctrl+Enter" Command="{Binding ActiveTab.RunCommand}" />
-    <KeyBinding Gesture="Escape" Command="{Binding ActiveTab.CancelCommand}" />
-    <KeyBinding Gesture="Ctrl+Shift+F" Command="{Binding ActiveTab.FormatDocumentCommand}" />
-    <KeyBinding Gesture="Ctrl+T" Command="{Binding NewTabCommand}" />
-    <KeyBinding Gesture="Ctrl+S" Command="{Binding ActiveDesigner.ApplyCommand}" />
-    <KeyBinding Gesture="Ctrl+W" Command="{Binding CloseTabCommand}" CommandParameter="{Binding ActiveTab}" />
-  </Window.KeyBindings>
   <Window.Styles>
     <Style Selector="Border#UpdateBar.warning">
       <Setter Property="Background" Value="{DynamicResource SquillWarningSoftBrush}" />
@@ -102,8 +93,8 @@
       <Setter Property="HorizontalContentAlignment" Value="Center" />
     </Style>
   </Window.Styles>
-  <Grid Name="RootGrid" RowDefinitions="41,Auto,*,Auto" ColumnDefinitions="45,270,Auto,*,Auto,264">
-    <Border Name="TitleBar" Grid.ColumnSpan="6" Background="{DynamicResource SquillBgBaseBrush}"
+  <Grid Name="RootGrid" RowDefinitions="41,Auto,*,Auto" ColumnDefinitions="45,270,Auto,*,Auto,264,Auto">
+    <Border Name="TitleBar" Grid.ColumnSpan="7" Background="{DynamicResource SquillBgBaseBrush}"
             BorderBrush="{DynamicResource SquillBorderSubtleBrush}" BorderThickness="0,0,0,1">
       <Grid Name="TitleGrid" ColumnDefinitions="Auto,*,0">
         <StackPanel Name="TitleStart" Orientation="Horizontal" Margin="14,0,0,0">
@@ -115,11 +106,16 @@
           </Button>
           <Menu Name="MainMenu" VerticalAlignment="Center" FontSize="13">
             <MenuItem Header="{loc:Text menu.file}">
-              <MenuItem Header="{loc:Text menu.newTab}" InputGesture="Ctrl+T" Command="{Binding NewTabCommand}" />
-              <MenuItem Header="{loc:Text menu.closeTab}" InputGesture="Ctrl+W" Command="{Binding CloseTabCommand}"
+              <MenuItem Name="NewTabMenuItem" Header="{loc:Text menu.newTab}" Command="{Binding NewTabCommand}" />
+              <MenuItem Name="OpenScriptMenuItem" Header="{loc:Text menu.openScript}" Command="{Binding OpenScriptCommand}" />
+              <MenuItem Name="RecentMenuItem" Header="{loc:Text menu.openRecent}" />
+              <MenuItem Name="SaveMenuItem" Header="{loc:Text menu.save}" Command="{Binding ActiveTab.SaveCommand}" />
+              <MenuItem Name="SaveAsMenuItem" Header="{loc:Text menu.saveAs}" Command="{Binding ActiveTab.SaveAsCommand}" />
+              <Separator />
+              <MenuItem Name="CloseTabMenuItem" Header="{loc:Text menu.closeTab}" Command="{Binding CloseTabCommand}"
                         CommandParameter="{Binding ActiveTab}" />
               <Separator />
-              <MenuItem Name="SettingsMenuItem" Classes="appmenu" Header="{loc:Text menu.settings}" InputGesture="Ctrl+," Click="OnSettingsClicked" />
+              <MenuItem Name="SettingsMenuItem" Classes="appmenu" Header="{loc:Text menu.settings}" Click="OnSettingsClicked" />
               <MenuItem Name="DataFolderMenuItem" Header="{loc:Text menu.openDataFolder}" Click="OnOpenDataFolder" />
             </MenuItem>
             <MenuItem Header="{loc:Text menu.edit}">
@@ -130,13 +126,14 @@
               <MenuItem Header="{loc:Text menu.erDiagram}" Command="{Binding OpenDiagramCommand}" />
             </MenuItem>
             <MenuItem Header="{loc:Text menu.query}">
-              <MenuItem Header="{loc:Text editor.run}" InputGesture="Ctrl+Enter" Command="{Binding ActiveTab.RunCommand}" />
+              <MenuItem Name="RunMenuItem" Header="{loc:Text editor.run}" Command="{Binding ActiveTab.RunCommand}" />
               <MenuItem Header="{loc:Text menu.runScript}" Command="{Binding ActiveTab.RunAllCommand}" />
               <MenuItem Header="{loc:Text editor.stop}" InputGesture="Escape" Command="{Binding ActiveTab.CancelCommand}" />
               <Separator />
-              <MenuItem Header="{loc:Text menu.format}" InputGesture="Ctrl+Shift+F" Command="{Binding ActiveTab.FormatDocumentCommand}" />
+              <MenuItem Name="FormatMenuItem" Header="{loc:Text menu.format}" Command="{Binding ActiveTab.FormatDocumentCommand}" />
             </MenuItem>
             <MenuItem Header="{loc:Text menu.database}">
+              <MenuItem Name="ImportDBeaverMenuItem" Header="{loc:Text menu.importDBeaver}" Command="{Binding ConnectionList.ImportDBeaverCommand}" />
               <MenuItem Header="{loc:Text menu.newTable}" Command="{Binding NewTableCommand}" />
               <MenuItem Header="{loc:Text menu.compareSchemas}" Command="{Binding OpenSchemaCompareCommand}" ToolTip.Tip="{Binding SchemaCompareDisabledReason}" />
               <MenuItem Header="{loc:Text menu.sessionsMonitor}" Command="{Binding OpenSessionsMonitorCommand}" ToolTip.Tip="{Binding SessionsMonitorDisabledReason}" />
@@ -147,6 +144,7 @@
             </MenuItem>
             <MenuItem Header="{loc:Text menu.help}">
               <MenuItem Name="UpdatesMenuItem" Classes="appmenu" Header="{loc:Text menu.checkForUpdates}" Click="OnCheckForUpdatesClicked" />
+              <MenuItem Name="ReportIssueMenuItem" Classes="appmenu" Header="{loc:Text menu.reportIssue}" Click="OnReportIssueClicked" />
               <Separator />
               <MenuItem Name="AboutMenuItem" Classes="appmenu" Header="{loc:Text menu.about}" Click="OnAboutClicked" />
             </MenuItem>
@@ -157,7 +155,7 @@
                 Margin="12,0" HorizontalAlignment="Stretch" VerticalAlignment="Center" Background="{DynamicResource SquillBgRaisedBrush}"
                 BorderBrush="{DynamicResource SquillBorderBrush}" BorderThickness="1" Padding="8,0">
           <DockPanel>
-            <Border DockPanel.Dock="Right" Classes="kbd"><TextBlock Text="Ctrl+K" /></Border>
+            <Border DockPanel.Dock="Right" Classes="kbd"><TextBlock Name="PaletteChip" /></Border>
             <Path DockPanel.Dock="Left" Classes="icon" Width="14" Height="14" Margin="0,0,8,0" Data="{StaticResource SquillIconSearch}"
                   Stroke="{DynamicResource SquillFg3Brush}" />
             <TextBlock Text="{loc:Text search.placeholder}" Foreground="{DynamicResource SquillFg3Brush}" VerticalAlignment="Center"
@@ -166,7 +164,7 @@
         </Border>
       </Grid>
     </Border>
-    <Border Name="UpdateBar" Grid.Row="1" Grid.ColumnSpan="6" IsVisible="False" Padding="14,8,8,8" Background="{DynamicResource SquillAccentSoftBrush}"
+    <Border Name="UpdateBar" Grid.Row="1" Grid.ColumnSpan="7" IsVisible="False" Padding="14,8,8,8" Background="{DynamicResource SquillAccentSoftBrush}"
             BorderBrush="{DynamicResource SquillBorderSubtleBrush}" BorderThickness="0,0,0,1">
       <DockPanel>
         <Button DockPanel.Dock="Right" Name="BannerClose" Classes="ghost" Width="28" Height="28" MinHeight="28" Padding="0" VerticalAlignment="Center"
@@ -213,6 +211,14 @@
             <RadioButton Name="RailSnippets" Classes="rail" GroupName="SidebarPanel" Theme="{StaticResource {x:Type ToggleButton}}"
                          ToolTip.Tip="{loc:Text editor.snippets}" IsCheckedChanged="OnRailChecked">
               <Path Classes="icon" Data="{StaticResource SquillIconSnippets}" />
+            </RadioButton>
+          </Grid>
+          <Grid>
+            <Border Width="3" Height="24" HorizontalAlignment="Left" CornerRadius="0,2,2,0" Background="{DynamicResource SquillAccentBrush}"
+                    IsVisible="{Binding #RailFiles.IsChecked}" />
+            <RadioButton Name="RailFiles" Classes="rail" GroupName="SidebarPanel" Theme="{StaticResource {x:Type ToggleButton}}"
+                         ToolTip.Tip="{loc:Text files.title}" IsCheckedChanged="OnRailChecked">
+              <Path Classes="icon" Data="{StaticResource SquillIconFolder}" />
             </RadioButton>
           </Grid>
           <Button Name="RailDiagram" Classes="rail ghost" HorizontalAlignment="Center" ToolTip.Tip="{loc:Text menu.erDiagram}"
@@ -266,8 +272,10 @@
       <v:TableDesignerView Grid.Row="1" Name="DesignerArea" IsVisible="False" />
       <v:PlanTabView Grid.Row="1" Name="PlanArea" IsVisible="False" />
       <v:SchemaCompareView Grid.Row="1" Name="CompareArea" IsVisible="False" />
+      <v:DataCompareView Grid.Row="1" Name="DataCompareArea" IsVisible="False" />
       <v:SessionsMonitorView Grid.Row="1" Name="MonitorArea" IsVisible="False" />
       <v:SecurityView Grid.Row="1" Name="SecurityArea" IsVisible="False" />
+      <v:GitDiffView Grid.Row="1" Name="GitDiffArea" IsVisible="False" />
       <Grid Name="TerminalArea" Grid.Row="1" IsVisible="False" Background="{DynamicResource SquillBgBaseBrush}" />
     </Grid>
     <!-- Hidden on a narrow window (MainWindow.TitleLayout.cs) so the editor keeps its room. -->
@@ -275,7 +283,14 @@
     <Panel Grid.Row="2" Grid.Column="5" Name="PropertiesHost">
       <v:PropertiesPanel Name="Properties" />
     </Panel>
-    <v:HomePage Name="HomeArea" Grid.Row="2" Grid.ColumnSpan="6" IsVisible="False" />
-    <v:StatusBar Grid.Row="3" Name="Status" Grid.ColumnSpan="6" />
+    <Border Name="PropertiesRail" Grid.Row="2" Grid.Column="6" Width="45" IsVisible="False" Background="{DynamicResource SquillBgSurfaceBrush}"
+            BorderBrush="{DynamicResource SquillBorderSubtleBrush}" BorderThickness="1,0,0,0">
+      <Button Name="RailProperties" Classes="rail ghost" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0"
+              ToolTip.Tip="{loc:Text properties.open}" Command="{Binding TogglePropertiesPanelCommand}">
+        <Path Classes="icon" Data="{StaticResource SquillIconTable}" />
+      </Button>
+    </Border>
+    <v:HomePage Name="HomeArea" Grid.Row="2" Grid.ColumnSpan="7" IsVisible="False" />
+    <v:StatusBar Grid.Row="3" Name="Status" Grid.ColumnSpan="7" />
   </Grid>
 </Window>

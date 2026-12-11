@@ -46,6 +46,9 @@ public sealed class ConnectionSession : IAsyncDisposable
     /// <summary>Gets the transaction of this session, shared by every tab that uses its connection.</summary>
     public SessionTransaction Transaction { get; }
 
+    /// <summary>Gets the last query parameter values typed on this connection, keyed by name (<c>${name}</c> for text variables), shared by its tabs and kept until the session closes.</summary>
+    public Dictionary<string, Query.ParameterValue> ParameterValues { get; } = [];
+
     /// <summary>Gets the open database connection.</summary>
     public IDatabaseConnection Connection { get; }
 
@@ -77,6 +80,11 @@ public sealed class ConnectionSession : IAsyncDisposable
         using var operation = Transaction.BeginOperation();
         Schema = await Connection.ReadSchemaAsync(ct);
     }
+
+    /// <summary>Removes tables from <see cref="Schema"/> without reading the server, for when the schema read fails after they were dropped.</summary>
+    /// <param name="dropped">The tables that no longer exist.</param>
+    public void RemoveTables(IReadOnlyCollection<TableInfo> dropped) =>
+        Schema = Schema with { Tables = [.. Schema.Tables.Where(t => !dropped.Contains(t))] };
 
     /// <summary>Gets the session opened on another database of the server, or <see langword="null"/> when it is not open.</summary>
     /// <param name="database">The database name.</param>

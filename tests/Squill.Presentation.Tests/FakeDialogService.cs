@@ -9,6 +9,16 @@ internal sealed class FakeDialogService : IDialogService
     public bool ConfirmResult { get; set; } = true;
     public string? PromptResult { get; set; }
 
+    public Queue<ScriptErrorChoice> ScriptErrorAnswers { get; } = new();
+
+    public int ScriptErrorAsked { get; private set; }
+
+    public ValueTask<ScriptErrorChoice> AskScriptErrorAsync(string statement, string message)
+    {
+        ScriptErrorAsked++;
+        return ValueTask.FromResult(ScriptErrorAnswers.Count > 0 ? ScriptErrorAnswers.Dequeue() : ScriptErrorChoice.Stop);
+    }
+
     /// <summary>Gets or sets whether the prompt is cancelled (returns <see langword="null"/>).</summary>
     public bool PromptCancelled { get; set; }
     public string? SavePathResult { get; set; }
@@ -48,6 +58,17 @@ internal sealed class FakeDialogService : IDialogService
         return ValueTask.FromResult(TransactionChoices.Count > 0 ? TransactionChoices.Dequeue() : TransactionChoice.Cancel);
     }
 
+    /// <summary>Gets or sets what the password prompt returns; <see langword="null"/> cancels it.</summary>
+    public string? PasswordResult { get; set; }
+
+    public List<string> PasswordPrompts { get; } = [];
+
+    public ValueTask<string?> PromptPasswordAsync(string profileName)
+    {
+        PasswordPrompts.Add(profileName);
+        return ValueTask.FromResult(PasswordResult);
+    }
+
     public ValueTask<bool> ConfirmAsync(string title, string message)
     {
         Confirms.Add((title, message));
@@ -72,15 +93,37 @@ internal sealed class FakeDialogService : IDialogService
         return ValueTask.CompletedTask;
     }
 
+    public Queue<SaveChoice> SaveChoices { get; } = [];
+
+    public List<string> SaveQuestions { get; } = [];
+
+    public ValueTask<SaveChoice> AskSaveChangesAsync(string fileName)
+    {
+        SaveQuestions.Add(fileName);
+        return ValueTask.FromResult(SaveChoices.Count > 0 ? SaveChoices.Dequeue() : SaveChoice.Cancel);
+    }
+
     public string? OpenFileResult { get; set; }
 
     public List<Squill.Presentation.Import.ImportWizardViewModel> Wizards { get; } = [];
+
+    public string? FolderResult { get; set; }
+
+    public ValueTask<string?> PickFolderAsync(string title) => ValueTask.FromResult(FolderResult);
 
     public ValueTask<string?> PickOpenFileAsync(string title, IReadOnlyList<string> extensions) => ValueTask.FromResult(OpenFileResult);
 
     public ValueTask ShowImportWizardAsync(Squill.Presentation.Import.ImportWizardViewModel wizard)
     {
         Wizards.Add(wizard);
+        return ValueTask.CompletedTask;
+    }
+
+    public List<Squill.Presentation.Connections.DBeaverImportViewModel> DBeaverImports { get; } = [];
+
+    public ValueTask ShowDBeaverImportAsync(Squill.Presentation.Connections.DBeaverImportViewModel import)
+    {
+        DBeaverImports.Add(import);
         return ValueTask.CompletedTask;
     }
 }

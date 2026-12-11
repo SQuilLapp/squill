@@ -26,6 +26,27 @@ public class EditorToolbarTests
     }
 
     [Fact]
+    public void ParametersPanel_fills_the_hint_combo_in_code_without_ItemsSource()
+    {
+        // P21-123: ItemsSource of a collection-expression list throws E_INVALIDARG under Native AOT and killed the app when the panel opened.
+        var panel = File.ReadAllText(Path.Combine("Xaml", "ParametersPanel.cs"));
+        Assert.DoesNotContain("ItemsSource", panel);
+        Assert.Contains("hint.Items.Add", panel);
+    }
+
+    [Fact]
+    public void ParameterRow_text_variable_shows_a_badge_and_refuses_a_semicolon()
+    {
+        var row = new ParameterRowViewModel("${t}", "a; b", false);
+
+        Assert.True(row.IsVariable);
+        Assert.Equal(UiText.Get("editor.textVariable"), row.Badge);
+        Assert.Equal(UiText.Get("editor.variableUnsafe"), row.Error);
+        row.Text = "main.t";
+        Assert.Null(row.Error);
+    }
+
+    [Fact]
     public void HistoryDetail_shows_time_duration_and_known_row_count()
     {
         using var language = UiText.Override(UiLanguage.French);

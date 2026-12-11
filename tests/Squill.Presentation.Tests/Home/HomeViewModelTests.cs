@@ -210,6 +210,24 @@ public sealed class HomeViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task TogglePropertiesPanel_SavesTheChoiceAndItIsReadBackAtStartup()
+    {
+        await LoadAsync();
+        Assert.False(_workspace.IsPropertiesPanelClosed);
+
+        await _workspace.TogglePropertiesPanelCommand.ExecuteAsync(null);
+
+        Assert.True(_workspace.IsPropertiesPanelClosed);
+        Assert.True(_settings.Current.PropertiesPanelClosed);
+        await _workspace.InitializeHomeAsync(CancellationToken.None);
+        Assert.True(_workspace.IsPropertiesPanelClosed);
+
+        await _workspace.TogglePropertiesPanelCommand.ExecuteAsync(null);
+
+        Assert.False(_settings.Current.PropertiesPanelClosed);
+    }
+
+    [Fact]
     public async Task ShowAtStartup_WhenChanged_Persists()
     {
         await LoadAsync();

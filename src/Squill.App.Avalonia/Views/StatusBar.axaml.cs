@@ -139,10 +139,10 @@ public sealed partial class StatusBar : UserControl
             return;
         }
         RefreshEnvironment();
-        var profile = _workspace?.ActiveSession?.Profile;
+        var profile = _workspace?.ShownSession?.Profile;
         ConnectionText.Text = profile is null ? UiText.Get("home.noConnection") : ConnectionLabel(profile);
         ConnectionDot.IsVisible = profile is null;
-        ServerVersionText.Text = _compare is { } c ? $"{c.SourceServerVersion} → {c.TargetServerVersion}" : _plan?.ServerVersion ?? _workspace?.ActiveSession?.Connection.ServerVersion;
+        ServerVersionText.Text = _compare is { } c ? $"{c.SourceServerVersion} → {c.TargetServerVersion}" : _plan?.ServerVersion ?? _workspace?.ShownSession?.Connection.ServerVersion;
         EncodingSegment.IsVisible = _plan is null && _compare is null && _monitor is null && _security is null;
         RefreshCompare();
         RefreshTransaction();

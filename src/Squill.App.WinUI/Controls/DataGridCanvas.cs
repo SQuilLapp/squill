@@ -8,9 +8,11 @@ using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Squill.App.WinUI.Services;
 using Squill.Core;
 using Squill.Presentation;
 using Squill.Presentation.Editing;
+using Squill.Presentation.Keymap;
 using Squill.Presentation.Localization;
 using Squill.Presentation.Results;
 using Windows.ApplicationModel.DataTransfer;
@@ -61,13 +63,22 @@ public sealed partial class DataGridCanvas : Grid
     private int _sortColumn = -1;
     private bool _sortDescending;
     private HashSet<int> _filteredColumns = [];
+    private HashSet<int> _foreignKeyColumns = [];
     private int _menuColumn = -1;
+    private HashSet<int> _followColumns = [];
+    private long _hoverRow = -1;
+    private (long Row, int Column)? _hoverFollow;
+    private (long Row, int Column)? _followMenuCell;
+    private InputSystemCursor? _handCursor;
+    private readonly ToolTip _followTip = new() { Placement = Microsoft.UI.Xaml.Controls.Primitives.PlacementMode.Mouse };
 
     /// <summary>Creates the canvas, reading the row height from the token resources.</summary>
     public DataGridCanvas()
     {
         var rowHeight = FindMerged(Application.Current.Resources, "SquillRowHeightStandard") is double d ? d : 26;
         _layout = new GridLayout(rowHeight, rowHeight);
+        // A Grid without a background is not hit-testable: the wheel would only reach drawn children.
+        Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
         Children.Add(_canvas);
         _canvas.Draw += OnDraw;
         _canvas.CreateResources += (_, _) => _text.Clear();
@@ -76,7 +87,11 @@ public sealed partial class DataGridCanvas : Grid
         _canvas.PointerPressed += OnPointerPressed;
         _canvas.PointerMoved += OnPointerMoved;
         _canvas.PointerReleased += OnPointerReleased;
-        _canvas.PointerExited += (_, _) => SetHover(-1, 0);
+        _canvas.PointerExited += (_, _) =>
+        {
+            SetHover(-1, 0);
+            SetFollowHover(-1, null);
+        };
         _canvas.IsTabStop = true;
         _canvas.KeyDown += OnKeyDown;
         _canvas.CharacterReceived += OnCharacterReceived;
@@ -130,6 +145,80 @@ public sealed partial class DataGridCanvas : Grid
 
     /// <summary>Raised when the user asks for the filter popup of a column (filter button, right click on the header, or the menu key).</summary>
     public event EventHandler<ColumnMenuRequestedEventArgs>? ColumnMenuRequested;
+
+    /// <summary>Raised on a right click in the cells (<see cref="ColumnMenuRequestedEventArgs.Column"/> is -1) so that the host shows the copy menu.</summary>
+    public event EventHandler<ColumnMenuRequestedEventArgs>? BodyMenuRequested;
+
+    /// <summary>Raised by <c>Ctrl+B</c>: follow the foreign key of the active cell.</summary>
+    public event EventHandler? ForeignKeyRequested;
+
+    /// <summary>Gets the row of the cell that last received a press (the target of the right-click menu).</summary>
+    public long PressedRow { get; private set; }
+
+    /// <summary>Gets the column of the cell that last received a press.</summary>
+    public int PressedColumn { get; private set; }
+
+    /// <summary>Gets or sets the columns whose header shows the foreign key glyph.</summary>
+    public HashSet<int> ForeignKeyColumns
+    {
+        get => _foreignKeyColumns;
+        set
+        {
+            _foreignKeyColumns = value;
+            _canvas.Invalidate();
+        }
+    }
+
+    /// <summary>Raised when the user presses the foreign key button inside a cell; the host opens the referenced row or a choice menu.</summary>
+    public event EventHandler<CellRequestedEventArgs>? FollowCellRequested;
+
+    /// <summary>Gets or sets the columns whose cells may show the foreign key button.</summary>
+    public HashSet<int> FollowColumns
+    {
+        get => _followColumns;
+        set
+        {
+            if (_followColumns.SetEquals(value))
+            {
+                return;
+            }
+
+            _followColumns = value;
+            if (!_userResized)
+            {
+                _needsMeasure = true;
+            }
+
+            _canvas.Invalidate();
+        }
+    }
+
+    /// <summary>Gets or sets the test that tells whether a cell has the button; <see langword="null"/> means no button anywhere.</summary>
+    public Func<long, int, bool>? CanFollowCell { get; set; }
+
+    /// <summary>Gets or sets the function that returns the tooltip of the button of a cell.</summary>
+    public Func<long, int, string?>? FollowTip { get; set; }
+
+    /// <summary>Gets or sets the cell whose choice menu is open (its button stays lit), or <see langword="null"/>.</summary>
+    public (long Row, int Column)? FollowMenuCell
+    {
+        get => _followMenuCell;
+        set
+        {
+            _followMenuCell = value;
+            _canvas.Invalidate();
+        }
+    }
+
+    /// <summary>Gets the point where the choice menu of a cell's button hangs, in surface coordinates.</summary>
+    /// <param name="row">Grid row index.</param>
+    /// <param name="column">Column index.</param>
+    /// <returns>The bottom-left corner of the button box, or <see langword="null"/> when it is scrolled out.</returns>
+    public Point? FollowAnchor(long row, int column) =>
+        GridFollowButton.Box(_layout, row, column, _scrollX, _scrollY, _canvas.ActualWidth, BodyHeight, GutterWidth) is { } box ? new Point(box.X, box.Y + box.Height) : null;
+
+    /// <summary>Raised by <c>Ctrl+Shift+C</c>: copy the selection in the last chosen format.</summary>
+    public event EventHandler? CopyAgainRequested;
 
     /// <summary>Raised when the user clicks the sort button of a column header; <see cref="ColumnMenuRequestedEventArgs.Anchor"/> is unused.</summary>
     public event EventHandler<ColumnMenuRequestedEventArgs>? ColumnSortRequested;
@@ -335,6 +424,7 @@ public sealed partial class DataGridCanvas : Grid
         var rowHeight = (float)_layout.RowHeight;
         var info = source.Columns[col];
         var edit = _edit;
+        var followCol = _followColumns.Contains(col) ? CanFollowCell : null;
         using (ds.CreateLayer(1f, new Rect(left, 0, colWidth, height)))
         {
             for (var row = rows.First; row < rows.End; row++)
@@ -382,15 +472,21 @@ public sealed partial class DataGridCanvas : Grid
 
                 value = CellText.Preview(value);
                 var layout = TextLayout(ds, value, face, state == RowState.Deleted);
-                var room = (int)Math.Floor(colWidth - (2 * CellPadding));
+                var follow = followCol is not null && state != RowState.Deleted && followCol(row, col);
+                var room = (int)Math.Floor(GridFollowButton.TextRoom(colWidth, CellPadding, follow));
                 if (room > 0 && layout.LayoutBounds.Width > room)
                 {
                     layout = TextLayout(ds, value, face, state == RowState.Deleted, room);
                 }
 
                 var textWidth = (float)layout.LayoutBounds.Width;
-                var x = IsNumeric(info) && face == Face.Mono ? Math.Max(left + CellPadding, left + colWidth - CellPadding - textWidth) : left + CellPadding;
+                var x = IsNumeric(info) && face == Face.Mono ? Math.Max(left + CellPadding, left + colWidth - CellPadding - (follow ? (float)GridFollowButton.Width : 0) - textWidth) : left + CellPadding;
                 ds.DrawTextLayout(layout, x, top + ((rowHeight - (float)layout.LayoutBounds.Height) / 2), color);
+                if (follow && (row == _hoverRow || IsActiveCell(row, col) || _followMenuCell == (row, col)))
+                {
+                    DrawFollowButton(ds, c, row, col);
+                }
+
                 if (edit?.IsCellInvalid(row, col) == true)
                 {
                     ds.DrawRectangle(left + 0.5f, top + 0.5f, colWidth - 1, rowHeight - 1, c.Danger, 1.5f);
@@ -426,6 +522,31 @@ public sealed partial class DataGridCanvas : Grid
         ds.DrawLine(left + colWidth - 0.5f, 0, left + colWidth - 0.5f, height, c.BorderSubtle);
     }
 
+    private bool IsActiveCell(long row, int col) => Selection.HasSelection && Selection.ActiveRow == row && Selection.ActiveColumn == col;
+
+    // The link-out arrow at the right edge of a cell; lit (pill and accent) while hovered or while its menu is open.
+    private void DrawFollowButton(CanvasDrawingSession ds, GridColors c, long row, int col)
+    {
+        if (GridFollowButton.Box(_layout, row, col, _scrollX, _scrollY, _canvas.ActualWidth, BodyHeight, GutterWidth) is not { } box)
+        {
+            return;
+        }
+
+        var lit = _hoverFollow == (row, col) || _followMenuCell == (row, col);
+        var cx = (float)Math.Round(box.X + (box.Width / 2)) + 0.5f;
+        var cy = (float)Math.Round(box.Y + (box.Height / 2)) + 0.5f;
+        if (lit)
+        {
+            const float Pill = (float)GridFollowButton.PillSize;
+            ds.FillRoundedRectangle(cx - (Pill / 2), cy - (Pill / 2), Pill, Pill, 4, 4, c.AccentSoft);
+        }
+
+        var color = lit ? c.Accent : c.AccentLine;
+        ds.DrawLine(cx - 4, cy + 4, cx + 4, cy - 4, color, 1.5f);
+        ds.DrawLine(cx - 1, cy - 4, cx + 4, cy - 4, color, 1.5f);
+        ds.DrawLine(cx + 4, cy - 4, cx + 4, cy + 1, color, 1.5f);
+    }
+
     // Sort arrow then filter funnel after the column name; returns the width they take.
     private float DrawMarks(CanvasDrawingSession ds, GridColors c, int col, float x, float headerHeight)
     {
@@ -439,6 +560,15 @@ public sealed partial class DataGridCanvas : Grid
             ds.DrawLine(ax, tail, ax, tip, c.Text, 1.5f);
             ds.DrawLine(ax - 3, tip + wing, ax, tip, c.Text, 1.5f);
             ds.DrawLine(ax + 3, tip + wing, ax, tip, c.Text, 1.5f);
+            used += MarkWidth;
+        }
+
+        if (_foreignKeyColumns.Contains(col))
+        {
+            var kx = x + used;
+            ds.DrawCircle(kx + 3.5f, cy, 3, c.Muted, 1.5f);
+            ds.DrawLine(kx + 6.5f, cy, kx + 12, cy, c.Muted, 1.5f);
+            ds.DrawLine(kx + 10, cy, kx + 10, cy + 3, c.Muted, 1.5f);
             used += MarkWidth;
         }
 
@@ -599,14 +729,15 @@ public sealed partial class DataGridCanvas : Grid
         for (var col = 0; col < widths.Length; col++)
         {
             var info = source.Columns[col];
-            var max = TextLayout(creator, info.Name, Face.UiSemibold).LayoutBounds.Width + 6 + TextLayout(creator, info.DataTypeName, Face.MonoSmall).LayoutBounds.Width + KeyGlyphWidth + ButtonsZone;
+            var header = TextLayout(creator, info.Name, Face.UiSemibold).LayoutBounds.Width + 6 + TextLayout(creator, info.DataTypeName, Face.MonoSmall).LayoutBounds.Width + KeyGlyphWidth + ButtonsZone;
+            var values = 0.0;
             for (var row = 0; row < sample; row++)
             {
                 var value = CellText.Preview(CellFormatter.FormatDisplay(source.GetCell(row, col), info) ?? "NULL");
-                max = Math.Max(max, TextLayout(creator, value, Face.Mono).LayoutBounds.Width);
+                values = Math.Max(values, TextLayout(creator, value, Face.Mono).LayoutBounds.Width);
             }
 
-            widths[col] = max + (2 * CellPadding);
+            widths[col] = Math.Max(header, values + (_followColumns.Contains(col) ? GridFollowButton.Width : 0)) + (2 * CellPadding);
         }
 
         _layout.SetColumnWidths(widths);
@@ -706,6 +837,23 @@ public sealed partial class DataGridCanvas : Grid
         }
         else
         {
+            var properties = e.GetCurrentPoint(_canvas).Properties;
+            if (properties.IsLeftButtonPressed && !properties.IsRightButtonPressed && FollowHit(point) is { } hit)
+            {
+                SelectAt(point, false);
+                FollowCellRequested?.Invoke(this, new CellRequestedEventArgs(hit.Row, hit.Column, FollowAnchor(hit.Row, hit.Column) ?? point));
+                e.Handled = true;
+                return; // the host may have switched the grid to another result: no capture, edit or scroll on the old layout
+            }
+
+            if (properties.IsRightButtonPressed)
+            {
+                SelectAt(point, false, true);
+                BodyMenuRequested?.Invoke(this, new ColumnMenuRequestedEventArgs(-1, point));
+                e.Handled = true;
+                return;
+            }
+
             SelectAt(point, shift);
             var now = Environment.TickCount64;
             var doubleClick = now - _lastPressTick <= DoubleClickMs && Math.Abs(point.X - _lastPressPoint.X) <= ResizeTolerance && Math.Abs(point.Y - _lastPressPoint.Y) <= ResizeTolerance;
@@ -743,6 +891,21 @@ public sealed partial class DataGridCanvas : Grid
 
         var (hover, button) = point.Y <= _layout.HeaderHeight ? HeaderHit(point) : (-1, 0);
         SetHover(hover, button);
+        var onFollow = false;
+        if (_followColumns.Count > 0 && CanFollowCell is not null)
+        {
+            var cell = point.Y > _layout.HeaderHeight && _source is { } src ? GridFollowButton.CellAt(_layout, point.X, point.Y, _scrollX, _scrollY, src.RowCount, GutterWidth) : null;
+            var hit = FollowHit(point);
+            onFollow = hit is not null;
+            SetFollowHover(cell?.Row ?? -1, hit);
+        }
+
+        if (onFollow)
+        {
+            ProtectedCursor = _handCursor ??= InputSystemCursor.Create(InputSystemCursorShape.Hand);
+            return;
+        }
+
         var onHandle = point.Y <= _layout.HeaderHeight && _layout.ResizeHandleAt(point.X - GutterWidth, _scrollX, ResizeTolerance) >= 0;
         ProtectedCursor = onHandle ? InputSystemCursor.Create(InputSystemCursorShape.SizeWestEast) : null;
     }
@@ -764,6 +927,50 @@ public sealed partial class DataGridCanvas : Grid
         var right = GutterWidth + _layout.ColumnLeft(column) + _layout.ColumnWidth(column) - _scrollX;
         var from = right - ButtonsZone;
         return (column, point.X < from ? 0 : point.X < from + ButtonWidth ? 2 : 1);
+    }
+
+    // The cell whose button box holds the point and that has the button.
+    private (long Row, int Column)? FollowHit(Point point)
+    {
+        if (_source is not { } source || _followColumns.Count == 0 || CanFollowCell is not { } can
+            || GridFollowButton.CellAt(_layout, point.X, point.Y, _scrollX, _scrollY, source.RowCount, GutterWidth) is not { } cell
+            || !_followColumns.Contains(cell.Column)
+            || GridFollowButton.Box(_layout, cell.Row, cell.Column, _scrollX, _scrollY, _canvas.ActualWidth, BodyHeight, GutterWidth) is not { } box
+            || !box.Contains(point.X, point.Y))
+        {
+            return null;
+        }
+
+        return _edit?.GetRowState(cell.Row) != RowState.Deleted && can(cell.Row, cell.Column) ? cell : null;
+    }
+
+    private void SetFollowHover(long row, (long Row, int Column)? cell)
+    {
+        if (row == _hoverRow && cell == _hoverFollow)
+        {
+            return;
+        }
+
+        var tipChanged = cell != _hoverFollow;
+        _hoverRow = row;
+        _hoverFollow = cell;
+        if (tipChanged)
+        {
+            // A tip set while the pointer is already over the canvas never opens by itself: open it explicitly.
+            if (cell is { } c && FollowTip?.Invoke(c.Row, c.Column) is { } text)
+            {
+                _followTip.Content = text;
+                ToolTipService.SetToolTip(_canvas, _followTip);
+                _followTip.IsOpen = true;
+            }
+            else
+            {
+                _followTip.IsOpen = false;
+                ToolTipService.SetToolTip(_canvas, null);
+            }
+        }
+
+        _canvas.Invalidate();
     }
 
     private void SetHover(int column, int button)
@@ -811,7 +1018,19 @@ public sealed partial class DataGridCanvas : Grid
             return;
         }
 
-        if (ctrl && e.Key == VirtualKey.C)
+        var gesture = KeymapInput.From(e.Key);
+        bool Is(string actionId) => gesture is { } g && KeymapInput.Service.Matches(actionId, g, KeymapScope.Grid);
+        if (Is("grid.followForeignKey"))
+        {
+            ForeignKeyRequested?.Invoke(this, EventArgs.Empty);
+            e.Handled = true;
+            return; // the host may have switched the grid to another result: no scroll or repaint on the old layout
+        }
+        else if (Is("grid.copyAgain"))
+        {
+            CopyAgainRequested?.Invoke(this, EventArgs.Empty);
+        }
+        else if (ctrl && e.Key == VirtualKey.C)
         {
             if (Selection.HasSelection)
             {
@@ -820,7 +1039,7 @@ public sealed partial class DataGridCanvas : Grid
                 Clipboard.SetContent(package);
             }
         }
-        else if (_edit is { } edit && ApplyEditKey(edit, e.Key, ctrl, shift))
+        else if (_edit is { } edit && gesture is { } pressed && ApplyEditKey(edit, pressed))
         {
             // Handled below, like a navigation key.
         }
@@ -842,28 +1061,22 @@ public sealed partial class DataGridCanvas : Grid
         }
     }
 
-    private bool ApplyEditKey(GridEditController edit, VirtualKey key, bool ctrl, bool shift)
+    private bool ApplyEditKey(GridEditController edit, Squill.Presentation.Keymap.KeyGesture gesture)
     {
-        switch (key)
-        {
-            case VirtualKey.F2:
-                return edit.Begin();
-            case VirtualKey.Delete when ctrl:
-                edit.DeleteSelectedRows();
-                return true;
-            case VirtualKey.Delete:
-                edit.ClearSelection();
-                return true;
-            case VirtualKey.Insert when ctrl:
-            case VirtualKey.N when ctrl && shift:
-                edit.AddRow();
-                return true;
-            case VirtualKey.V when ctrl:
-                _ = PasteAsync(edit);
-                return true;
-            default:
-                return false;
-        }
+        bool Is(string actionId) => KeymapInput.Service.Matches(actionId, gesture, KeymapScope.Grid);
+        if (Is("grid.editCell"))
+            return edit.Begin();
+        if (Is("grid.deleteRows"))
+            edit.DeleteSelectedRows();
+        else if (Is("grid.clearCells"))
+            edit.ClearSelection();
+        else if (Is("grid.addRow") || Is("grid.addRowAlt"))
+            edit.AddRow();
+        else if (gesture is { Modifiers: GestureModifiers.Ctrl, Key: "V" })
+            _ = PasteAsync(edit); // paste is a reserved gesture: the keymap cannot move it
+        else
+            return false;
+        return true;
     }
 
     private async Task PasteAsync(GridEditController edit)
@@ -933,7 +1146,7 @@ public sealed partial class DataGridCanvas : Grid
         return false;
     }
 
-    private void SelectAt(Point point, bool extend)
+    private void SelectAt(Point point, bool extend, bool keepSelection = false)
     {
         var source = _source;
         if (source is null || source.RowCount == 0 || source.Columns.Count == 0)
@@ -948,6 +1161,13 @@ public sealed partial class DataGridCanvas : Grid
         }
 
         var row = Math.Clamp((long)((point.Y - _layout.HeaderHeight + _scrollY) / _layout.RowHeight), 0, source.RowCount - 1);
+        PressedRow = row;
+        PressedColumn = column;
+        if (keepSelection && Selection.Contains(row, column, source.RowCount))
+        {
+            return;
+        }
+
         Selection.SelectCell(row, column, extend);
         _canvas.Invalidate();
     }
@@ -978,6 +1198,8 @@ public sealed partial class DataGridCanvas : Grid
             Get("SquillBorderSubtleColor"),
             Get("SquillSelectionColor"),
             Get("SquillAccentColor"),
+            Get("SquillAccentLineColor"),
+            Get("SquillAccentSoftColor"),
             Get("SquillSuccessColor"),
             Get("SquillDangerColor"),
             Get("SquillCellNullColor"),
@@ -1017,7 +1239,7 @@ public sealed partial class DataGridCanvas : Grid
 
     private sealed record Faces(string Ui, string Mono, string MonoItalic, float MonoSize);
 
-    private sealed record GridColors(Color Surface, Color Raised, Color Text, Color HeaderText, Color Muted, Color Border, Color BorderSubtle, Color Selection, Color Accent, Color Success, Color Danger, Color CellNull, Color CellModified, Color CellAdded, Color CellDeleted);
+    private sealed record GridColors(Color Surface, Color Raised, Color Text, Color HeaderText, Color Muted, Color Border, Color BorderSubtle, Color Selection, Color Accent, Color AccentLine, Color AccentSoft, Color Success, Color Danger, Color CellNull, Color CellModified, Color CellAdded, Color CellDeleted);
 }
 
 /// <summary>Data of <see cref="DataGridCanvas.ColumnMenuRequested"/>.</summary>
@@ -1029,6 +1251,22 @@ public sealed class ColumnMenuRequestedEventArgs(int column, Point anchor) : Eve
     public int Column { get; } = column;
 
     /// <summary>Gets where the menu hangs, in surface coordinates.</summary>
+    public Point Anchor { get; } = anchor;
+}
+
+/// <summary>Data of <see cref="DataGridCanvas.FollowCellRequested"/>.</summary>
+/// <param name="row">The row of the cell.</param>
+/// <param name="column">The column of the cell.</param>
+/// <param name="anchor">Where a choice menu hangs, in surface coordinates.</param>
+public sealed class CellRequestedEventArgs(long row, int column, Point anchor) : EventArgs
+{
+    /// <summary>Gets the row of the cell.</summary>
+    public long Row { get; } = row;
+
+    /// <summary>Gets the column of the cell.</summary>
+    public int Column { get; } = column;
+
+    /// <summary>Gets where a choice menu hangs, in surface coordinates.</summary>
     public Point Anchor { get; } = anchor;
 }
 

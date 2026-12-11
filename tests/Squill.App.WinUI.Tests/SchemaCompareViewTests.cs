@@ -48,8 +48,22 @@ public class SchemaCompareViewTests
 
         Assert.DoesNotContain("ItemsSource", code);
         Assert.Contains("vm.Groups", code);
-        Assert.Contains("VirtualKey.F7", code);
+        Assert.Contains("schema.nextDifference", code);
         Assert.Contains("ExecuteScriptCommand", code);
+    }
+
+    [Fact]
+    public void Compare_view_draws_the_cross_engine_review_and_rows_in_code()
+    {
+        var code = File.ReadAllText("Xaml/SchemaCompareView.cs");
+
+        Assert.Contains("vm.Review", code);
+        Assert.Contains("vm.CrossRows", code);
+        Assert.Contains("MappingReviewRowViewModel.OverrideChoices", code);
+        Assert.Contains("CompareState.Reviewing", code);
+        Assert.Contains("vm.PairMessage", code);
+        Assert.Contains("row.IsMuted", code);
+        Assert.Contains("row.Detail", code);
     }
 
     [Fact]
@@ -60,5 +74,31 @@ public class SchemaCompareViewTests
 
         Assert.Contains("<v:SchemaCompareView x:Name=\"CompareArea\"", xaml);
         Assert.Contains("workspace.Compares.CollectionChanged", code);
+    }
+
+    [Fact]
+    public void Data_compare_view_builds_its_lists_in_code_and_every_command_goes_through_the_view_model()
+    {
+        var code = File.ReadAllText("Xaml/DataCompareView.cs");
+
+        Assert.DoesNotContain("ItemsSource", code);
+        Assert.Contains("vm.SwapCommand", code);
+        Assert.Contains("vm.CompareCommand", code);
+        Assert.Contains("vm.GenerateScriptCommand", code);
+        Assert.Contains("vm.SaveAsCommand", code);
+        Assert.Contains("vm.ExecuteScriptCommand", code);
+        Assert.Contains("DataCompareViewModel.Show", code);
+    }
+
+    [Fact]
+    public void Main_window_hosts_the_data_compare_tab_and_closes_it_through_its_command()
+    {
+        var xaml = File.ReadAllText("Xaml/MainWindow.xaml");
+        var code = File.ReadAllText("Xaml/MainWindow.Diagram.cs");
+        var window = File.ReadAllText("Xaml/MainWindow.xaml.cs");
+
+        Assert.Contains("<v:DataCompareView x:Name=\"DataCompareArea\"", xaml);
+        Assert.Contains("workspace.DataCompares.CollectionChanged", code);
+        Assert.Contains("dataCompare.CloseCommand", window);
     }
 }

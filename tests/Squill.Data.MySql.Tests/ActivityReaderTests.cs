@@ -95,7 +95,8 @@ public sealed class ActivityReaderTests(MySqlFixture server) : IClassFixture<MyS
         var blocked = RunAsync(waiter, "update activity_t set v = 2 where id = 1");
         try
         {
-            var snapshot = await WaitForAsync(reader, s => s.Blocking.Any(e => e.BlockedId == waiterId));
+            // MariaDB serves lock rows from a cache of up to 100 ms, so right after the previous test a stale edge of the same (pooled) session can show first.
+            var snapshot = await WaitForAsync(reader, s => s.Blocking.Any(e => e.BlockedId == waiterId && e.Relation?.Contains("activity_t", StringComparison.Ordinal) != false));
 
             Assert.False(snapshot.BlockingUnavailable);
             var held = snapshot.Sessions.Single(s => s.Id == holderId);

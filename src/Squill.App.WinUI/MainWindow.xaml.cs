@@ -4,6 +4,9 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Squill.App.WinUI.Controls;
+using Squill.App.WinUI.Services;
+using Squill.Presentation.Keymap;
+using Squill.Presentation.Localization;
 using Squill.App.WinUI.Views;
 using Squill.Platform.Settings;
 using Squill.Presentation;
@@ -12,11 +15,13 @@ using Squill.Presentation.Designer;
 using Squill.Presentation.Diagram;
 using Squill.Presentation.Activity;
 using Squill.Presentation.Compare;
+using Squill.Presentation.Panels;
 using Squill.Presentation.Plans;
 using Squill.Presentation.Query;
 using Squill.Presentation.Security;
 using Squill.Presentation.Settings;
 using Squill.Presentation.Terminal;
+using Squill.Presentation.Updates;
 using Squill.Presentation.Workspace;
 using Windows.System;
 
@@ -31,8 +36,10 @@ public sealed partial class MainWindow : Window
     private AppServices? _services;
     private AboutWindow? _aboutWindow;
     private ConnectionEditorWindow? _editorWindow;
+    private IDialogService? _dialogs;
     private SettingsWindow? _settingsWindow;
     private Splitter? _sidebarSplitter;
+    private readonly AcceleratorSet _accelerators;
     private bool _syncing;
     private bool _closeConfirmed;
     private bool _askingToClose;
@@ -41,6 +48,8 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        _accelerators = new AcceleratorSet(Root);
+        RegisterAccelerators();
         InitializeChrome();
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "squill.ico"));
         AppWindow.Closing += OnAppWindowClosing;
@@ -74,11 +83,16 @@ public sealed partial class MainWindow : Window
     public void Attach(AppServices services, string dataDirectory, IDialogService dialogs)
     {
         ActiveTabView.Dialogs = dialogs;
+        _dialogs = dialogs;
         _workspace = services.Workspace;
         _settings = services.Settings;
         _services = services;
+        Views.AssistantPanel.OpenSettings = () => OnSettingsClicked(null!, null!);
         _dataDirectory = dataDirectory;
-        Root.KeyboardAccelerators.Add(SettingsAccelerator());
+        KeymapInput.Service = services.Keymap;
+        KeymapInput.Changed += (_, _) => RefreshHints();
+        _ = services.Keymap.LoadAsync(CancellationToken.None);
+        _accelerators.Add("app.settings", () => OnSettingsClicked(null!, null!));
         services.Settings.ThemeChanged += (_, _) => ApplyTheme(services.Settings.Theme);
         services.Settings.LoadCommand.Execute(null);
         var loading = services.Workspace.ConnectionList.LoadCommand.ExecuteAsync(null);
@@ -87,25 +101,48 @@ public sealed partial class MainWindow : Window
         services.Workspace.PropertyChanged += OnWorkspaceChanged;
         AttachDiagrams(services.Workspace);
         AttachTerminals(services.Workspace);
-        Sidebar.Attach(services.Workspace, services.History, services.Snippets);
+        Sidebar.Attach(services.Workspace, services.History, services.Snippets, services.Files);
         ActiveTabView.AttachPanels(services.History, services.Snippets);
         ActiveTabView.SetEnvironment(services.Workspace.ActiveEnvironment);
         Sidebar.SelectedNodeChanged += (_, node) => Properties.Show(node, services.Workspace);
+        services.Workspace.Explorer.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == "SelectedNode" && services.Workspace.Explorer.SelectedNode is null)
+                Properties.Show(null, services.Workspace); // the selected table left the tree (dropped)
+        };
         Status.Attach(services.Workspace);
         AttachMenu(services.Workspace);
         AttachUpdates();
         AttachPalette(services.Workspace);
         AttachHome(services.Workspace, loading);
+        _accelerators.Add("workspace.toggleProperties", () => services.Workspace.TogglePropertiesPanelCommand.Execute(null));
+        RailProperties.Click += (_, _) => services.Workspace.TogglePropertiesPanelCommand.Execute(null);
+        Properties.CloseRequested += (_, _) => services.Workspace.TogglePropertiesPanelCommand.Execute(null);
+        services.Workspace.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(WorkspaceViewModel.IsPropertiesPanelClosed))
+                SyncPropertiesPanel();
+        };
     }
 
     private WorkspaceViewModel Workspace => _workspace!;
 
-    // XAML has no name for the comma key, so Ctrl+, is built from its virtual-key code (VK_OEM_COMMA).
-    private KeyboardAccelerator SettingsAccelerator()
+    // Every window shortcut is read from the keymap and rebuilt when the user changes it.
+    private void RegisterAccelerators()
     {
-        var accelerator = new KeyboardAccelerator { Key = (VirtualKey)188, Modifiers = VirtualKeyModifiers.Control };
-        accelerator.Invoked += (_, args) => Accelerate(args, () => OnSettingsClicked(null!, null!));
-        return accelerator;
+        _accelerators.Add("query.run", a => OnRunAccelerator(null!, a));
+        _accelerators.Add("query.runAlt", a => OnRunAccelerator(null!, a));
+        _accelerators.Add("query.cancel", a => OnCancelAccelerator(null!, a));
+        _accelerators.Add("query.format", a => OnFormatAccelerator(null!, a));
+        _accelerators.Add("workspace.newTab", a => OnNewTabAccelerator(null!, a));
+        _accelerators.Add("workspace.closeTab", a => OnCloseTabAccelerator(null!, a));
+        _accelerators.Add("script.save", a => OnApplyDesignerAccelerator(null!, a));
+        _accelerators.Add("script.saveAs", a => OnSaveAsAccelerator(null!, a));
+        _accelerators.Add("script.open", a => OnOpenScriptAccelerator(null!, a));
+        _accelerators.Add("query.explain", a => OnExplainAccelerator(null!, a));
+        _accelerators.Add("query.analyze", a => OnAnalyzeAccelerator(null!, a));
+        _accelerators.Add("query.commit", a => OnCommitAccelerator(null!, a));
+        _accelerators.Add("query.rollback", a => OnRollbackAccelerator(null!, a));
     }
 
     private void OnSettingsClicked(object sender, RoutedEventArgs e)
@@ -116,10 +153,23 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        var window = new SettingsWindow(this, _settings!, _dataDirectory!, _services!.Updates);
+        var window = new SettingsWindow(this, _settings!, _dataDirectory!, _services!.Updates, new KeymapViewModel(_services.Keymap), _services.Assistant);
         _settingsWindow = window;
-        window.Closed += (_, _) => _settingsWindow = null;
+        window.Closed += (_, _) =>
+        {
+            _settingsWindow = null;
+            // The toolbar entry follows the switch of the settings page.
+            _ = _workspace?.ActiveTab?.Assistant?.RefreshAsync();
+        };
         window.Activate();
+    }
+
+    private async void OnReportIssueClicked(object sender, RoutedEventArgs e)
+    {
+        var report = IssueReport.Create(Squill.Core.AppVersion.Current, "WinUI", System.Runtime.InteropServices.RuntimeInformation.OSDescription, UiText.Language);
+        var crashLog = Path.Combine(_dataDirectory!, "logs", "crash.log");
+        if (Content is FrameworkElement root && await IssueReportDialog.ShowAsync(root, report, crashLog))
+            await Launcher.LaunchUriAsync(new Uri(report.Url));
     }
 
     private void OnAboutClicked(object sender, RoutedEventArgs e)
@@ -146,6 +196,18 @@ public sealed partial class MainWindow : Window
         };
         // Hand-built visuals read tokens through this theme; Default follows the system one.
         Tokens.Active = Root.RequestedTheme == ElementTheme.Default ? Root.ActualTheme : Root.RequestedTheme;
+        var custom = _settings?.ThemeOptions.FirstOrDefault(o => o.Name == _settings.CustomTheme)?.Result.Theme;
+        if (ThemeOverrides.Apply(Application.Current.Resources, custom))
+            RepaintTheme();
+    }
+
+    // Hand-drawn visuals repaint on ActualThemeChanged, so a flip to the other theme and back after the colours changed re-reads every token.
+    private void RepaintTheme()
+    {
+        var wanted = Root.RequestedTheme;
+        Root.RequestedTheme = Root.ActualTheme == ElementTheme.Light ? ElementTheme.Dark : ElementTheme.Light;
+        Root.RequestedTheme = wanted;
+        Tokens.Active = wanted == ElementTheme.Default ? Root.ActualTheme : wanted;
     }
 
     private void OnEditRequested(object? sender, ConnectionEditorViewModel editor)
@@ -159,7 +221,14 @@ public sealed partial class MainWindow : Window
 
         var window = new ConnectionEditorWindow(this, Workspace.ConnectionList, editor);
         _editorWindow = window;
-        window.Closed += (_, _) => _editorWindow = null;
+        // The editor is modal over this window: dialogs raised from it (password prompt, command confirmation, errors) must open over the editor, not hidden under it.
+        if (_dialogs is WinUiDialogService host)
+            host.Attach(window);
+        window.Closed += (_, _) =>
+        {
+            _editorWindow = null;
+            (_dialogs as WinUiDialogService)?.Attach(this);
+        };
         window.Activate();
     }
 
@@ -185,8 +254,14 @@ public sealed partial class MainWindow : Window
             case nameof(WorkspaceViewModel.ActiveSecurity) when Workspace.ActiveSecurity is { } security:
                 SelectExtraTab(security);
                 break;
+            case nameof(WorkspaceViewModel.ActiveGitDiff) when Workspace.ActiveGitDiff is { } gitDiff:
+                SelectExtraTab(gitDiff);
+                break;
             case nameof(WorkspaceViewModel.ActiveCompare) when Workspace.ActiveCompare is { } compare:
                 SelectExtraTab(compare);
+                break;
+            case nameof(WorkspaceViewModel.ActiveDataCompare) when Workspace.ActiveDataCompare is { } dataCompare:
+                SelectExtraTab(dataCompare);
                 break;
             case nameof(WorkspaceViewModel.ActiveDesigner) when Workspace.ActiveDesigner is { } designer:
                 SelectExtraTab(designer);
@@ -250,6 +325,10 @@ public sealed partial class MainWindow : Window
                 Workspace.ActiveCompare = compare;
                 ShowCompare(compare);
                 break;
+            case DataCompareViewModel dataCompare:
+                Workspace.ActiveDataCompare = dataCompare;
+                ShowDataCompare(dataCompare);
+                break;
             case SessionsMonitorViewModel monitor:
                 Workspace.ActiveMonitor = monitor;
                 ShowMonitor(monitor);
@@ -257,6 +336,10 @@ public sealed partial class MainWindow : Window
             case SecurityViewModel security:
                 Workspace.ActiveSecurity = security;
                 ShowSecurity(security);
+                break;
+            case GitDiffViewModel gitDiff:
+                Workspace.ActiveGitDiff = gitDiff;
+                ShowGitDiff(gitDiff);
                 break;
             case TerminalTabViewModel terminal:
                 ShowTerminal(terminal);
@@ -276,10 +359,14 @@ public sealed partial class MainWindow : Window
             plan.CloseCommand.Execute(null);
         else if (args.Tab.Tag is SchemaCompareViewModel compare)
             compare.CloseCommand.Execute(null);
+        else if (args.Tab.Tag is DataCompareViewModel dataCompare)
+            dataCompare.CloseCommand.Execute(null);
         else if (args.Tab.Tag is SessionsMonitorViewModel monitor)
             monitor.CloseCommand.Execute(null);
         else if (args.Tab.Tag is SecurityViewModel security)
             security.CloseCommand.Execute(null);
+        else if (args.Tab.Tag is GitDiffViewModel gitDiff)
+            Workspace.CloseGitDiffCommand.Execute(gitDiff);
         else if (args.Tab.Tag is TableDesignerViewModel designer)
             Workspace.CloseDesignerCommand.Execute(designer);
     }
@@ -288,10 +375,26 @@ public sealed partial class MainWindow : Window
 
     private void OnNewTableClicked(object sender, RoutedEventArgs e) => Workspace.NewTableCommand.Execute(null);
 
+    private void OnOpenScriptClicked(object sender, RoutedEventArgs e) => Workspace.OpenScriptCommand.Execute(null);
+
+    private void OnSaveClicked(object sender, RoutedEventArgs e) => Workspace.ActiveTab?.SaveCommand.Execute(null);
+
+    private void OnSaveAsClicked(object sender, RoutedEventArgs e) => Workspace.ActiveTab?.SaveAsCommand.Execute(null);
+
+    private void OnOpenScriptAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) => Accelerate(args, () => OnOpenScriptClicked(sender, null!));
+
+    private void OnSaveAsAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (ActiveTabView.Visibility == Visibility.Visible)
+            Accelerate(args, () => OnSaveAsClicked(sender, null!));
+    }
+
     private void OnApplyDesignerAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
         if (DesignerArea.Visibility == Visibility.Visible)
             Accelerate(args, () => Workspace.ActiveDesigner?.ApplyCommand.Execute(null));
+        else if (ActiveTabView.Visibility == Visibility.Visible)
+            Accelerate(args, () => OnSaveClicked(sender, null!));
     }
 
     private void OnRunClicked(object sender, RoutedEventArgs e) => Workspace.ActiveTab?.RunCommand.Execute(null);
@@ -315,10 +418,14 @@ public sealed partial class MainWindow : Window
             plan.CloseCommand.Execute(null);
         else if (selected is SchemaCompareViewModel compare)
             compare.CloseCommand.Execute(null);
+        else if (selected is DataCompareViewModel dataCompare)
+            dataCompare.CloseCommand.Execute(null);
         else if (selected is SessionsMonitorViewModel monitor)
             monitor.CloseCommand.Execute(null);
         else if (selected is SecurityViewModel security)
             security.CloseCommand.Execute(null);
+        else if (selected is GitDiffViewModel gitDiff)
+            Workspace.CloseGitDiffCommand.Execute(gitDiff);
         else if (selected is TableDesignerViewModel designer)
             Workspace.CloseDesignerCommand.Execute(designer);
         else
@@ -358,7 +465,7 @@ public sealed partial class MainWindow : Window
     // An open transaction needs an answer before the window goes away: cancel this close, ask, and close again once the user decided.
     private async void OnAppWindowClosing(Microsoft.UI.Windowing.AppWindow sender, Microsoft.UI.Windowing.AppWindowClosingEventArgs args)
     {
-        if (_closeConfirmed || _workspace is not { HasOpenTransaction: true } workspace)
+        if (_closeConfirmed || _workspace is not { NeedsExitQuestion: true } workspace)
             return;
         args.Cancel = true;
         if (_askingToClose)

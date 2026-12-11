@@ -1,6 +1,6 @@
 # P21-34 - Presentation: Files panel (script folders, favorites) and line bookmarks
 
-Status: todo
+Status: done
 Depends on: P21-33, P21-27
 
 ## Goal
@@ -18,7 +18,7 @@ Exists today: the left rail with `SidebarPanel` (`Explorer`, `History`, `Snippet
 - Heads (P21-35, P21-36), Git (P21-37).
 
 ## Tasks
-- [ ] Tests over a temp folder: tree, filter, create/rename/delete (recycle bin through a fake), favorites, bookmarks shift on edits and persistence, rename source.
+- [x] Tests over a temp folder: tree, filter, create/rename/delete (recycle bin through a fake), favorites, bookmarks shift on edits and persistence, rename source.
 
 ## Acceptance criteria
 - Recipe 2 common acceptance.
@@ -31,3 +31,10 @@ Exists today: the left rail with `SidebarPanel` (`Explorer`, `History`, `Snippet
 
 ## Suggested commit message
 Add the Files panel with favorites and editor line bookmarks
+
+## Done notes
+- `FilesPanelViewModel` (settings `ScriptFolders`, `FavoriteScripts`; default `Documents/SQuilL scripts` created once while `ScriptFolders` is null), `IFileShell`/`OsFileShell` (recycle bin, reveal), `IBookmarkStore`/`JsonBookmarkStore` (`bookmarks.json`), `QueryTabViewModel` bookmarks (F11 toggle, next/previous, shifted on edits, persisted per file on toggle and save), `ISqlEditor.SetBookmarks` (default no-op), `ScriptFilesRenameSource`.
+- Shift+F11 opens the palette pre-filled with `Bookmark`; bookmark rows come from `PaletteActionRegistry.ExtraItems` and only appear for a non-empty term. F11 and Shift+F11 are also bound in both heads' query tab views (key handling only; panel and gutter marks stay with P21-35 and P21-36).
+- Add folder asks for a path through `PromptAsync` (no folder picker in `IDialogService` yet; the heads can add one). Rename and delete of a file open in a tab are refused with a message. The filter lists matching files of all folders (capped at 5,000).
+- Shortcut: bookmark shifting after an edit is a prefix/suffix diff, positions are written to the store on toggle and save only.
+- Not driven: no head draws the panel or the gutter yet (Presentation card); recycle bin and file manager calls of `OsFileShell` are untested (faked).

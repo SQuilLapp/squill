@@ -115,6 +115,8 @@
       <RadioButton x:Name="NavAppearance" Style="{StaticResource NavItemStyle}" GroupName="Nav" Checked="OnNavChecked" />
       <RadioButton x:Name="NavEditor" Style="{StaticResource NavItemStyle}" GroupName="Nav" Checked="OnNavChecked" />
       <RadioButton x:Name="NavGrid" Style="{StaticResource NavItemStyle}" GroupName="Nav" Checked="OnNavChecked" />
+      <RadioButton x:Name="NavKeymap" Style="{StaticResource NavItemStyle}" GroupName="Nav" Checked="OnNavChecked" />
+      <RadioButton x:Name="NavAssistant" Style="{StaticResource NavItemStyle}" GroupName="Nav" Checked="OnNavChecked" />
       <RadioButton x:Name="NavAdvanced" Style="{StaticResource NavItemStyle}" GroupName="Nav" Checked="OnNavChecked" />
     </StackPanel>
 
@@ -176,6 +178,16 @@
                   </RadioButton.Tag>
                 </RadioButton>
               </Grid>
+              <Grid ColumnDefinitions="*,Auto,8,Auto,8,Auto" MinHeight="40">
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Style="{StaticResource RowTitleStyle}" loc:Loc.Key="settings.customTheme" />
+                  <StackPanel x:Name="ThemeChips" Orientation="Horizontal" Spacing="4" Margin="0,6,0,0" />
+                </StackPanel>
+                <ComboBox x:Name="CustomThemeBox" Grid.Column="1" Width="220" VerticalAlignment="Center" SelectionChanged="OnCustomThemeChanged" />
+                <Button x:Name="ImportThemeButton" Grid.Column="3" VerticalAlignment="Center" Click="OnImportTheme" loc:Loc.Key="settings.theme.import" />
+                <Button x:Name="OpenThemesButton" Grid.Column="5" VerticalAlignment="Center" Click="OnOpenThemesFolder" loc:Loc.Key="settings.theme.openFolder" />
+              </Grid>
+              <TextBlock x:Name="ThemeNote" Style="{StaticResource RowDescStyle}" TextWrapping="Wrap" Visibility="Collapsed" />
             </StackPanel>
           </Border>
         </StackPanel>
@@ -204,6 +216,15 @@
               </Grid>
             </StackPanel>
           </Border>
+          <Border Style="{StaticResource CardStyle}">
+            <Grid MinHeight="56" ColumnDefinitions="*,Auto" Margin="20,10" ColumnSpacing="16">
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Style="{StaticResource RowTitleStyle}" loc:Loc.Key="settings.scriptPolicyTitle" />
+                <TextBlock Style="{StaticResource RowDescStyle}" loc:Loc.Key="settings.scriptPolicyDesc" />
+              </StackPanel>
+              <ComboBox x:Name="ScriptPolicyBox" Grid.Column="1" Width="180" VerticalAlignment="Center" SelectionChanged="OnScriptPolicyChanged" />
+            </Grid>
+          </Border>
         </StackPanel>
 
         <StackPanel x:Name="PageGrid" Spacing="12" Visibility="Collapsed">
@@ -216,6 +237,90 @@
               </StackPanel>
               <NumberBox x:Name="MaxRowsBox" Grid.Column="1" Width="180" VerticalAlignment="Center" Minimum="1000" Maximum="10000000" SmallChange="1000"
                          SpinButtonPlacementMode="Inline" ValueChanged="OnMaxRowsChanged" />
+            </Grid>
+          </Border>
+        </StackPanel>
+
+        <StackPanel x:Name="PageKeymap" Spacing="12" Visibility="Collapsed">
+          <TextBlock Style="{StaticResource PageTitleStyle}" loc:Loc.Key="settings.keymap" />
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <TextBox x:Name="KeymapFilter" TextChanged="OnKeymapFilterChanged" />
+            <Button x:Name="KeymapResetAll" Grid.Column="1" Click="OnKeymapResetAll" loc:Loc.Key="keymap.resetAll" />
+          </Grid>
+          <TextBlock x:Name="KeymapReservedNote" Style="{StaticResource RowDescStyle}" Foreground="{ThemeResource SquillDangerBrush}" Visibility="Collapsed" loc:Loc.Key="keymap.reserved" />
+          <Border Style="{StaticResource CardStyle}">
+            <StackPanel x:Name="KeymapRows" Margin="20,10" />
+          </Border>
+        </StackPanel>
+
+        <StackPanel x:Name="PageAssistant" Spacing="12" Visibility="Collapsed">
+          <TextBlock Style="{StaticResource PageTitleStyle}" loc:Loc.Key="settings.assistant" />
+          <Border Style="{StaticResource CardStyle}">
+            <Grid MinHeight="56" ColumnDefinitions="*,Auto" Margin="20,10" ColumnSpacing="16">
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Style="{StaticResource RowTitleStyle}" loc:Loc.Key="assistant.settings.enableTitle" />
+                <TextBlock Style="{StaticResource RowDescStyle}" loc:Loc.Key="assistant.settings.enableDesc" />
+              </StackPanel>
+              <ToggleSwitch x:Name="AssistantEnabled" Grid.Column="1" VerticalAlignment="Center" OnContent="" OffContent="" MinWidth="0" Toggled="OnAssistantChanged" />
+            </Grid>
+          </Border>
+          <Border Style="{StaticResource CardStyle}">
+            <StackPanel Margin="20,14,20,14" Spacing="10">
+              <Grid ColumnDefinitions="180,*" ColumnSpacing="16">
+                <TextBlock Foreground="{ThemeResource SquillFgBrush}" VerticalAlignment="Center" loc:Loc.Key="assistant.settings.provider" />
+                <ComboBox x:Name="AssistantProviderBox" Grid.Column="1" HorizontalAlignment="Stretch" SelectionChanged="OnAssistantChanged" />
+              </Grid>
+              <Grid ColumnDefinitions="180,*" ColumnSpacing="16">
+                <TextBlock Foreground="{ThemeResource SquillFgBrush}" VerticalAlignment="Center" loc:Loc.Key="assistant.settings.baseUrl" />
+                <TextBox x:Name="AssistantBaseUrl" Grid.Column="1" LostFocus="OnAssistantFieldLostFocus" />
+              </Grid>
+              <Grid ColumnDefinitions="180,*" ColumnSpacing="16">
+                <TextBlock Foreground="{ThemeResource SquillFgBrush}" VerticalAlignment="Center" loc:Loc.Key="assistant.settings.model" />
+                <TextBox x:Name="AssistantModel" Grid.Column="1" LostFocus="OnAssistantFieldLostFocus" />
+              </Grid>
+              <Grid ColumnDefinitions="180,*,Auto,Auto" ColumnSpacing="16">
+                <TextBlock Foreground="{ThemeResource SquillFgBrush}" VerticalAlignment="Center" loc:Loc.Key="assistant.settings.key" />
+                <PasswordBox x:Name="AssistantKey" Grid.Column="1" />
+                <Button x:Name="AssistantKeySave" Grid.Column="2" Click="OnAssistantKeySave" loc:Loc.Key="assistant.settings.keySave" />
+                <Button x:Name="AssistantKeyClear" Grid.Column="3" Click="OnAssistantKeyClear" loc:Loc.Key="assistant.settings.keyClear" />
+              </Grid>
+              <TextBlock x:Name="AssistantKeyState" Style="{StaticResource RowDescStyle}" />
+              <TextBlock Style="{StaticResource RowDescStyle}" loc:Loc.Key="assistant.settings.keyDesc" />
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource CardStyle}">
+            <StackPanel Margin="20,10" Spacing="6">
+              <Grid MinHeight="56" ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Style="{StaticResource RowTitleStyle}" loc:Loc.Key="assistant.settings.privacy" />
+                  <TextBlock Style="{StaticResource RowDescStyle}" loc:Loc.Key="assistant.settings.privacyDesc" />
+                </StackPanel>
+              </Grid>
+              <Grid MinHeight="56" ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Foreground="{ThemeResource SquillFgBrush}" loc:Loc.Key="assistant.settings.sampleRowsTitle" />
+                  <TextBlock Style="{StaticResource RowDescStyle}" loc:Loc.Key="assistant.settings.sampleRowsDesc" />
+                </StackPanel>
+                <ToggleSwitch x:Name="AssistantSampleRows" Grid.Column="1" VerticalAlignment="Center" OnContent="" OffContent="" MinWidth="0" Toggled="OnAssistantChanged" />
+              </Grid>
+              <Grid MinHeight="56" ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Foreground="{ThemeResource SquillFgBrush}" loc:Loc.Key="assistant.settings.maxTablesTitle" />
+                  <TextBlock Style="{StaticResource RowDescStyle}" loc:Loc.Key="assistant.settings.maxTablesDesc" />
+                </StackPanel>
+                <NumberBox x:Name="AssistantMaxTables" Grid.Column="1" Width="140" VerticalAlignment="Center" Minimum="1" Maximum="500" SmallChange="10"
+                           SpinButtonPlacementMode="Inline" ValueChanged="OnAssistantMaxTablesChanged" />
+              </Grid>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource CardStyle}">
+            <Grid MinHeight="56" ColumnDefinitions="*,Auto" Margin="20,10" ColumnSpacing="16">
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Style="{StaticResource RowTitleStyle}" loc:Loc.Key="assistant.settings.test" />
+                <TextBlock Style="{StaticResource RowDescStyle}" loc:Loc.Key="assistant.settings.testDesc" />
+                <TextBlock x:Name="AssistantTestResult" Style="{StaticResource RowDescStyle}" Margin="0,4,0,0" />
+              </StackPanel>
+              <Button x:Name="AssistantTestButton" Grid.Column="1" VerticalAlignment="Center" Click="OnAssistantTest" loc:Loc.Key="assistant.settings.test" />
             </Grid>
           </Border>
         </StackPanel>

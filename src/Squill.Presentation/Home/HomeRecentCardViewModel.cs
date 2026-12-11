@@ -21,6 +21,8 @@ public sealed class HomeRecentCardViewModel : ViewModelBase
             DatabaseDialect.SqlServer => "MS",
             DatabaseDialect.Sqlite => "SL",
             DatabaseDialect.Oracle => "OR",
+            DatabaseDialect.Informix => "IF",
+            DatabaseDialect.ClickHouse => "CH",
             _ => "",
         };
         EngineName = profile.Dialect switch
@@ -30,6 +32,8 @@ public sealed class HomeRecentCardViewModel : ViewModelBase
             DatabaseDialect.SqlServer => "SQL Server",
             DatabaseDialect.Sqlite => "SQLite",
             DatabaseDialect.Oracle => "Oracle",
+            DatabaseDialect.Informix => "Informix",
+            DatabaseDialect.ClickHouse => "ClickHouse",
             _ => "",
         };
         Environment = profile.Environment;

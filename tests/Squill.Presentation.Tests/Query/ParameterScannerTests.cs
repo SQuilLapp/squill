@@ -18,6 +18,23 @@ public sealed class ParameterScannerTests
         Assert.Equal(["a", "b", "c"], names);
     }
 
+    [Fact]
+    public void Scan_Informix_ReadsColonNamesAndLeavesBraceCommentsAlone()
+    {
+        Assert.Equal(["a", "b"], ParameterScanner.Scan("SELECT :a, :b, :a { :c }", DatabaseDialect.Informix));
+        Assert.Equal("SELECT @a { :c }", ParameterScanner.Rewrite("SELECT :a { :c }", DatabaseDialect.Informix));
+    }
+
+    [Fact]
+    public void Scan_ClickHouse_ReadsAtNamesAndTypedBraces()
+    {
+        const string sql = "SELECT @a, {b:UInt32}, {c : Array(String)}, @a, '@no', '{d:UInt8}' # @e\n, {'k': 1}";
+
+        Assert.Equal(["a", "b", "c"], ParameterScanner.Scan(sql, DatabaseDialect.ClickHouse));
+        Assert.False(ParameterScanner.HasPositional(sql, DatabaseDialect.ClickHouse));
+        Assert.Equal("SELECT @a, @b, @c, @a, '@no', '{d:UInt8}' # @e\n, {'k': 1}", ParameterScanner.Rewrite(sql, DatabaseDialect.ClickHouse));
+    }
+
     [Theory]
     [InlineData(DatabaseDialect.Sqlite, "SELECT ':a' -- :b\n, \":c\" /* :d */")]
     [InlineData(DatabaseDialect.SqlServer, "SELECT '@a' -- @b\n/* @d */")]
@@ -56,4 +73,22 @@ public sealed class ParameterScannerTests
     [Fact]
     public void HasPositional_NamedOnly_ReturnsFalse() =>
         Assert.False(ParameterScanner.HasPositional("SELECT :a", DatabaseDialect.Sqlite));
+
+    [Fact]
+    public void Variables_IgnoresCommentsAndKeepsStrings()
+    {
+        const string sql = "SELECT '${a}', ${b} /* ${c} */ -- ${d}\n, ${b}";
+
+        Assert.Equal(["a", "b"], ParameterScanner.Variables(sql, DatabaseDialect.Sqlite));
+    }
+
+    [Fact]
+    public void Substitute_ReplacesVariablesOnlyAndScanSkipsThem()
+    {
+        const string sql = "SELECT ${a}, :b /* ${a} */";
+        var values = new Dictionary<string, ParameterValue> { ["${a}"] = new("${a}", "t.c", false) };
+
+        Assert.Equal(["b"], ParameterScanner.Scan(sql, DatabaseDialect.Sqlite));
+        Assert.Equal("SELECT t.c, :b /* ${a} */", ParameterScanner.Substitute(sql, DatabaseDialect.Sqlite, values));
+    }
 }

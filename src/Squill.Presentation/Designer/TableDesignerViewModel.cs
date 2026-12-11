@@ -153,6 +153,18 @@ public sealed partial class TableDesignerViewModel : ViewModelBase
     /// <summary>Raised with the generated script when the user asks to open it in a query tab.</summary>
     public event Action<string>? ScriptRequested;
 
+    /// <summary>Raised when the user asks to rename a saved column; the workspace opens the rename dialog.</summary>
+    public event Action<Squill.Sql.Refactoring.RenameTarget>? RenameRequested;
+
+    /// <summary>Asks to rename a column that exists in the database; a column added in the designer is renamed in its name cell.</summary>
+    /// <param name="column">The column row.</param>
+    [RelayCommand]
+    private void RenameColumn(ColumnRowViewModel? column)
+    {
+        if (column?.OriginalName is { } name && Original is { } original)
+            RenameRequested?.Invoke(Squill.Sql.Refactoring.RenameTarget.ForColumn(original.Schema, original.Name, name));
+    }
+
     internal static IReadOnlyList<string> SplitNames(string text) =>
         [.. text.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)];
 
@@ -227,6 +239,13 @@ public sealed partial class TableDesignerViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(CanApply))]
     private async Task ApplyAsync()
     {
+        if (ReadOnlyEngine.Reason(_dialect) is { } readOnly)
+        {
+            StatusText = UiText.Get("designer.applyFailed");
+            await _dialogs.ShowErrorAsync(UiText.Get("designer.applyFailed"), readOnly);
+            return;
+        }
+
         var warnings = Issues.Where(i => i.Severity != DesignIssueSeverity.Error).Select(i => i.Message).ToList();
         if (warnings.Count > 0 && !await _dialogs.ConfirmAsync(UiText.Get("designer.applyChanges"), string.Join("\n", warnings)))
             return;

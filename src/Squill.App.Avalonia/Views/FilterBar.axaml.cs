@@ -1,3 +1,4 @@
+using Squill.App.Avalonia.Services;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using Avalonia;
@@ -8,40 +9,22 @@ using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Threading;
 using Squill.Presentation.Localization;
 using Squill.Presentation.Results;
 
 namespace Squill.App.Avalonia.Views;
 
-/// <summary>The strip between the results header and the grid: filter chips, the <c>+ Filter</c> button and the search box. It only draws <see cref="ResultViewState"/>.</summary>
+/// <summary>The strip between the results header and the grid: filter chips, and the <c>+ Filter</c> button. It only draws <see cref="ResultViewState"/>.</summary>
 public sealed partial class FilterBar : UserControl
 {
-    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(150) };
     private ResultViewState? _state;
     private FilterEditorViewModel? _editor;
-    private bool _syncing;
 
     /// <summary>Creates the bar, hidden until <see cref="Attach"/> gives it a state.</summary>
     public FilterBar()
     {
         InitializeComponent();
         AutomationProperties.SetName(AddFilter, UiText.Get("results.filter.add"));
-        AutomationProperties.SetName(Search, UiText.Get("results.filter.search.placeholder"));
-        AutomationProperties.SetName(ClearSearch, UiText.Get("results.filter.clear"));
-        Search.TextChanged += OnSearchTextChanged;
-        Search.KeyDown += (_, e) =>
-        {
-            if (e.Key == Key.Escape)
-                Search.Text = "";
-        };
-        ClearSearch.Click += (_, _) => Search.Text = "";
-        _timer.Tick += (_, _) =>
-        {
-            _timer.Stop();
-            if (_state is not null)
-                _state.SearchText = Search.Text ?? "";
-        };
     }
 
     /// <summary>Binds the bar to the view state of a grid result, or hides it for <see langword="null"/>.</summary>
@@ -54,7 +37,6 @@ public sealed partial class FilterBar : UserControl
             _state.Filters.CollectionChanged -= OnFiltersChanged;
         }
 
-        _timer.Stop();
         _state = state;
         IsVisible = state is not null;
         if (state is not null)
@@ -63,24 +45,14 @@ public sealed partial class FilterBar : UserControl
             state.Filters.CollectionChanged += OnFiltersChanged;
         }
 
-        ShowSearch();
         ShowChips();
         ShowBlocked();
-    }
-
-    /// <summary>Moves the focus to the search box.</summary>
-    public void FocusSearch()
-    {
-        if (IsVisible)
-            Search.Focus();
     }
 
     private void OnStateChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(ResultViewState.CanChange))
             ShowBlocked();
-        else if (e.PropertyName is nameof(ResultViewState.SearchText))
-            ShowSearch();
     }
 
     private void OnFiltersChanged(object? sender, NotifyCollectionChangedEventArgs e) => ShowChips();
@@ -89,41 +61,8 @@ public sealed partial class FilterBar : UserControl
     {
         var blocked = _state?.CanChange == false;
         AddFilter.IsEnabled = !blocked;
-        Search.IsEnabled = !blocked || !string.IsNullOrEmpty(Search.Text);
         ToolTip.SetShowOnDisabled(AddFilter, true);
-        ToolTip.SetShowOnDisabled(Search, true);
         ToolTip.SetTip(AddFilter, blocked ? _state!.BlockedReason : null);
-        ToolTip.SetTip(Search, blocked ? _state!.BlockedReason : null);
-    }
-
-    // The view-model is the source of truth: it clears the text when the filters are cleared.
-    private void ShowSearch()
-    {
-        var text = _state?.SearchText ?? "";
-        if ((Search.Text ?? "") != text)
-        {
-            _syncing = true;
-            Search.Text = text;
-            _syncing = false;
-        }
-
-        ShowSearchAdornments();
-    }
-
-    private void ShowSearchAdornments()
-    {
-        var empty = string.IsNullOrEmpty(Search.Text);
-        Shortcut.IsVisible = empty;
-        ClearSearch.IsVisible = !empty;
-    }
-
-    private void OnSearchTextChanged(object? sender, TextChangedEventArgs e)
-    {
-        ShowSearchAdornments();
-        if (_syncing || _state is null)
-            return;
-        _timer.Stop();
-        _timer.Start();
     }
 
     private void ShowChips()

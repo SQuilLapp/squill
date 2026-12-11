@@ -5,10 +5,14 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Avalonia.Controls.Documents;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Controls.Shapes;
+using Avalonia.Controls.Primitives;
+using Avalonia.Automation;
+using Avalonia.Layout;
 using Squill.Presentation.Localization;
 using CommunityToolkit.Mvvm.Input;
 using Squill.Core;
@@ -17,9 +21,11 @@ using Squill.Core.Transactions;
 using Squill.Presentation.Sessions;
 using Squill.Presentation.Editing;
 using Squill.Presentation.Results;
+using Squill.Presentation.Results.Charts;
 using Squill.App.Avalonia.Controls;
 using Squill.App.Avalonia.Editors;
 using Squill.App.Avalonia.Services;
+using Squill.Presentation.Keymap;
 using Squill.Presentation.Panels;
 using Squill.Presentation.Query;
 
@@ -29,18 +35,30 @@ namespace Squill.App.Avalonia.Views;
 public sealed partial class QueryTabView : UserControl
 {
     private QueryTabViewModel? _tab;
+    private readonly AssistantPanel _assistant = new();
+    private Squill.Presentation.Assistant.AssistantViewModel? _assistantVm;
     private ResultViewModel? _result;
+    private RowTextFormat _lastCopyFormat = RowTextFormat.Csv;
     private ResultEditorViewModel? _editor;
     private SessionTransaction? _transaction;
     private ResultViewState? _viewState;
     private readonly ColumnMenu _columnMenu = new();
     private GridViewMemo? _viewMemo;
     private bool _gridHadFocus;
+    private bool _chartOn;
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<IGridDataSource, ChartViewModel> _charts = [];
 
     /// <summary>Creates the view.</summary>
     public QueryTabView()
     {
         InitializeComponent();
+        Grid.SetRow(_assistant, 3);
+        Grid.SetColumnSpan(_assistant, 2);
+        EditorGrid.Children.Add(_assistant);
+        GridToggle.Click += (_, _) => SetChartMode(false);
+        ChartToggle.Click += (_, _) => SetChartMode(true);
+        MapClose.Content = UiText.Get("preview.close");
+        MapClose.Click += (_, _) => CloseColumnMap();
         Preview.OpenChanged += (_, open) => SyncPreviewColumn(open);
         ResultGrid.BusyChanged += OnBusyChanged;
         Preview.BusyChanged += OnBusyChanged;
@@ -48,19 +66,70 @@ public sealed partial class QueryTabView : UserControl
         Empty.Text = UiText.Get("results.empty");
         IsVisible = false;
         Toolbar.SizeChanged += (_, _) => LayoutToolbar();
-        ResultGrid.Dialogs = new AvaloniaDialogService();
+        ResultGrid.Dialogs = Chart.Dialogs = new AvaloniaDialogService();
         ResultGrid.Canvas.ColumnMenuRequested += OnColumnMenuRequested;
+        ResultGrid.Canvas.BodyMenuRequested += OnBodyMenuRequested;
+        ResultGrid.Canvas.ForeignKeyRequested += (_, _) => OnForeignKeyKey();
+        ResultGrid.Canvas.FollowCellRequested += (_, e) => FollowAt(e.Row, e.Column, e.Anchor);
+        ResultGrid.Canvas.CopyAgainRequested += (_, _) => _result?.CopyAsCommand.Execute(_lastCopyFormat);
         ResultGrid.Canvas.ColumnSortRequested += (_, e) => _viewState?.ToggleSort(e.Column);
-        ResultsPanel.KeyBindings.Add(new KeyBinding
+        EditorHost.AddHandler(KeyDownEvent, OnEditorPreviewKeyDown, RoutingStrategies.Tunnel);
+        var keys = new KeyBindingSet(ResultsPanel);
+        keys.Add("script.save", () => _result?.Editor?.CommitCommand.Execute(null));
+        keys.Add("grid.find", ResultSearch.FocusSearch);
+        new KeyBindingSet(ParametersPanel).AddCommand("query.run", () => _tab?.RunParametersCommand);
+        KeymapInput.Follow(this, ShowShortcuts);
+        BuildHeader();
+    }
+
+    private void ShowShortcuts()
+    {
+        ResultSearch.RefreshHints();
+        SetEditTips();
+        InvalidateHeader();
+        KeymapInput.Show(RunChip, "query.run");
+        KeymapInput.Show(ScriptChipText, "query.runAll");
+        KeymapInput.Show(AnalyzeChipText, "query.analyze");
+        KeymapInput.Show(TxCommitChipText, "query.commit");
+        KeymapInput.Show(TxRollbackChipText, "query.rollback");
+    }
+
+    private AvaloniaSqlEditor? _clickEditor;
+    private readonly MenuItem _moreCsv = new() { Header = UiText.Get("results.export") + " CSV" };
+    private readonly MenuItem _moreJson = new() { Header = UiText.Get("results.export") + " JSON" };
+    private readonly MenuItem _moreDelete = new() { Header = UiText.Get("results.header.delete") };
+    private readonly MenuItem _moreRevert = new() { Header = UiText.Get("results.header.revert") };
+    private ResultHeaderWidths? _headerWidths;
+    private GridSelection? _selection;
+    private bool _editable;
+    private bool _editShown;
+
+    private void OnDefinitionRequested(object? sender, EventArgs e) => _tab?.GoToDefinitionCommand.Execute(null);
+
+    // Taken on the way down: the editor has its own bindings for some of these keys. Esc is not marked handled, the window still cancels the run and the editor closes its popups.
+    private void OnEditorPreviewKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (_tab is not { } tab)
+            return;
+        if (e.Key == Key.Escape)
         {
-            Gesture = new KeyGesture(Key.S, KeyModifiers.Control),
-            Command = new RelayCommand(() => _result?.Editor?.CommitCommand.Execute(null)),
-        });
-        ResultsPanel.KeyBindings.Add(new KeyBinding
-        {
-            Gesture = new KeyGesture(Key.F, KeyModifiers.Control),
-            Command = new RelayCommand(FilterBar.FocusSearch),
-        });
+            tab.ClearHighlightsCommand.Execute(null);
+            return;
+        }
+
+        bool Is(string actionId) => KeymapInput.Matches(actionId, e, KeymapScope.Editor);
+        var command =
+            Is("query.goToDefinition") ? tab.GoToDefinitionCommand
+            : Is("query.findUsages") || Is("query.findUsagesAlt") ? tab.FindUsagesCommand
+            : Is("query.rename") ? tab.RenameCommand
+            : Is("query.toggleBookmark") ? tab.ToggleBookmarkCommand
+            : Is("query.bookmarks") ? tab.ShowBookmarksCommand
+            : Is("query.goToDefinitionInDesigner") ? tab.GoToDefinitionInDesignerCommand
+            : (System.Windows.Input.ICommand?)null;
+        if (command is null)
+            return;
+        command.Execute(null);
+        e.Handled = true;
     }
 
     /// <summary>Gets the content of the open column menu, or <see langword="null"/> when none is open (for tests).</summary>
@@ -108,6 +177,25 @@ public sealed partial class QueryTabView : UserControl
             EnvStripe.Bind(Border.BackgroundProperty, EnvStripe.GetResourceObservable(key));
     }
 
+    private void OnAssistantChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(Squill.Presentation.Assistant.AssistantViewModel.IsFeatureEnabled))
+            SyncAssistantButton();
+    }
+
+    // The entry point only exists while the feature is on in the settings.
+    private void SyncAssistantButton() => AssistantButton.IsVisible = _assistantVm?.IsFeatureEnabled == true;
+
+    private void OnAssistantClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_assistantVm is null)
+            return;
+        if (_assistantVm.IsOpen)
+            _assistantVm.IsOpen = false;
+        else
+            _ = _assistantVm.BeginAsync(Squill.Presentation.Assistant.AssistantAction.Generate);
+    }
+
     /// <inheritdoc />
     protected override void OnDataContextChanged(EventArgs e)
     {
@@ -121,7 +209,19 @@ public sealed partial class QueryTabView : UserControl
 
         // A control has a single parent: release the previous editor before another tab shows its own.
         EditorHost.Child = null;
+        if (_clickEditor is not null)
+            _clickEditor.DefinitionRequested -= OnDefinitionRequested;
+        if (_assistantVm is not null)
+            _assistantVm.PropertyChanged -= OnAssistantChanged;
         _tab = DataContext as QueryTabViewModel;
+        _assistantVm = _tab?.Assistant;
+        if (_assistantVm is not null)
+            _assistantVm.PropertyChanged += OnAssistantChanged;
+        _assistant.Attach(_assistantVm);
+        SyncAssistantButton();
+        _clickEditor = _tab?.Editor as AvaloniaSqlEditor;
+        if (_clickEditor is not null)
+            _clickEditor.DefinitionRequested += OnDefinitionRequested;
         IsVisible = _tab is not null;
         if (_tab is not null)
         {
@@ -139,6 +239,8 @@ public sealed partial class QueryTabView : UserControl
         ShowPlanButtons();
         ShowAutoRefresh();
         ShowTransaction();
+        ScriptButton.Flyout = _tab is null ? null : ScriptPolicyMenu.Build(_tab);
+        _ = _tab?.LoadScriptPolicyAsync();
     }
 
     // Keeps what the user arranged in the grid across a refresh: the view-model swaps the results between these two events.
@@ -266,30 +368,80 @@ public sealed partial class QueryTabView : UserControl
     {
         var result = _tab?.SelectedResult;
         if (_result is not null)
+        {
             _result.PropertyChanged -= OnResultPropertyChanged;
+            _result.CopyRequested -= OnCopyRequested;
+        }
+
+        if (!ReferenceEquals(_result, result))
+            _chartOn = false;
         _result = result;
+        if (_selection is not null)
+            _selection.Changed -= OnSelectionChanged;
+        _selection = result?.Selection;
+        if (_selection is not null)
+            _selection.Changed += OnSelectionChanged;
+        CloseColumnMap();
         if (result is not null)
+        {
             result.PropertyChanged += OnResultPropertyChanged;
+            result.CopyRequested += OnCopyRequested;
+        }
+
         ShowGrid();
         ShowFilterBar();
         ShowEditBar();
-        ResultGrid.IsVisible = result?.Kind == ResultKind.Grid;
+        ShowChartMode();
         Message.IsVisible = result?.Kind is ResultKind.Message or ResultKind.Messages;
         Message.Classes.Set("mono", result?.Kind == ResultKind.Messages);
         Message.Text = result?.Text;
+        Report.IsVisible = result?.Kind == ResultKind.Script;
+        Report.Show(result?.Kind == ResultKind.Script ? result.Report : null);
         Empty.IsVisible = result is null;
-        ExportButton.IsEnabled = result?.Kind == ResultKind.Grid;
+        ExportButton.IsEnabled = ViewMore.IsEnabled = result?.Kind == ResultKind.Grid;
         RefreshFooter();
+        InvalidateHeader();
+    }
+
+    private void SetChartMode(bool chart)
+    {
+        _chartOn = chart;
+        ShowChartMode();
+    }
+
+    // The chart replaces the grid in the same cell; its settings live with the grid data they were guessed from, in memory only.
+    private void ShowChartMode()
+    {
+        var isGrid = _result?.Kind == ResultKind.Grid;
+        var chart = isGrid && _chartOn && _result?.DisplayGrid is not null;
+        GridToggle.IsChecked = !chart;
+        ChartToggle.IsChecked = chart;
+        ViewToggle.IsVisible = isGrid;
+        InvalidateHeader();
+        ResultGrid.IsVisible = isGrid && !chart;
+        Chart.IsVisible = chart;
+        if (_result?.DisplayGrid is { } source && chart)
+            Chart.Attach(_charts.GetValue(source, s => new ChartViewModel(s)), source.Columns.Select(c => c.Name).ToArray());
+        else
+            Chart.Attach(null, Array.Empty<string>());
     }
 
     private void OnResultPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(ResultViewModel.DisplayGrid))
+        {
             ShowGrid();
+            ShowChartMode();
+        }
+        else if (e.PropertyName == nameof(ResultViewModel.HasSource))
+            ShowHeaderMarks();
         else if (e.PropertyName is nameof(ResultViewModel.Editor) or nameof(ResultViewModel.ReadOnlyReason))
             ShowEditBar();
         else if (e.PropertyName == nameof(ResultViewModel.CountText))
+        {
             RefreshFooter();
+            InvalidateHeader();
+        }
     }
 
     private void RefreshFooter()
@@ -323,6 +475,7 @@ public sealed partial class QueryTabView : UserControl
         }
 
         FilterBar.Attach(state);
+        ResultSearch.Attach(state);
         ShowHeaderMarks();
     }
 
@@ -345,6 +498,11 @@ public sealed partial class QueryTabView : UserControl
         canvas.SortColumn = _viewState?.Sort?.Column ?? -1;
         canvas.SortDescending = _viewState?.Sort?.Descending ?? false;
         canvas.FilteredColumns = _viewState is null ? new HashSet<int>() : _viewState.Filters.Select(c => c.Filter.Column).ToHashSet();
+        canvas.ForeignKeyColumns = _result?.DisplayGrid is { } grid ? Enumerable.Range(0, grid.Columns.Count).Where(c => _result.ForeignKeysAt(c).Count > 0).ToHashSet() : new HashSet<int>();
+        var result = _result?.DisplayGrid is null ? null : _result;
+        canvas.FollowColumns = result is null ? new HashSet<int>() : result.NavigableColumns.ToHashSet();
+        canvas.CanFollowCell = result is null ? null : result.CanFollowAt;
+        canvas.FollowTip = result is null ? null : (r, c) => result.FollowTipAt(r, c, KeymapInput.Display("grid.followForeignKey"));
     }
 
     private void OnColumnMenuRequested(object? sender, ColumnMenuRequestedEventArgs e)
@@ -352,8 +510,153 @@ public sealed partial class QueryTabView : UserControl
         if (_viewState?.OpenColumnMenu(e.Column) is not { } menu)
             return;
         var hasFilter = _viewState.Filters.Any(c => c.Filter.Column == e.Column);
-        _columnMenu.Show(ResultGrid, menu, hasFilter, e.Anchor);
+        _columnMenu.Show(ResultGrid, menu, hasFilter, e.Anchor, () => _ = ShowColumnMapAsync(e.Column));
     }
+
+    // The column's loaded values drawn as shapes over the grid, until the user closes it or another result arrives.
+    private async Task ShowColumnMapAsync(int column)
+    {
+        if (_result is not { DisplayGrid: { } grid } result || column < 0 || column >= grid.Columns.Count)
+            return;
+        MapTitle.Text = grid.Columns[column].Name;
+        await result.ShowGeometryCommand.ExecuteAsync(column);
+        if (ReferenceEquals(result, _result))
+        {
+            MapViewer.Attach(result.Geometry);
+            MapHost.IsVisible = true;
+        }
+    }
+
+    private void CloseColumnMap()
+    {
+        MapHost.IsVisible = false;
+        MapViewer.Attach(null);
+    }
+
+    private async void OnCopyRequested(CopyAsRequest request)
+    {
+        if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+            await clipboard.SetTextAsync(request.Text);
+        if (request.Notice is not null)
+            FooterText.Text += "  -  " + request.Notice;
+    }
+
+    // Copy (TSV) and Copy as > formats; the SQL formats that key on a table are disabled with the reason in a tooltip.
+    private void OnBodyMenuRequested(object? sender, ColumnMenuRequestedEventArgs e)
+    {
+        if (_result is not { } result)
+            return;
+        MenuItem Item(string text, RowTextFormat format, bool remember)
+        {
+            var item = new MenuItem { Header = text, IsEnabled = result.CanCopyAs(format) };
+            item.Click += (_, _) =>
+            {
+                if (remember)
+                    _lastCopyFormat = format;
+                result.CopyAsCommand.Execute(format);
+            };
+            if (!item.IsEnabled)
+            {
+                ToolTip.SetTip(item, UiText.Get("results.copyAs.noKey"));
+                ToolTip.SetShowOnDisabled(item, true);
+            }
+
+            return item;
+        }
+
+        var copyAs = new MenuItem { Header = UiText.Get("results.copyAs") };
+        foreach (var (format, key) in CopyFormats)
+            copyAs.Items.Add(Item(UiText.Get(key), format, true));
+        var menu = new ContextMenu();
+        menu.Items.Add(Item(UiText.Get("results.copy"), RowTextFormat.Tsv, false));
+        menu.Items.Add(copyAs);
+        AddKeyItems(menu, result, (int)ResultGrid.Canvas.PressedRow, ResultGrid.Canvas.PressedColumn);
+        menu.Open(ResultGrid.Canvas);
+    }
+
+    // Ctrl+B: the same path as the cell button, from the active cell.
+    private void OnForeignKeyKey()
+    {
+        var canvas = ResultGrid.Canvas;
+        if (!canvas.Selection.HasSelection)
+            return;
+        var row = canvas.Selection.ActiveRow;
+        var column = canvas.Selection.ActiveColumn;
+        FollowAt(row, column, canvas.FollowAnchor(row, column) ?? new Point(48, 48));
+    }
+
+    // One key opens the referenced row; several open a menu under the button, one item per key.
+    private void FollowAt(long row, int column, Point anchor)
+    {
+        if (_result is not { } result)
+            return;
+        var choices = result.FollowChoicesAt(row, column);
+        if (choices.Count == 1)
+        {
+            result.OpenReferencedRowCommand.Execute(new KeyJump((int)row, choices[0]));
+        }
+        else if (choices.Count > 1)
+        {
+            var menu = new ContextMenu();
+            foreach (var choice in choices)
+            {
+                // Avalonia reads "_" as an access key: double it.
+                var item = new MenuItem { Header = ResultViewModel.FollowChoiceText(choice).Replace("_", "__") };
+                item.Click += (_, _) => result.OpenReferencedRowCommand.Execute(new KeyJump((int)row, choice));
+                menu.Items.Add(item);
+            }
+
+            var canvas = ResultGrid.Canvas;
+            canvas.FollowMenuCell = (row, column);
+            menu.Closed += (_, _) => canvas.FollowMenuCell = null;
+            menu.PlacementTarget = canvas;
+            menu.Placement = PlacementMode.Bottom;
+            menu.PlacementRect = new Rect(anchor.X, anchor.Y - GridFollowButton.Width, GridFollowButton.Width, GridFollowButton.Width);
+            menu.Open(canvas);
+        }
+    }
+
+    // Go to referenced row (a submenu when several keys include the column) and Referencing rows >.
+    private static void AddKeyItems(ContextMenu menu, ResultViewModel result, int row, int column)
+    {
+        var keys = result.ForeignKeysAt(column);
+        var referencing = result.ReferencingTables(row);
+        if (keys.Count > 0 || referencing.Count > 0)
+            menu.Items.Add(new Separator());
+        MenuItem Item(string text, KeyJump jump, IRelayCommand command)
+        {
+            var item = new MenuItem { Header = text, IsEnabled = result.CanFollow(jump) };
+            item.Click += (_, _) => command.Execute(jump);
+            return item;
+        }
+
+        if (keys.Count == 1)
+        {
+            menu.Items.Add(Item(UiText.Get("results.fk.goTo"), new KeyJump(row, keys[0]), result.OpenReferencedRowCommand));
+        }
+        else if (keys.Count > 1)
+        {
+            var sub = new MenuItem { Header = UiText.Get("results.fk.goTo") };
+            foreach (var key in keys)
+                sub.Items.Add(Item($"{key.ReferencedTable} ({string.Join(", ", key.Columns)})".Replace("_", "__"), new KeyJump(row, key), result.OpenReferencedRowCommand));
+            menu.Items.Add(sub);
+        }
+
+        if (referencing.Count > 0)
+        {
+            var sub = new MenuItem { Header = UiText.Get("results.fk.referencing") };
+            foreach (var r in referencing)
+                sub.Items.Add(Item($"{r.Child.Name} ({string.Join(", ", r.Key.Columns)})".Replace("_", "__"), new KeyJump(row, r.Key, r.Child), result.OpenReferencingRowsCommand));
+            menu.Items.Add(sub);
+        }
+    }
+
+    private static readonly (RowTextFormat Format, string Key)[] CopyFormats =
+    [
+        (RowTextFormat.Csv, "results.copyAs.csv"), (RowTextFormat.Json, "results.copyAs.json"), (RowTextFormat.Markdown, "results.copyAs.markdown"),
+        (RowTextFormat.Insert, "results.copyAs.insert"), (RowTextFormat.Update, "results.copyAs.update"), (RowTextFormat.Delete, "results.copyAs.delete"),
+        (RowTextFormat.SqlInList, "results.copyAs.inList"),
+    ];
 
     private void ShowEditBar()
     {
@@ -364,17 +667,7 @@ public sealed partial class QueryTabView : UserControl
         }
 
         _editor = _result?.Editor;
-        var filtered = _editor?.Grid.IsViewActive == true; // a filter, search or sort makes the grid read-only (ADR 0014)
-        var reason = (_editor is null || filtered) && _result?.ReadOnlyReason != "loading" ? _result?.ReadOnlyReason : null;
-        RowTools.IsVisible = _editor is not null;
-        Marker.IsVisible = _editor is not null || reason is not null;
-        MarkerText.Text = _editor is not null && !filtered
-            ? UiText.Format("results.editable", string.Join(", ", _editor.Target.KeyColumns))
-            : reason is null ? null : UiText.Format("results.readOnly", reason);
-        MarkerIcon.Bind(global::Avalonia.Controls.Shapes.Path.DataProperty, this.GetResourceObservable(_editor is not null && !filtered ? "SquillIconPencil" : "SquillIconLock"));
-        var brush = this.GetResourceObservable(_editor is not null && !filtered ? "SquillSuccessBrush" : "SquillFg3Brush");
-        MarkerIcon.Bind(Shape.StrokeProperty, brush);
-        MarkerText.Bind(TextBlock.ForegroundProperty, brush);
+        ShowEditRow();
         PreviewSql.Command = _editor?.PreviewScriptCommand;
         Commit.Command = _editor?.CommitCommand;
         Discard.Command = _editor?.DiscardCommand;
@@ -391,6 +684,8 @@ public sealed partial class QueryTabView : UserControl
 
     private void RefreshEditBar()
     {
+        ShowPending();
+        RefreshRowButtons();
         EditBar.IsVisible = _editor?.HasPendingChanges == true;
         if (_editor is null)
             return;
@@ -431,6 +726,152 @@ public sealed partial class QueryTabView : UserControl
         selection.SelectCell(issue.Row, Math.Max(column, 0), false);
         ResultGrid.Canvas.InvalidateVisual();
         IssuesButton.Flyout?.Hide();
+    }
+
+    private void BuildHeader()
+    {
+        AutomationProperties.SetName(GridToggle, UiText.Get("chart.grid"));
+        AutomationProperties.SetName(ChartToggle, UiText.Get("chart.chart"));
+        AutomationProperties.SetName(ExportButton, UiText.Get("results.export"));
+        AutomationProperties.SetName(AddRow, UiText.Get("results.header.addRow"));
+        AutomationProperties.SetName(DeleteRows, UiText.Get("results.header.delete"));
+        AutomationProperties.SetName(RevertRows, UiText.Get("results.header.revert"));
+        AutomationProperties.SetName(ViewMore, UiText.Get("results.header.more"));
+        AutomationProperties.SetName(EditMore, UiText.Get("results.header.more"));
+        ReasonText.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable("SquillFg2Brush"));
+        _moreCsv.Click += (_, _) => Export(new CsvResultExporter());
+        _moreJson.Click += (_, _) => Export(new JsonResultExporter());
+        _moreDelete.Click += OnDeleteRows;
+        _moreRevert.Click += OnRevertRows;
+        var viewMenu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
+        viewMenu.Items.Add(_moreCsv);
+        viewMenu.Items.Add(_moreJson);
+        ViewMore.Flyout = viewMenu;
+        var editMenu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
+        editMenu.Items.Add(_moreDelete);
+        editMenu.Items.Add(_moreRevert);
+        EditMore.Flyout = editMenu;
+        SetEditTips();
+        ViewRow.SizeChanged += (_, _) => LayoutResultHeader();
+    }
+
+    private void SetEditTips()
+    {
+        ToolTip.SetTip(AddRow, ResultHeaderText.WithShortcut(UiText.Get("results.addRow"), KeymapInput.Display("grid.addRow")));
+        ToolTip.SetTip(DeleteRows, ResultHeaderText.WithShortcut(UiText.Get("results.deleteRows"), KeymapInput.Display("grid.deleteRows")));
+        ToolTip.SetTip(RevertRows, ResultHeaderText.WithShortcut(UiText.Get("results.revertRows"), ""));
+    }
+
+    private static double Wide(Control element)
+    {
+        var shown = element.IsVisible;
+        element.IsVisible = true;
+        element.Measure(Size.Infinity);
+        var width = Math.Ceiling(element.DesiredSize.Width);
+        element.IsVisible = shown;
+        return width;
+    }
+
+    private static void ShowLabels(bool shown, params Control[] labels)
+    {
+        foreach (var label in labels)
+            label.IsVisible = shown;
+    }
+
+    // Measures every group in both forms, each made visible first (an invisible control measures 0). LayoutResultHeader puts the real state back.
+    private ResultHeaderWidths MeasureHeader()
+    {
+        var chip = 0.0;
+        if (ResultTabs.SelectedItem is { } item && ResultTabs.ContainerFromItem(item) is Control container)
+            chip = Wide(container);
+        ShowLabels(true, GridLabel, ChartLabel, ExportLabel, ExportChevron);
+        var toggleFull = Wide(ViewToggle);
+        var exportFull = Wide(ExportButton);
+        var searchFull = Math.Ceiling(ResultSearch.MeasureWidth(false));
+        ShowLabels(false, GridLabel, ChartLabel, ExportLabel, ExportChevron);
+        var toggleCompact = Wide(ViewToggle);
+        var exportCompact = Wide(ExportButton);
+        var searchCompact = Math.Ceiling(ResultSearch.MeasureWidth(true));
+        var more = Wide(ViewMore);
+        EditRowWidths? edit = null;
+        if (_editShown && _editable)
+        {
+            DeleteRows.IsVisible = RevertRows.IsVisible = true;
+            EditMore.IsVisible = false;
+            ShowLabels(true, AddLabel, DeleteLabel, RevertLabel);
+            var buttonsFull = Wide(EditButtons);
+            ShowLabels(false, AddLabel, DeleteLabel, RevertLabel);
+            edit = new EditRowWidths(Wide(StatePanel), Wide(KeyText), Wide(StateSeparator), buttonsFull, Wide(EditButtons), Wide(AddRow), Wide(PendingText));
+        }
+
+        return new ResultHeaderWidths(chip, toggleFull, toggleCompact, searchFull, searchCompact, exportFull, exportCompact, more, edit);
+    }
+
+    private void InvalidateHeader()
+    {
+        _headerWidths = null;
+        LayoutResultHeader();
+    }
+
+    // Runs on every width change and after every change of a measured text: measure once, then only apply the level ResultHeaderLayout picks.
+    private void LayoutResultHeader()
+    {
+        if (ViewRow.Bounds.Width <= 0)
+            return;
+        var widths = _headerWidths ??= MeasureHeader();
+        var width = ViewRow.Bounds.Width;
+        var level = ResultHeaderLayout.Choose(width, widths);
+        var overflow = level == ResultHeaderLevel.Overflow;
+        ShowLabels(level < ResultHeaderLevel.CompactViewToggle, GridLabel, ChartLabel);
+        ShowLabels(level < ResultHeaderLevel.CompactViewTools, ExportLabel, ExportChevron);
+        ResultSearch.SetCompact(level >= ResultHeaderLevel.CompactViewTools);
+        ShowLabels(level < ResultHeaderLevel.CompactEditButtons, AddLabel, DeleteLabel, RevertLabel);
+        ShowLabels(!overflow, ExportButton, DeleteRows, RevertRows);
+        ShowLabels(overflow, ViewMore, EditMore);
+        ShowLabels(_editable && level < ResultHeaderLevel.NoSecondaryText, KeyText, PendingText);
+        ChipScroll.MaxWidth = Math.Max(widths.Chip, width - (ResultHeaderLayout.ViewRowWidth(widths, level) - widths.Chip));
+    }
+
+    private void RefreshRowButtons()
+    {
+        var controller = _result?.EditController;
+        DeleteRows.IsEnabled = _moreDelete.IsEnabled = controller?.CanDeleteSelectedRows == true;
+        RevertRows.IsEnabled = _moreRevert.IsEnabled = controller?.CanRevertSelectedRows == true;
+    }
+
+    private void OnSelectionChanged(object? sender, EventArgs e) => RefreshRowButtons();
+
+    private void ShowPending()
+    {
+        var count = _editor?.PendingCount ?? 0;
+        var text = ResultHeaderText.Pending(count);
+        PendingText.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable(count > 0 ? "SquillInfoBrush" : "SquillFg2Brush"));
+        if (PendingText.Text == text)
+            return;
+        PendingText.Text = text;
+        InvalidateHeader();
+    }
+
+    private void ShowEditRow()
+    {
+        var isGrid = _result?.Kind == ResultKind.Grid;
+        var filtered = _editor?.Grid.IsViewActive == true; // a filter, search or sort makes the grid read-only (ADR 0014)
+        _editable = isGrid && _editor is not null && !filtered;
+        var reason = isGrid && !_editable ? _result?.ReadOnlyReason : null;
+        _editShown = _editable || reason is not (null or "loading");
+        EditRow.IsVisible = _editShown;
+        UnlockIcon.IsVisible = _editable;
+        LockIcon.IsVisible = !_editable;
+        StateText.Text = UiText.Get(_editable ? "results.header.editable" : "results.header.readOnly");
+        StateText.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable(_editable ? "SquillFgBrush" : "SquillFg2Brush"));
+        KeyText.Text = _editable ? ResultHeaderText.PrimaryKey(_editor!.Target.KeyColumns) : "";
+        ReasonText.Text = _editable ? "" : reason ?? "";
+        ToolTip.SetTip(ReasonText, ReasonText.Text.Length == 0 ? null : ReasonText.Text);
+        ReasonText.IsVisible = ReasonText.Text.Length > 0;
+        StateSeparator.IsVisible = EditButtons.IsVisible = _editable;
+        ShowPending();
+        RefreshRowButtons();
+        InvalidateHeader();
     }
 
     private void OnAddRow(object? sender, RoutedEventArgs e) => _result?.EditController?.AddRow();
@@ -482,6 +923,7 @@ public sealed partial class QueryTabView : UserControl
     private void Export(IResultExporter exporter)
     {
         ExportButton.Flyout?.Hide();
+        ViewMore.Flyout?.Hide();
         _tab?.SelectedResult?.ExportCommand.Execute(exporter);
     }
 }

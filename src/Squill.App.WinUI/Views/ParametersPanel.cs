@@ -90,9 +90,16 @@ internal sealed partial class ParametersPanel : UserControl
 
     private StackPanel BuildRow(ParameterRowViewModel row)
     {
-        var label = new TextBlock { Text = $":{row.Name}", VerticalAlignment = VerticalAlignment.Center, Style = (Style)Application.Current.Resources["MonoTextBlockStyle"] };
+        var label = new TextBlock { Text = row.Label, VerticalAlignment = VerticalAlignment.Center, Style = (Style)Application.Current.Resources["MonoTextBlockStyle"] };
         var box = new TextBox { Text = row.Text ?? "", FontFamily = (Microsoft.UI.Xaml.Media.FontFamily)Application.Current.Resources["SquillFontMono"], IsEnabled = row.IsValueEnabled };
         var isNull = new CheckBox { Content = UiText.Get("editor.passNull"), IsChecked = row.IsNull, MinWidth = 0 };
+        var hint = new ComboBox { MinWidth = 90, Visibility = row.IsBound ? Visibility.Visible : Visibility.Collapsed };
+        var badge = new TextBlock { Text = row.Badge, FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Visibility = row.IsVariable ? Visibility.Visible : Visibility.Collapsed };
+        // Items added in code: binding this list as the items source throws E_INVALIDARG under Native AOT (P21-123).
+        foreach (var h in ParameterRowViewModel.Hints)
+            hint.Items.Add(h);
+        hint.SelectedIndex = row.HintIndex;
+        isNull.Visibility = row.IsBound ? Visibility.Visible : Visibility.Collapsed;
         var error = new TextBlock { FontSize = 12, Margin = new Thickness(128, 0, 0, 0) };
         void Sync()
         {
@@ -102,14 +109,19 @@ internal sealed partial class ParametersPanel : UserControl
         }
 
         box.TextChanged += (_, _) => row.Text = box.Text;
+        hint.SelectionChanged += (_, _) => row.HintIndex = Math.Max(0, hint.SelectedIndex);
         isNull.Click += (_, _) => row.IsNull = isNull.IsChecked == true;
         row.PropertyChanged += (_, _) => Sync();
         Sync();
-        var line = new Grid { ColumnSpacing = 8, ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(120) }, new ColumnDefinition(), new ColumnDefinition { Width = GridLength.Auto } } };
+        var line = new Grid { ColumnSpacing = 8, ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(120) }, new ColumnDefinition(), new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = GridLength.Auto } } };
         Grid.SetColumn(box, 1);
-        Grid.SetColumn(isNull, 2);
+        Grid.SetColumn(hint, 2);
+        Grid.SetColumn(badge, 2);
+        Grid.SetColumn(isNull, 3);
         line.Children.Add(label);
         line.Children.Add(box);
+        line.Children.Add(hint);
+        line.Children.Add(badge);
         line.Children.Add(isNull);
         _controls.Add((error, box));
         var stack = new StackPanel { Spacing = 2 };

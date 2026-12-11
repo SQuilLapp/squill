@@ -1,6 +1,6 @@
 # P21-81 - Design system, Platform and Presentation: custom themes (token overrides)
 
-Status: todo
+Status: done
 Depends on: none
 
 ## Goal
@@ -14,11 +14,13 @@ Exists today: `ThemeMode` (`System`, `Light`, `Dark`) in `AppSettings`; design t
 - `AppSettings.CustomTheme` (name or null); `ThemeMode` unchanged; Settings lists the theme files, `Import...` copies a file in, `Open themes folder`.
 - The token list for overrides comes from `Squill.DesignSystem` (so a theme cannot name a non-colour token).
 
+- Implementation note: `base` is optional (omitted = follows the light/dark mode in effect) so the accent presets work with both; `ThemeFile`, `DesignTokens` (embedded tokens and presets) live in `Squill.DesignSystem`, `ThemeStore` and `AppSettings.CustomTheme` in `Squill.Platform`, the picker state and `ImportThemeAsync` in `SettingsViewModel`. The head UI (list, `Import...`, `Open themes folder` button) comes with P21-82 / P21-83.
+
 ## Out of scope
 - Applying the overrides at runtime (P21-82, P21-83), fonts and sizes, a visual theme editor.
 
 ## Tasks
-- [ ] Tests: parse, unknown token, invalid colour, contrast warning, presets load, settings round trip.
+- [x] Tests: parse, unknown token, invalid colour, contrast warning, presets load, settings round trip.
 
 ## Acceptance criteria
 - Recipe 2 common acceptance.

@@ -24,6 +24,17 @@ public sealed class JsonProfileStoreTests : IDisposable
     private static ConnectionProfile Profile(string name = "p") =>
         new(Guid.NewGuid(), name, DatabaseDialect.PostgreSql, "localhost", 5432, "db", "user", null, null);
 
+    [Fact(Skip = DpapiSecretStoreTests.SkipReason, SkipUnless = nameof(DpapiSecretStoreTests.IsWindows), SkipType = typeof(DpapiSecretStoreTests))]
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public async Task SaveAsync_ThenDeleteAsync_OnFreshDataFolderWithDpapi_DoNotThrow()
+    {
+        var store = new JsonProfileStore(new AppPaths(_dir), new DpapiSecretStore(Path.Combine(_dir, "secrets")));
+        var profile = Profile();
+
+        await store.SaveAsync(profile, "", "", _ct);
+        await store.DeleteAsync(profile.Id, _ct);
+    }
+
     [Fact]
     public async Task SaveAsync_ThenList_RoundTripsProfileAndSecrets()
     {
@@ -34,6 +45,24 @@ public sealed class JsonProfileStoreTests : IDisposable
         Assert.Equal([profile], await store.ListAsync(_ct));
         Assert.Equal("pw", await store.GetPasswordAsync(profile.Id, _ct));
         Assert.Equal("ssh", await store.GetSshSecretAsync(profile.Id, _ct));
+    }
+
+    [Fact]
+    public async Task SaveAsync_InformixProfile_RoundTrips()
+    {
+        var profile = new ConnectionProfile(Guid.NewGuid(), "ifx", DatabaseDialect.Informix, "localhost", 9089, "sysmaster", "informix", null, null);
+        await NewStore().SaveAsync(profile, "pw", null, _ct);
+
+        Assert.Equal([profile], await NewStore().ListAsync(_ct));
+    }
+
+    [Fact]
+    public async Task SaveAsync_ClickHouseProfile_RoundTrips()
+    {
+        var profile = new ConnectionProfile(Guid.NewGuid(), "ch", DatabaseDialect.ClickHouse, "localhost", 8123, "default", "default", null, null);
+        await NewStore().SaveAsync(profile, "pw", null, _ct);
+
+        Assert.Equal([profile], await NewStore().ListAsync(_ct));
     }
 
     [Fact]
@@ -102,6 +131,22 @@ public sealed class JsonProfileStoreTests : IDisposable
         var text = await File.ReadAllTextAsync(Path.Combine(_dir, "profiles.json"), _ct);
         Assert.DoesNotContain("s3cret", text);
         Assert.False(File.Exists(Path.Combine(_dir, "profiles.json.tmp")));
+    }
+
+    [Fact]
+    public async Task Proxy_RoundTripsInTheFile_AndItsPasswordOnlyInTheSecretStore()
+    {
+        var profile = Profile() with { Proxy = new ProxySettings(ProxyKind.HttpConnect, "proxy.corp", 3128, "me") };
+        var store = NewStore();
+        await store.SaveAsync(profile, null, null, _ct);
+        await store.SaveProxySecretAsync(profile.Id, "px-s3cret", _ct);
+
+        Assert.Equal([profile], await NewStore().ListAsync(_ct));
+        Assert.Equal("px-s3cret", await store.GetProxySecretAsync(profile.Id, _ct));
+        Assert.DoesNotContain("px-s3cret", await File.ReadAllTextAsync(Path.Combine(_dir, "profiles.json"), _ct));
+
+        await store.DeleteAsync(profile.Id, _ct);
+        Assert.Null(await store.GetProxySecretAsync(profile.Id, _ct));
     }
 
     [Fact]

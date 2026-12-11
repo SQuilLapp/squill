@@ -2,12 +2,13 @@ using Microsoft.Data.SqlClient;
 using Squill.Core;
 using Squill.Core.Activity;
 using Squill.Core.Plans;
+using Squill.Core.Security;
 using Squill.Core.Transactions;
 
 namespace Squill.Data.SqlServer;
 
 /// <summary>SQL Server implementation of <see cref="IDatabaseConnection"/> over one open connection.</summary>
-internal sealed class SqlServerDatabaseConnection(SqlConnection connection, int commandTimeoutSeconds, string connectionString) : IDatabaseConnection, IPlanReader, ITransactionProbe, IActivityReader
+internal sealed class SqlServerDatabaseConnection(SqlConnection connection, int commandTimeoutSeconds, string connectionString) : IDatabaseConnection, IPlanReader, ITransactionProbe, IActivityReader, ISecurityReader
 {
     /// <inheritdoc />
     public string ServerVersion => connection.ServerVersion;
@@ -63,6 +64,18 @@ internal sealed class SqlServerDatabaseConnection(SqlConnection connection, int 
     /// <inheritdoc />
     public ValueTask TerminateSessionAsync(string sessionId, CancellationToken cancellationToken) =>
         SqlServerActivityReader.TerminateAsync(connectionString, sessionId, cancellationToken);
+
+    /// <inheritdoc />
+    public ValueTask<IReadOnlyList<RoleInfo>> ReadRolesAsync(CancellationToken cancellationToken) =>
+        SqlServerSecurityReader.ReadRolesAsync(connectionString, cancellationToken);
+
+    /// <inheritdoc />
+    public ValueTask<IReadOnlyList<ObjectPrivileges>> ReadPrivilegesAsync(string role, IReadOnlyList<string> schemas, CancellationToken cancellationToken) =>
+        SqlServerSecurityReader.ReadPrivilegesAsync(connectionString, role, schemas, cancellationToken);
+
+    /// <inheritdoc />
+    public ValueTask<IReadOnlyList<string>> ListSchemasAsync(CancellationToken cancellationToken) =>
+        SqlServerSecurityReader.ListSchemasAsync(connectionString, cancellationToken);
 
     /// <inheritdoc />
     public ValueTask<SchemaSnapshot> ReadSchemaAsync(CancellationToken cancellationToken) =>

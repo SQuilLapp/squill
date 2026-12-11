@@ -2,6 +2,7 @@ using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using Squill.Presentation.Editing;
 using Squill.Presentation.Localization;
@@ -26,6 +27,13 @@ public sealed partial class CellPreviewPanel : UserControl
         VerticalAlignment = VerticalAlignment.Stretch,
     };
 
+    private readonly BinaryViewer _binary = new() { Visibility = Visibility.Collapsed };
+    private readonly JsonTreeList _tree = new() { Visibility = Visibility.Collapsed };
+    private readonly ToggleButton _viewText = new() { Height = 26, MinHeight = 26, Padding = new Thickness(10, 0, 10, 0), VerticalContentAlignment = VerticalAlignment.Center, Content = UiText.Get("json.viewText") };
+    private readonly ToggleButton _viewTree = new() { Height = 26, MinHeight = 26, Padding = new Thickness(10, 0, 10, 0), VerticalContentAlignment = VerticalAlignment.Center, Content = UiText.Get("json.viewTree") };
+    private readonly GeometryViewer _map = new() { Visibility = Visibility.Collapsed };
+    private readonly ToggleButton _viewMap = new() { Height = 26, MinHeight = 26, Padding = new Thickness(10, 0, 10, 0), VerticalContentAlignment = VerticalAlignment.Center, Content = UiText.Get("geometry.viewMap"), Visibility = Visibility.Collapsed };
+    private readonly Grid _views = new() { ColumnSpacing = 4, Margin = new Thickness(12, 0, 6, 6), Visibility = Visibility.Collapsed, ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition(), new ColumnDefinition { Width = GridLength.Auto } } };
     private readonly TextBlock _error = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12, 4, 12, 4) };
     private readonly TextBlock _notice = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(12, 4, 12, 4), Visibility = Visibility.Collapsed };
     private readonly Button _format = new() { Height = 26, MinHeight = 26, Content = UiText.Get("preview.format") };
@@ -35,6 +43,9 @@ public sealed partial class CellPreviewPanel : UserControl
     private readonly ProgressBar _working = new() { IsIndeterminate = true, Height = 2, Visibility = Visibility.Collapsed };
     private CellPreviewViewModel? _model;
     private bool _syncing;
+    private string? _mapSource;
+    private bool _showMap;
+    private int _mapRequest;
 
     /// <summary>Creates the hidden pane.</summary>
     public CellPreviewPanel()
@@ -51,20 +62,35 @@ public sealed partial class CellPreviewPanel : UserControl
         header.Children.Add(names);
         header.Children.Add(_close);
 
+        Grid.SetColumn(_viewTree, 1);
+        Grid.SetColumn(_tree.SearchBox, 2);
+        _views.Children.Add(_viewText);
+        _views.Children.Add(_viewTree);
+        _views.Children.Add(_tree.SearchBox);
+        Grid.SetColumn(_viewMap, 3);
+        _views.Children.Add(_viewMap);
         var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 6, Margin = new Thickness(6) };
         footer.Children.Add(_format);
         footer.Children.Add(_apply);
 
-        var root = new Grid { RowDefinitions = { new RowDefinition { Height = GridLength.Auto }, new RowDefinition { Height = GridLength.Auto }, new RowDefinition(), new RowDefinition { Height = GridLength.Auto }, new RowDefinition { Height = GridLength.Auto }, new RowDefinition { Height = GridLength.Auto } } };
+        var root = new Grid { RowDefinitions = { new RowDefinition { Height = GridLength.Auto }, new RowDefinition { Height = GridLength.Auto }, new RowDefinition { Height = GridLength.Auto }, new RowDefinition(), new RowDefinition { Height = GridLength.Auto }, new RowDefinition { Height = GridLength.Auto }, new RowDefinition { Height = GridLength.Auto } } };
         AutomationProperties.SetName(_working, UiText.Get("preview.working"));
         Grid.SetRow(_working, 1);
-        Grid.SetRow(_text, 2);
-        Grid.SetRow(_notice, 3);
-        Grid.SetRow(_error, 4);
-        Grid.SetRow(footer, 5);
+        Grid.SetRow(_views, 2);
+        Grid.SetRow(_text, 3);
+        Grid.SetRow(_tree, 3);
+        Grid.SetRow(_binary, 3);
+        Grid.SetRow(_map, 3);
+        Grid.SetRow(_notice, 4);
+        Grid.SetRow(_error, 5);
+        Grid.SetRow(footer, 6);
         root.Children.Add(header);
         root.Children.Add(_working);
+        root.Children.Add(_views);
         root.Children.Add(_text);
+        root.Children.Add(_tree);
+        root.Children.Add(_binary);
+        root.Children.Add(_map);
         root.Children.Add(_notice);
         root.Children.Add(_error);
         root.Children.Add(footer);
@@ -95,6 +121,9 @@ public sealed partial class CellPreviewPanel : UserControl
             e.Handled = true;
             _ = PasteAsync();
         };
+        _viewText.Click += (_, _) => SetMode(JsonViewMode.Text);
+        _viewTree.Click += (_, _) => SetMode(JsonViewMode.Tree);
+        _viewMap.Click += (_, _) => ToggleMap(_viewMap.IsChecked == true);
         _close.Click += (_, _) => _model?.CloseCommand.Execute(null);
         _format.Click += (_, _) => _model?.FormatCommand.Execute(null);
         _apply.Click += (_, _) => _model?.ApplyCommand.Execute(null);
@@ -144,6 +173,38 @@ public sealed partial class CellPreviewPanel : UserControl
         }
     }
 
+    private void SetMode(JsonViewMode mode)
+    {
+        _showMap = false;
+        if (_model is not null)
+            _model.ViewMode = mode;
+        Sync();
+    }
+
+    // The shapes are read off the UI thread; a click on another cell while they load drops the late result.
+    private void ToggleMap(bool on)
+    {
+        _showMap = on;
+        var request = ++_mapRequest;
+        if (on && _mapSource is { } source)
+        {
+            _ = Load();
+
+            async Task Load()
+            {
+                var shapes = await GeometryPreviewViewModel.CreateAsync(new KeyValuePair<string, string>[] { new("1", source) });
+                if (request == _mapRequest && _showMap)
+                    _map.Attach(shapes);
+            }
+        }
+        else
+        {
+            _map.Attach(null);
+        }
+
+        Sync();
+    }
+
     // The element's ActualTheme decides: the pane is built before the settings pick the theme.
     private void Paint()
     {
@@ -182,15 +243,47 @@ public sealed partial class CellPreviewPanel : UserControl
                 if (CellPreviewViewModel.NormalizeLineBreaks(_text.Text) != CellPreviewViewModel.NormalizeLineBreaks(m.Text))
                     _text.Text = m.Text;
                 _text.IsReadOnly = !m.CanEdit || m.IsTruncated;
-                _notice.Text = m.Notice ?? "";
-                ToolTipService.SetToolTip(_notice, m.Notice);
-                _notice.Visibility = m.Notice is null ? Visibility.Collapsed : Visibility.Visible;
+                var binary = m.IsBinary;
+                var source = binary ? null : m.FullValue ?? m.Text;
+                var canMap = !binary && GeometryParser.LooksLikeGeometry(source);
+                if (!canMap || !string.Equals(source, _mapSource, StringComparison.Ordinal))
+                {
+                    if (_showMap)
+                    {
+                        _showMap = false;
+                        _mapRequest++;
+                        _map.Attach(null);
+                    }
+
+                    _mapSource = canMap ? source : null;
+                }
+
+                var map = _showMap && canMap;
+                _viewMap.Visibility = canMap ? Visibility.Visible : Visibility.Collapsed;
+                _viewMap.IsChecked = map;
+                _map.Visibility = map ? Visibility.Visible : Visibility.Collapsed;
+                _binary.Attach(m.Binary);
+                _binary.Visibility = binary ? Visibility.Visible : Visibility.Collapsed;
+                var notice = binary || map || m.IsTreeShown ? null : m.Notice ?? (m is { IsJson: true, Tree: { Status: JsonTreeStatus.TooLarge } big } ? big.Message : null);
+                _notice.Text = notice ?? "";
+                ToolTipService.SetToolTip(_notice, notice);
+                _notice.Visibility = notice is null ? Visibility.Collapsed : Visibility.Visible;
+                var hasTree = m.IsJson && m.Tree is { Status: JsonTreeStatus.Ready };
+                _views.Visibility = (hasTree || canMap) && !binary ? Visibility.Visible : Visibility.Collapsed;
+                _viewText.Visibility = _viewTree.Visibility = hasTree ? Visibility.Visible : Visibility.Collapsed;
+                var treeShown = m.IsTreeShown && !map;
+                _viewTree.IsChecked = treeShown;
+                _viewText.IsChecked = !treeShown && !map;
+                _tree.Attach(treeShown && !binary ? m.Tree : null);
+                _tree.Visibility = treeShown && !binary ? Visibility.Visible : Visibility.Collapsed;
+                _tree.SearchBox.Visibility = _tree.Visibility;
+                _text.Visibility = treeShown || binary || map ? Visibility.Collapsed : Visibility.Visible;
                 _error.Text = m.Error ?? "";
                 _error.Visibility = m.HasError ? Visibility.Visible : Visibility.Collapsed;
-                _format.Visibility = m.ShowFormat ? Visibility.Visible : Visibility.Collapsed;
+                _format.Visibility = m.ShowFormat && !treeShown && !binary && !map ? Visibility.Visible : Visibility.Collapsed;
                 _format.Content = m.FormatLabel;
                 _format.IsEnabled = m.CanFormat;
-                _apply.Visibility = m.ShowApply ? Visibility.Visible : Visibility.Collapsed;
+                _apply.Visibility = m.ShowApply && !treeShown && !binary && !map ? Visibility.Visible : Visibility.Collapsed;
                 _apply.IsEnabled = m.ApplyCommand.CanExecute(null);
                 _working.Visibility = m.IsWorking ? Visibility.Visible : Visibility.Collapsed;
             }

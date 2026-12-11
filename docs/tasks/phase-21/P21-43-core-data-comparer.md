@@ -1,6 +1,6 @@
 # P21-43 - Core: row comparer for data compare (merge by primary key)
 
-Status: todo
+Status: done
 Depends on: none
 
 ## Goal
@@ -18,7 +18,7 @@ Exists today: structure compare only (`SchemaComparer`, `SchemaComparison`, P18-
 - Sync script (P21-44), queries and UI (P21-45).
 
 ## Tasks
-- [ ] Tests: identical, inserts, deletes, changes, composite keys, NULL handling, numeric equality across types, truncated, unsorted input detected (throws a clear exception).
+- [x] Tests: identical, inserts, deletes, changes, composite keys, NULL handling, numeric equality across types, truncated, unsorted input detected (throws a clear exception).
 
 ## Acceptance criteria
 - Recipe 2 common acceptance.

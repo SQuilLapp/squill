@@ -82,8 +82,12 @@ public sealed class MySqlDatabaseProviderTests(MySqlFixture server) : IClassFixt
     }
 
     [Fact(Skip = DockerGate.SkipReason, SkipUnless = nameof(DockerGate.Enabled), SkipType = typeof(DockerGate))]
-    public async Task OpenAsync_TlsVerifyFull_RejectsSelfSignedCertificate() =>
+    public async Task OpenAsync_TlsVerifyFull_RejectsSelfSignedCertificate()
+    {
+        // MariaDB 11.4 auto-generates a self-signed certificate and MySqlConnector accepts it under VerifyFull by checking the certificate against the password hash: the premise holds on MySQL only.
+        Assert.SkipWhen(MySqlFixture.IsMariaDb, "MariaDB accepts its self-signed certificate under VerifyFull through password-based certificate verification; not verified on MariaDB.");
         await Assert.ThrowsAnyAsync<Exception>(async () => await OpenAsync(Profile() with { Tls = TlsMode.VerifyFull }));
+    }
 
     [Fact(Skip = DockerGate.SkipReason, SkipUnless = nameof(DockerGate.Enabled), SkipType = typeof(DockerGate))]
     public async Task ExecuteAsync_SlowStatement_FailsAfterCommandTimeout()

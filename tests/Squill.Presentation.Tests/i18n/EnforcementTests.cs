@@ -12,6 +12,7 @@ using Squill.Presentation.Query;
 using Squill.Presentation.Sessions;
 using Squill.Presentation.Settings;
 using Squill.Sql;
+using Squill.Sql.Editing;
 using Xunit;
 
 namespace Squill.Presentation.Tests.I18n;
@@ -26,6 +27,8 @@ public sealed partial class EnforcementTests(ITestOutputHelper output)
     private static readonly (string Prefix, IReadOnlyList<string> Codes)[] DynamicKeyPrefixes =
     [
         ("issue.", [.. CoreMessageCodes.All, .. SqlMessageCodes.All]), // IssueText.Format: "issue." + code
+        ("query.readOnly.", EditableSourceReasons.All), // QueryTabViewModel.AttachEditor: "query.readOnly." + code
+        ("connections.importDBeaver.code.", Squill.Platform.Import.DBeaver.DBeaverImportCodes.All), // DBeaverImportRowViewModel: prefix + code
     ];
 
     // UiText.Get/Format/FormatPlural/Has("k") in code, {loc:Text k} in Avalonia XAML, loc:Loc.*Key="k" in WinUI XAML, Loc.SetXxxKey(el, "k") in code.

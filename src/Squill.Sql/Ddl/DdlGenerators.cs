@@ -9,6 +9,9 @@ public static class DdlGenerators
     private static readonly MySqlDdlGenerator MySql = new();
     private static readonly SqlServerDdlGenerator SqlServer = new();
     private static readonly SqliteDdlGenerator Sqlite = new();
+    private static readonly OracleDdlGenerator Oracle = new();
+    private static readonly InformixDdlGenerator Informix = new();
+    private static readonly ClickHouseDdlGenerator ClickHouse = new();
 
     /// <summary>Returns the generator for an engine.</summary>
     /// <param name="d">The database engine.</param>
@@ -19,13 +22,26 @@ public static class DdlGenerators
         DatabaseDialect.MySql => MySql,
         DatabaseDialect.SqlServer => SqlServer,
         DatabaseDialect.Sqlite => Sqlite,
+        DatabaseDialect.Oracle => Oracle,
+        DatabaseDialect.Informix => Informix,
+        DatabaseDialect.ClickHouse => ClickHouse,
         _ => throw new ArgumentOutOfRangeException(nameof(d)),
     };
 
     /// <summary>Tells whether the engine can roll back DDL statements inside a transaction.</summary>
     /// <param name="d">The database engine.</param>
-    /// <returns><see langword="false"/> for MySQL, which commits implicitly on DDL.</returns>
-    public static bool UsesTransactionalDdl(DatabaseDialect d) => d != DatabaseDialect.MySql;
+    /// <returns><see langword="false"/> for MySQL and Oracle, which commit implicitly on DDL, and for ClickHouse, which has no transactions.</returns>
+    public static bool UsesTransactionalDdl(DatabaseDialect d) => d is not (DatabaseDialect.MySql or DatabaseDialect.Oracle or DatabaseDialect.ClickHouse);
+
+    /// <summary>Tells whether the engine has transactions at all.</summary>
+    /// <param name="d">The database engine.</param>
+    /// <returns><see langword="false"/> for ClickHouse only.</returns>
+    public static bool SupportsTransactions(DatabaseDialect d) => d != DatabaseDialect.ClickHouse;
+
+    /// <summary>Tells whether the table designer and the <c>CREATE TABLE</c> script work for the engine.</summary>
+    /// <param name="d">The database engine.</param>
+    /// <returns><see langword="false"/> for Informix, whose generator only drops tables so far, and for read-only ClickHouse.</returns>
+    public static bool CanDesign(DatabaseDialect d) => d is not (DatabaseDialect.Informix or DatabaseDialect.ClickHouse);
 
     /// <summary>Joins statements into one script for display and copy.</summary>
     /// <param name="statements">The statements, without trailing semicolons.</param>

@@ -180,6 +180,20 @@ public sealed class WorkspaceDropTablesTests : IDisposable
     }
 
     [Fact]
+    public async Task Schema_refresh_failing_after_the_drop_is_not_reported_as_a_failed_drop()
+    {
+        var (workspace, provider) = await StartAsync(DatabaseDialect.PostgreSql, ConnectionEnvironment.None, T("a"), T("b"));
+        provider.SchemaFails = true;
+
+        await workspace.DropTablesCommand.ExecuteAsync(workspace.ActiveSession!.Schema.Tables.Where(t => t.Name == "a").ToList());
+
+        var error = Assert.Single(_dialogs.Errors);
+        Assert.NotEqual(UiText.Get("workspace.dropFailed"), error.Title);
+        Assert.Equal(["b"], workspace.ActiveSession!.Schema.Tables.Select(t => t.Name));
+        workspace.Dispose();
+    }
+
+    [Fact]
     public async Task MySql_stops_at_the_first_failure_and_tells_what_was_dropped()
     {
         var (workspace, provider) = await StartAsync(DatabaseDialect.MySql, ConnectionEnvironment.None, T("a"), T("b"), T("c"));
@@ -230,11 +244,27 @@ public sealed class WorkspaceDropTablesTests : IDisposable
         workspace.Dispose();
     }
 
+    [Fact]
+    public async Task A_read_only_engine_refuses_the_drop_before_any_question_or_statement()
+    {
+        var (workspace, provider) = await StartAsync(DatabaseDialect.ClickHouse, ConnectionEnvironment.Production, T("a"), T("b"));
+        provider.Executed.Clear();
+
+        await workspace.DropTablesCommand.ExecuteAsync(workspace.ActiveSession!.Schema.Tables.ToList());
+
+        Assert.Empty(provider.Executed);
+        Assert.Equal(ReadOnlyEngine.Reason(DatabaseDialect.ClickHouse), Assert.Single(_dialogs.Errors).Message);
+        Assert.Empty(_dialogs.ProductionRequests);
+        Assert.Empty(_dialogs.Confirms);
+        workspace.Dispose();
+    }
+
     private sealed class Provider(DatabaseDialect dialect) : IDatabaseProvider
     {
         public DatabaseDialect Dialect => dialect;
         public SchemaSnapshot Schema { get; set; } = SchemaSnapshot.Empty;
         public Func<string, bool>? FailWhen { get; set; }
+        public bool SchemaFails { get; set; }
         public List<string> Executed { get; } = [];
 
         public ValueTask<IDatabaseConnection> OpenAsync(ConnectionProfile profile, string? password, CancellationToken cancellationToken) =>
@@ -255,7 +285,7 @@ public sealed class WorkspaceDropTablesTests : IDisposable
 
         public ValueTask<TransactionProbeResult> ProbeAsync(CancellationToken cancellationToken) => ValueTask.FromResult(TransactionProbeResult.Unknown);
         public ValueTask<IReadOnlyList<string>> ListDatabasesAsync(CancellationToken cancellationToken) => ValueTask.FromResult<IReadOnlyList<string>>([]);
-        public ValueTask<SchemaSnapshot> ReadSchemaAsync(CancellationToken cancellationToken) => ValueTask.FromResult(owner.Schema);
+        public ValueTask<SchemaSnapshot> ReadSchemaAsync(CancellationToken cancellationToken) => owner.SchemaFails && owner.Executed.Count > 0 ? throw new InvalidOperationException("no such table") : ValueTask.FromResult(owner.Schema);
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 

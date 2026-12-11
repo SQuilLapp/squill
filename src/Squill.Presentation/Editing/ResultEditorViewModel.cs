@@ -94,6 +94,19 @@ public sealed partial class ResultEditorViewModel : ViewModelBase
         return null;
     }
 
+    /// <summary>Records an already parsed value, such as the bytes of a file, in a cell.</summary>
+    /// <param name="row">Grid row index.</param>
+    /// <param name="column">Result column index.</param>
+    /// <param name="value">The value, of the CLR type of the column.</param>
+    /// <returns>The reason the edit was refused, or <see langword="null"/> when it was recorded.</returns>
+    internal string? TrySetValue(long row, int column, object? value)
+    {
+        if (CheckCell(row, column) is { } refusal)
+            return refusal;
+        Grid.SetCell(row, column, value);
+        return null;
+    }
+
     /// <summary>Records already parsed values for several cells with a single grid change.</summary>
     /// <param name="cells">The cells and their parsed values, in order.</param>
     /// <returns>The index and reason of the first cell refused (the cells before it are recorded), or <see langword="null"/> when all were.</returns>
@@ -199,6 +212,11 @@ public sealed partial class ResultEditorViewModel : ViewModelBase
     {
         if (!CanCommit())
             return;
+        if (ReadOnlyEngine.Reason(_dialect) is { } readOnly)
+        {
+            await _dialogs.ShowErrorAsync(UiText.Get("results.commitBlocked.title"), readOnly);
+            return;
+        }
 
         if (_isConnectionBusy())
         {

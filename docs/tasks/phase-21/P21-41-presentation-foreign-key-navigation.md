@@ -1,6 +1,6 @@
 # P21-41 - Presentation: follow a foreign key from a grid cell, and back to the referencing rows
 
-Status: todo
+Status: done
 Depends on: none
 
 ## Goal
@@ -18,7 +18,7 @@ Exists today: `SchemaSnapshot` with foreign keys (`ForeignKeyInfo`, composite ke
 - Heads (P21-42), an inline references panel under the grid.
 
 ## Tasks
-- [ ] Tests on the SQLite scenario: single and composite FK, NULL key disabled, unknown source disabled, referencing list content, generated SQL per dialect.
+- [x] Tests on the SQLite scenario: single and composite FK, NULL key disabled, unknown source disabled, referencing list content, generated SQL per dialect.
 
 ## Acceptance criteria
 - Recipe 2 common acceptance.
@@ -29,5 +29,16 @@ Exists today: `SchemaSnapshot` with foreign keys (`ForeignKeyInfo`, composite ke
 ## Open points (defaults)
 - Open in a new tab (default) rather than replacing the current result.
 
+## Done notes
+- `EditableSourceAnalyzer.MapSource` (new, no key required) feeds `ResultViewModel.SetSource`; `ForeignKeysAt`, `ReferencingTables`, `OpenReferencedRowCommand`, `OpenReferencingRowsCommand` and `FollowRequested` live in `ResultViewModel.ForeignKeys.cs`. The workspace opens a tab and runs it with `QueryTabViewModel.PresetValues` (no parameter prompt, session values untouched).
+- Table names are schema-qualified whenever the table has a schema (as `SqlSnippets.SelectTop`), so SQLite gives `"main"."parent"`.
+- Tests: `QueryTabForeignKeyTests`. Heads untouched (P21-42), so nothing to drive.
+
 ## Suggested commit message
 Follow foreign keys from a grid cell to the referenced and referencing rows
+
+## Outcome (bug fix after manual test on PostgreSQL)
+- Symptom: "Aller à la ligne référencée" opened `... WHERE "id" = :p1` and PostgreSQL answered `42601 syntax error at or near ":"`.
+- Root cause: `ResultViewModel.Build` always wrote `:pN`, but only the Oracle, Informix and SQLite tokenizers read `:name` as a parameter. The PostgreSQL, MySQL and SQL Server tokenizers only know `@name`, so `ParameterScanner` found no parameter, `PresetValues` was never consulted and the text went to the server verbatim. SQLite-only tests hid it.
+- Fix: the generated text uses `@pN` (`:pN` for Oracle and Informix), a sigil the dialect's tokenizer binds. Shared code only; both heads unchanged (P21-42 needs no change).
+- Tests: `FollowedKeys_ExecuteWithBoundParameters_ForEveryDialect` (all six dialects, referenced and referencing commands) runs the real tab path over a recording connection and asserts the executed text has `@p1` (no `:p1`) and one bound `QueryParameter("p1", "1")`. It failed for PostgreSQL, MySQL and SQL Server before the fix. Not driven on a real PostgreSQL container or the published exe.
