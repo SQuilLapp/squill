@@ -187,6 +187,18 @@ public sealed class SchemaDumpWriterTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task WriteAsync_MySql_StripsTheDumpedDatabaseFromViewBodies()
+    {
+        var body = "select `squill`.`sd_parent`.`id` AS `id`, `other`.`t`.`x` from `squill`.`sd_parent` where `squill`.`sd_parent`.`name` = 'squill.x'";
+        var schema = new SchemaSnapshot("squill", [new TableInfo("squill", "v", TableKind.View, [], [], [], Definition: body)]);
+        var writer = new StringWriter();
+
+        await SchemaDumpWriter.WriteAsync(writer, new SchemaOnlyConnection(), DatabaseDialect.MySql, schema, new DumpOptions(), null, Ct);
+
+        Assert.Contains("select `sd_parent`.`id` AS `id`, `other`.`t`.`x` from `sd_parent` where `sd_parent`.`name` = 'squill.x'", writer.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task WriteAsync_PostgreSql_StillQualifiesWithTheSchema()
     {
         var schema = new SchemaSnapshot("public", [Table("a", "fk_a", "b"), Table("b", "fk_b", "a")]);

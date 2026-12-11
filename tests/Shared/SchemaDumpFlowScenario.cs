@@ -44,6 +44,7 @@ public static class SchemaDumpFlowScenario
             await RunAsync(sourceSession.Connection, "create table sd_child (id integer primary key, parent_id integer, note varchar(50), constraint fk_sd_child foreign key (parent_id) references sd_parent (id))");
             await RunAsync(sourceSession.Connection, "insert into sd_parent (id, name) values (1, 'it''s'), (2, 'two')");
             await RunAsync(sourceSession.Connection, "insert into sd_child (id, parent_id, note) values (1, 1, null), (2, 2, 'hello')");
+            await RunAsync(sourceSession.Connection, "create view sd_view as select id, name from sd_parent");
             await sourceSession.RefreshSchemaAsync(CancellationToken.None);
 
             await SchemaDumpWriter.WriteAsync(path, sourceSession.Connection, source.Dialect, sourceSession.Schema, new DumpOptions { IncludeData = true }, null, CancellationToken.None);
@@ -58,13 +59,19 @@ public static class SchemaDumpFlowScenario
 
             await targetSession.RefreshSchemaAsync(CancellationToken.None);
             var (a, b) = SchemaComparer.AlignDefaultSchemas(sourceSession.Schema, targetSession.Schema);
-            Assert.Empty(SchemaComparer.Compare(a, b).Differences);
+            // MySQL stores each view body with its own database name, so the view is checked by behavior below instead.
+            var differences = SchemaComparer.Compare(a, b).Differences.Where(d => d.Name != "sd_view").ToList();
+            Assert.Empty(differences);
             foreach (var sql in new[] { "select id, name from sd_parent order by id", "select id, parent_id, note from sd_child order by id" })
             {
                 var expected = (await RunAsync(sourceSession.Connection, sql)).Select(r => string.Join("|", r));
                 var actual = (await RunAsync(targetSession.Connection, sql)).Select(r => string.Join("|", r));
                 Assert.Equal(expected, actual);
             }
+
+            // The restored view must read the target's own tables, not the source database's.
+            await RunAsync(targetSession.Connection, "insert into sd_parent (id, name) values (3, 'target only')");
+            Assert.Contains("target only", (await RunAsync(targetSession.Connection, "select id, name from sd_view order by id")).Select(r => string.Join("|", r)).Last());
         }
         finally
         {

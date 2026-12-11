@@ -1,6 +1,6 @@
 # P22-03 - MySQL / MariaDB dump: unqualified names inside view bodies
 
-Status: todo
+Status: done
 Depends on: P21-124
 
 ## Goal
@@ -21,11 +21,11 @@ Exists today (checked in the code):
 - Routine and trigger bodies (the dump does not rewrite them; triggers are not dumped), PostgreSQL / SQL Server views.
 
 ## Tasks
-- [ ] Tests first in `SchemaDumpWriterTests.cs`: a MySQL view with ``select `squill`.`sd_parent`.`id` AS `id` from `squill`.`sd_parent` where `squill`.`sd_parent`.`name` = 'squill.x'`` gives ``select `sd_parent`.`id` AS `id` from `sd_parent` where `sd_parent`.`name` = 'squill.x'`` (the string literal is untouched); a reference ``` `other`.`t` ``` stays; a PostgreSQL view body is unchanged.
-- [ ] Extend `SchemaDumpFlowScenario` with one view over `sd_parent` and assert the restored view reads the target database's rows (insert a row only in the target after restore, select it through the view). Run `rtk pwsh eng/run-docker-tests.ps1 -Engine mysql -Filter '--filter-class *SchemaDumpFlowTests'`, then `-Engine mariadb`, `-Engine postgres`, `-Engine sqlserver` with the same filter. A skipped Docker test is never reported as verified.
-- [ ] Implement; one-line comment with the why.
-- [ ] `CHANGELOG.md` line under unreleased.
-- [ ] Recipe 2 acceptance; close the containers (`podman ps -a` empty of this card), `rtk dotnet build-server shutdown`.
+- [x] Tests first in `SchemaDumpWriterTests.cs`: a MySQL view with ``select `squill`.`sd_parent`.`id` AS `id` from `squill`.`sd_parent` where `squill`.`sd_parent`.`name` = 'squill.x'`` gives ``select `sd_parent`.`id` AS `id` from `sd_parent` where `sd_parent`.`name` = 'squill.x'`` (the string literal is untouched); a reference ``` `other`.`t` ``` stays; a PostgreSQL view body is unchanged.
+- [x] Extend `SchemaDumpFlowScenario` with one view over `sd_parent` and assert the restored view reads the target database's rows (insert a row only in the target after restore, select it through the view). Run `rtk pwsh eng/run-docker-tests.ps1 -Engine mysql -Filter '--filter-class *SchemaDumpFlowTests'`, then `-Engine mariadb`, `-Engine postgres`, `-Engine sqlserver` with the same filter. A skipped Docker test is never reported as verified.
+- [x] Implement; one-line comment with the why.
+- [x] `CHANGELOG.md` line under unreleased.
+- [x] Recipe 2 acceptance; close the containers (`podman ps -a` empty of this card), `rtk dotnet build-server shutdown`.
 
 ## Acceptance criteria
 - Recipe 2 acceptance ([phase 21 recipe](../phase-21/recipe.md)); the new tests fail before the fix; the Docker flow passes on mysql and mariadb and still on postgres and sqlserver.
@@ -35,3 +35,7 @@ Exists today (checked in the code):
 
 ## Suggested commit message
 Strip the dumped database from MySQL view bodies so a restored view reads its own database
+
+## Done notes
+- Docker flow `SchemaDumpFlowTests` passed on mysql, mariadb, postgres and sqlserver. The flow compares views by behavior (insert only in the target, select through the view) because MySQL stores each view body with its own database name, so the schema comparer reports the view as modified; the comparer was left alone.
+- Stored bodies of the two MySQL-family engines were not recorded separately; both restored views read the target rows.

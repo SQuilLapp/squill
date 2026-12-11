@@ -8,6 +8,7 @@
 
 ### Fixed
 
+- A MySQL / MariaDB schema dump no longer qualifies view bodies with the source database, so a restored view reads the tables of the database it was restored into.
 - Saving a connection on a fresh install no longer crashes (deleting a secret when the secrets folder did not exist yet threw an unhandled error).
 
 ### Added

@@ -6,6 +6,7 @@ using Squill.Presentation.Explorer;
 using Squill.Sql;
 using Squill.Sql.Data;
 using Squill.Sql.Ddl;
+using Squill.Sql.Lexing;
 
 namespace Squill.Presentation.Dump;
 
@@ -158,7 +159,7 @@ public static class SchemaDumpWriter
         if (views.Count > 0)
             await Put(output, "\n-- Views are written in name order; dependencies between views are not sorted.\n", ct).ConfigureAwait(false);
         foreach (var v in views)
-            await WriteDefinitionAsync(output, DefinitionScript.View(dialect, v with { Schema = Bare(v.Schema, bare) }), $"view {v.Name}", ct).ConfigureAwait(false);
+            await WriteDefinitionAsync(output, DefinitionScript.View(dialect, v with { Schema = Bare(v.Schema, bare), Definition = StripQualifier(v.Definition, bare) }), $"view {v.Name}", ct).ConfigureAwait(false);
 
         if (options.IncludeRoutines)
             foreach (var r in schema.Routines.OrderBy(r => r.Schema, StringComparer.OrdinalIgnoreCase).ThenBy(r => r.Name, StringComparer.OrdinalIgnoreCase))
@@ -166,6 +167,34 @@ public static class SchemaDumpWriter
     }
 
     private static string? Bare(string? schema, string? bare) => bare is not null && string.Equals(schema, bare, StringComparison.OrdinalIgnoreCase) ? null : schema;
+
+    // MySQL stores view bodies with every reference qualified by the source database; drop it so the restored view reads its own database.
+    private static string? StripQualifier(string? body, string? bare)
+    {
+        if (body is null || bare is null)
+            return body;
+        var tokens = SqlTokenizers.For(DatabaseDialect.MySql).Tokenize(body);
+        var sb = new StringBuilder(body.Length);
+        for (var i = 0; i < tokens.Count; i++)
+        {
+            var t = tokens[i];
+            var name = t.Kind switch
+            {
+                TokenKind.Identifier => t.Text(body),
+                TokenKind.QuotedIdentifier => t.Text(body).Trim('`'),
+                _ => null,
+            };
+            if (name is not null && string.Equals(name, bare, StringComparison.OrdinalIgnoreCase)
+                && i + 1 < tokens.Count && tokens[i + 1].Kind == TokenKind.Punctuation && tokens[i + 1].Text(body) == ".")
+            {
+                i++;
+                continue;
+            }
+            sb.Append(body, t.Start, t.Length);
+        }
+
+        return sb.ToString();
+    }
 
     private static TableDesign BareDesign(TableDesign d, string? bare) => bare is null ? d : d with
     {
