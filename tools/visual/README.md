@@ -77,7 +77,20 @@ Close the app window, or `Stop-Process -Name Squill.App.Avalonia` / `Squill.App.
 | `Wait -Name text [-TimeoutSeconds 10] [-Gone]` | polls until the element exists (or is gone); a name that also exists elsewhere (the title-bar search box has the palette input's name) never goes |
 | `Hover -Name text` or `-X -Y` | moves the pointer without clicking |
 | `Focus-Dialog` | brings a secondary window of the process to the front and makes it the target of the next actions (its tree is not in the main window tree); it is remembered in `$env:TEMP/squill-drive-target.txt` until that window closes |
-| `SelfTest` | opens a throwaway WinForms window, types into it, asserts the text, closes it: prints `selftest ok` |
+| `SelfTest` | opens a throwaway WinForms window, types into it, asserts the text, clicks with `Ctrl+Shift` and checks no modifier is left down (also after a forced error): prints `selftest ok` |
+
+`-Modifiers Ctrl|Shift|Alt` (combinable, `Ctrl+Shift`) holds those keys around a mouse click (`-Mode Mouse|DoubleClick|RightClick`, or `-X -Y`); they are always released, even on error. Ctrl+click two rows of the explorer:
+
+```powershell
+pwsh tools/visual/Drive-Window.ps1 -Action Click -Process Squill.App.WinUI -Name clients -Mode Mouse -Modifiers Ctrl
+```
+
+`-Picker` makes the native file picker (separate `PickerHost` process whose owner window belongs to `-Process`; open or save dialog) the target of `Dump`, `Click`, `Type` and `Key`; exit 1 if none shows up within `-TimeoutSeconds`. Choose a file by typing its path into the file name box:
+
+```powershell
+pwsh tools/visual/Drive-Window.ps1 -Action Type -Process Squill.App.WinUI -Picker -Text 'C:\temp\q.sql'
+pwsh tools/visual/Drive-Window.ps1 -Action Key  -Process Squill.App.WinUI -Picker -Keys Enter
+```
 
 Exit codes: 0 ok, 1 window missing, 2 cannot get focus, 4 element missing (the nearest names are printed), 5 timeout, 6 bad arguments or self-test failure.
 

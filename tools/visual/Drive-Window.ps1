@@ -1,5 +1,6 @@
 #requires -Version 7
 <# Drives the main window of a process (or one of its dialogs) with UI Automation, the mouse and the keyboard. Windows only.
+   -Picker targets the native file picker (PickerHost) owned by -Process; -Modifiers (Ctrl, Shift, Alt, e.g. Ctrl+Shift) is held around a mouse click.
    Actions: Dump, Click, Key, Type, Wait, Hover, Focus-Dialog, SelfTest. Exit codes: 0 ok, 1 window missing, 2 cannot get focus,
    4 element missing, 5 timeout, 6 bad arguments / self-test failure. See tools/visual/README.md. #>
 param(
@@ -16,7 +17,9 @@ param(
     [int]$TimeoutSeconds = 10,
     [switch]$Gone,
     [int]$X = -1,
-    [int]$Y = -1)
+    [int]$Y = -1,
+    [switch]$Picker,
+    [string]$Modifiers)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
@@ -49,7 +52,15 @@ public static class SqDrv {
     [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out RECT r);
     [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref POINT p);
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr l);
-    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
+    [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr h, uint cmd);
+    [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int vk);
+    /// <summary>True when the window, or an owner up its chain, belongs to the process.</summary>
+    public static bool OwnedBy(IntPtr h, uint pid) {
+        for (int i = 0; h != IntPtr.Zero && i < 16; i++, h = GetWindow(h, 4)) { uint p; GetWindowThreadProcessId(h, out p); if (p == pid) return true; }
+        return false;
+    }
+    /// <summary>Presses (up = false) or releases one virtual key.</summary>
+    public static void KeyState(ushort vk, bool up) { SendInput(1, new INPUT[] { Key(vk, 0, up ? 2u : 0u) }, Marshal.SizeOf(typeof(INPUT))); }
     /// <summary>Visible top-level windows of a process (owned or not).</summary>
     public static List<IntPtr> TopLevel(uint pid) {
         var r = new List<IntPtr>();
@@ -88,6 +99,17 @@ function Get-MainProcess {
 # The target window: the dialog chosen by Focus-Dialog while it still exists, else the main window.
 function Get-Target {
     $p = Get-MainProcess
+    if ($Picker) {
+        $end = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+        while ($true) {
+            foreach ($ph in Get-Process -Name PickerHost -ErrorAction SilentlyContinue) {
+                $w = [SqDrv]::TopLevel([uint32]$ph.Id) | Where-Object { [SqDrv]::OwnedBy([SqDrv]::GetWindow($_, 4), [uint32]$p.Id) } | Select-Object -First 1
+                if ($w) { return $w }
+            }
+            if ([DateTime]::UtcNow -gt $end) { Stop-Driver 1 "no PickerHost window owned by '$Process'" }
+            Start-Sleep -Milliseconds 250
+        }
+    }
     if (Test-Path $targetFile) {
         $h = [IntPtr][long](Get-Content $targetFile -Raw).Trim()
         $pid2 = [uint32]0; [void][SqDrv]::GetWindowThreadProcessId($h, [ref]$pid2)
@@ -148,12 +170,26 @@ function ConvertTo-Px([double]$v) { if ([double]::IsFinite($v)) { [int]$v } else
 
 function Get-Center($e) { $r = $e.Current.BoundingRectangle; [int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2) }
 
+# Holds the modifier keys (Ctrl, Shift, Alt joined by +) while the script block runs; always released, even on error.
+function Invoke-WithModifiers([string]$Mods, [scriptblock]$Body) {
+    $keys = @(if ($Mods) { $Mods -split '\+' | ForEach-Object { if ($_ -notin 'Ctrl', 'Control', 'Shift', 'Alt') { Stop-Driver 6 "unknown modifier '$_'" }; ConvertTo-VirtualKey $_ } })
+    $held = @()
+    try {
+        foreach ($k in $keys) { [SqDrv]::KeyState([uint16]$k, $false); $held += $k }
+        & $Body
+    } finally {
+        foreach ($k in $held) { [SqDrv]::KeyState([uint16]$k, $true) }
+    }
+}
+
 function Send-Mouse([int]$sx, [int]$sy, [string]$How) {
     Confirm-Foreground (Get-Target)
     [void][SqDrv]::SetCursorPos($sx, $sy); Start-Sleep -Milliseconds 80
     $down, $up = if ($How -eq 'RightClick') { 0x8, 0x10 } else { 0x2, 0x4 }
     $n = if ($How -eq 'DoubleClick') { 2 } else { 1 }
-    foreach ($i in 1..$n) { [SqDrv]::mouse_event($down, 0, 0, 0, [IntPtr]::Zero); [SqDrv]::mouse_event($up, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 60 }
+    Invoke-WithModifiers $Modifiers {
+        foreach ($i in 1..$n) { [SqDrv]::mouse_event($down, 0, 0, 0, [IntPtr]::Zero); [SqDrv]::mouse_event($up, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 60 }
+    }
 }
 
 # Client logical px (-X -Y) to screen px.
@@ -270,6 +306,14 @@ switch ($Action) {
                 (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)))
             $value = $edit.GetCurrentPropertyValue([System.Windows.Automation.ValuePattern]::ValueProperty)
             if ($value -ne $stamp) { Write-Output "error: selftest: edit control holds '$value'"; exit 6 }
+            # Modifier keys must be released after a click, and after an error inside the held block.
+            $down = { param($v) ([SqDrv]::GetAsyncKeyState($v) -band 0x8000) -ne 0 }
+            $sx, $sy = Get-ClientPoint 100 50
+            $Modifiers = 'Ctrl+Shift'
+            Send-Mouse $sx $sy 'Mouse'
+            try { Invoke-WithModifiers 'Ctrl+Shift+Alt' { throw 'forced' } } catch { }
+            Start-Sleep -Milliseconds 100
+            foreach ($v in 0x11, 0x10, 0x12) { if (& $down $v) { Write-Output "error: selftest: modifier $v left down"; exit 6 } }
             Write-Output 'selftest ok'
         } finally {
             if (-not $started.HasExited) { $started | Stop-Process -Force }

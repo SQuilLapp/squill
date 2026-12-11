@@ -1,6 +1,6 @@
 # P22-21 - Tooling: file picker windows and modifier clicks in Drive-Window.ps1
 
-Status: todo
+Status: done
 Depends on: none
 
 ## Goal
@@ -20,10 +20,10 @@ Exists today (checked in the code):
 - Driving any checklist (P22-22, P22-23), names for unnamed controls (a separate wish).
 
 ## Tasks
-- [ ] Implement both; update `tools/visual/README.md` (examples for `-Picker` and `-Modifiers`).
-- [ ] Prove: publish the WinUI head, open `Open script...` (File menu), choose a `.sql` file with `-Picker` `Type` + `Key Enter`, the script tab opens; Ctrl+click two tables in the WinUI explorer with `-Modifiers Ctrl`, the menu shows `Supprimer 2 tables` (French) - cancel, nothing dropped. Captures read; not committed.
-- [ ] `-Action SelfTest` green.
-- [ ] Close the app; no product code, so no build of the solution is needed beyond the publish used for the proof.
+- [x] Implement both; update `tools/visual/README.md` (examples for `-Picker` and `-Modifiers`).
+- [x] Prove: publish the WinUI head, open `Open script...` (File menu), choose a `.sql` file with `-Picker` `Type` + `Key Enter`, the script tab opens; Ctrl+click two tables in the WinUI explorer with `-Modifiers Ctrl`, the menu shows `Supprimer 2 tables` (French) - cancel, nothing dropped. Captures read; not committed.
+- [x] `-Action SelfTest` green.
+- [x] Close the app; no product code, so no build of the solution is needed beyond the publish used for the proof.
 
 ## Acceptance criteria
 - Both proofs recorded in the Done notes with the commands used; `SelfTest` exit 0; modifier keys never left down (checked after a forced error in the click).
@@ -33,3 +33,8 @@ Exists today (checked in the code):
 
 ## Suggested commit message
 Drive file picker windows and modifier clicks with Drive-Window.ps1
+
+## Done notes
+- `Drive-Window.ps1`: `-Picker` (PickerHost window whose owner chain reaches `-Process`, polled for `-TimeoutSeconds`, exit 1 otherwise) and `-Modifiers` (held with `SendInput` around the mouse click, released in a `finally`); README updated. `SelfTest` now also clicks with `Ctrl+Shift` and, after a forced error inside the held block, checks with `GetAsyncKeyState` that Ctrl, Shift and Alt are up: `selftest ok`, exit 0.
+- Proof on the published WinUI head (`dotnet publish src/Squill.App.WinUI -c Release -r win-x64`, `SQUILL_LANGUAGE=fr`, profile of `New-VisualProfile.ps1`): connected `pg-prod-eu`; File menu, `Hover` then `Click -Name "Ouvrir un script..." -ControlType MenuItem -Mode Mouse` (the Open script command needs a connection; `Invoke` on the menu item threw "Erreur non reconnue" and a mouse click without a prior `Hover` did nothing); `Dump -Picker` listed the `Ouvrir` dialog; `Type -Picker -Text <path>\q.sql` + `Key -Picker -Keys Enter`: the `q.sql` tab opened. `Click -Name clients -Mode Mouse`, `Click -Name commandes -Mode Mouse -Modifiers Ctrl`, `Click -Name commandes -Mode RightClick`: the menu shows `Supprimer 2 tables`; Esc, app killed, nothing dropped; no modifier key left down.
+- Found, not fixed (product bug, out of scope): resizing the WinUI window (`Capture-Window.ps1 -Width/-Height`) while the File menu is open crashes the app: `MainWindow.SyncMenuItems` via `UpdateTitleLayout` throws "Element is already the child of another element" (`crash.log`). Worth a bug card.
