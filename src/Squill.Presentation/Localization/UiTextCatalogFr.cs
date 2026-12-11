@@ -1320,7 +1320,7 @@ internal static class UiTextCatalogFr
         ("compare.verdict.different", "DIFFÉRENT"),
         ("compare.verdict.onlySource", "SOURCE SEULEMENT"),
         ("compare.verdict.onlyTarget", "CIBLE SEULEMENT"),
-        ("compare.pair.unsupported", "Seule une source SQLite peut être comparée à une cible PostgreSQL ; les autres moteurs doivent être identiques."),
+        ("compare.pair.unsupported", "Seule une source SQLite ou MySQL peut être comparée à une cible PostgreSQL ; les autres moteurs doivent être identiques."),
         ("compare.review.title", "Revoir la correspondance des types"),
         ("compare.review.hint", "Ces colonnes correspondent approximativement à PostgreSQL. Acceptez le type proposé ou choisissez-en un autre ; Comparer à nouveau continue quand chaque ligne est traitée."),
         ("compare.review.accept", "Accepter"),

@@ -1,6 +1,6 @@
 # P22-14 - Presentation: offer the MySQL to PostgreSQL pair in schema compare, proof and docs
 
-Status: todo
+Status: done
 Depends on: P22-13
 
 ## Goal
@@ -22,11 +22,11 @@ Exists today (checked in the code):
 - Head code (none needed; if a drive shows a head problem, record it and card it as `P22-24` onwards), other pairs.
 
 ## Tasks
-- [ ] Tests first in `SchemaCompareCrossEngineTests.cs`: a MySQL source offers PostgreSQL targets, the review lists the MySQL losses, an override changes the generated script, the script is built through the MySQL pair; a PostgreSQL source with a MySQL target is still refused.
-- [ ] Implement.
-- [ ] Docker-gated proof in `tests/Squill.Data.Postgres.Tests/CrossEngineMigrationTests.cs`: a MySQL source snapshot built in code (as the SQLite one, from the `all_types` shapes plus two tables with a foreign key, an `enum` accepted as text, a duplicated index name), apply the script to the PostgreSQL container, compare again: no difference. Run `rtk pwsh eng/run-docker-tests.ps1 -Engine postgres -Filter '--filter-class *CrossEngineMigrationTests'` (this also runs the two SQLite tests for the first time: record their result). A skipped Docker test is never reported as verified.
-- [ ] Docs: README compare line, `CHANGELOG.md` line, ADR 0015 note, `docs/ideas.md` (second pair built, PostgreSQL to SQLite still open), and the phase 21 "Not built" line of the task index.
-- [ ] Recipe 2 acceptance; close the container, `rtk dotnet build-server shutdown`.
+- [x] Tests first in `SchemaCompareCrossEngineTests.cs`: a MySQL source offers PostgreSQL targets, the review lists the MySQL losses, an override changes the generated script, the script is built through the MySQL pair; a PostgreSQL source with a MySQL target is still refused.
+- [x] Implement.
+- [x] Docker-gated proof in `tests/Squill.Data.Postgres.Tests/CrossEngineMigrationTests.cs`: a MySQL source snapshot built in code (as the SQLite one, from the `all_types` shapes plus two tables with a foreign key, an `enum` accepted as text, a duplicated index name), apply the script to the PostgreSQL container, compare again: no difference. Run `rtk pwsh eng/run-docker-tests.ps1 -Engine postgres -Filter '--filter-class *CrossEngineMigrationTests'` (this also runs the two SQLite tests for the first time: record their result). A skipped Docker test is never reported as verified.
+- [x] Docs: README compare line, `CHANGELOG.md` line, ADR 0015 note, `docs/ideas.md` (second pair built, PostgreSQL to SQLite still open), and the phase 21 "Not built" line of the task index.
+- [x] Recipe 2 acceptance; close the container, `rtk dotnet build-server shutdown`.
 
 ## Acceptance criteria
 - Recipe 2 acceptance ([phase 21 recipe](../phase-21/recipe.md)); the Docker proof passes for real.
@@ -36,3 +36,9 @@ Exists today (checked in the code):
 
 ## Suggested commit message
 Offer the MySQL to PostgreSQL pair in the cross-engine schema compare
+
+## Done notes
+- Docker proof run on Podman (`eng/run-docker-tests.ps1 -Engine postgres -Filter '--filter-class *CrossEngineMigrationTests'`): 3 passed, 0 skipped (the two SQLite tests pass for the first time, plus the new `MySqlAppliedScript_LeavesNoDifference`).
+- Not verified against a live MySQL read: the MySQL snapshot is built in code.
+- `MySqlSchemaReader` does not put the `on update` EXTRA text into DefaultExpression, so the ON UPDATE rewrite is only tested with a synthetic default.
+- Overrides are applied as the source type that maps back exactly; for MySQL `uuid` is not round-trippable (char(36) reads back as text), so the presentation test overrides to `jsonb`.

@@ -572,7 +572,7 @@ Depends on: <card ids, ranges allowed>
 | [P22-11](phase-22/P22-11-avalonia-dbeaver-import.md) | Avalonia: import connections from DBeaver, docs | P22-09, P22-10 | done |
 | [P22-12](phase-22/P22-12-core-mysql-type-mapper-and-pairs.md) | Core: MySQL type mapper and a pair table for the cross-engine compare | P21-72 | done |
 | [P22-13](phase-22/P22-13-sql-mysql-to-postgres-migration-script.md) | Sql: PostgreSQL migration script from a MySQL comparison | P22-12 | done |
-| [P22-14](phase-22/P22-14-presentation-mysql-to-postgres-compare.md) | Presentation: offer the MySQL to PostgreSQL pair in schema compare, proof and docs | P22-13 | todo |
+| [P22-14](phase-22/P22-14-presentation-mysql-to-postgres-compare.md) | Presentation: offer the MySQL to PostgreSQL pair in schema compare, proof and docs | P22-13 | done |
 | [P22-15](phase-22/P22-15-clickhouse-connection.md) | Data.ClickHouse: connection, execute and stream (read-mostly) | P21-13 | todo |
 | [P22-16](phase-22/P22-16-clickhouse-schema-reading.md) | Data.ClickHouse: schema reading | P22-15 | todo |
 | [P22-17](phase-22/P22-17-clickhouse-registration-and-read-only-gates.md) | ClickHouse: dialect, provider registration and the read-only gates | P22-16 | todo |
@@ -734,7 +734,7 @@ Goal: close the gaps found in the comparison, each card scoped to what is really
   6. **AI assistant last** (owner: "assistant IA en dernier"): P21-92 -> P21-93 -> P21-94 (also after P21-30) -> P21-95 -> P21-96, after every other card the owner picks. Bug cards and split cards found by any P21 card are numbered `P21-97` onwards but scheduled before the AI cards.
 - Decision cards that can rewrite later cards: P21-10 (Informix driver: if the verdict is the bridge or an own ODBC layer, P21-11 is rewritten first), P21-15 (drivers without rebuilding: an ADR only; adding a DLL at runtime is impossible in process under Native AOT), P21-13 and P21-14 (reports only).
 - Riskiest cards: P21-03 (two threads in the Oracle bridge), P21-10 (IBM driver under Native AOT, licence, native `clidriver`), P21-22 / P21-26 (a wrong resolution edits a script silently: skip rather than guess), P21-43 (ordering and collations in the merge), P21-49 (external tools, password only through the environment), P21-51 (large GeoJSON values, lazy nodes), P21-78 ... P21-80 (every hard-coded key moved), P21-82 / P21-83 (runtime brush mutation), P21-86 / P21-88 (first run ever on Linux and macOS), P21-93 (the preview must be exactly what is sent).
-- Not built (stays out even after phase 21): adding drivers at runtime in process, NoSQL in the SQL query tab, map tiles from online servers (privacy), Git push / branches, data compare across dialects or several tables in one run, cross-engine pairs other than SQLite to PostgreSQL, Vault over HTTP (an external command covers it), user-defined copy extractors, AI that runs statements on its own.
+- Not built (stays out even after phase 21): adding drivers at runtime in process, NoSQL in the SQL query tab, map tiles from online servers (privacy), Git push / branches, data compare across dialects or several tables in one run, cross-engine pairs other than SQLite or MySQL to PostgreSQL (the MySQL pair was added by P22-12 ... P22-14), Vault over HTTP (an external command covers it), user-defined copy extractors, AI that runs statements on its own.
 
 ### Phase 22 - Bug fixes, owner ideas and the next engines
 

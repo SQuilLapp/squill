@@ -7,7 +7,7 @@ using Squill.Sql.Migration;
 
 namespace Squill.Presentation.Compare;
 
-/// <summary>One column of the SQLite source whose PostgreSQL mapping is approximate, listed in the mapping review before a cross-engine comparison.</summary>
+/// <summary>One column of the source whose PostgreSQL mapping is approximate, listed in the mapping review before a cross-engine comparison.</summary>
 public sealed partial class MappingReviewRowViewModel : ViewModelBase
 {
     private readonly Action _changed;
@@ -32,7 +32,7 @@ public sealed partial class MappingReviewRowViewModel : ViewModelBase
     /// <summary>Gets the source column.</summary>
     public string Column { get; }
 
-    /// <summary>Gets the declared SQLite type.</summary>
+    /// <summary>Gets the declared source type.</summary>
     public string SourceType { get; }
 
     /// <summary>Gets the PostgreSQL type the mapping proposes.</summary>
@@ -95,9 +95,6 @@ public sealed class CrossEngineRowViewModel
 
 public sealed partial class SchemaCompareViewModel
 {
-    private static readonly SqliteTypeMapper SqliteTypes = new();
-    private static readonly PostgresTypeMapper PostgresTypes = new();
-
     private readonly Dictionary<string, (bool Accept, string? Override)> _decisions = [];
     private SchemaSnapshot? _readSource;
     private SchemaSnapshot? _readTarget;
@@ -109,14 +106,16 @@ public sealed partial class SchemaCompareViewModel
     /// <summary>Gets the rows of the cross-engine result, empty for a same-engine comparison.</summary>
     public ObservableCollection<CrossEngineRowViewModel> CrossRows { get; } = [];
 
-    /// <summary>Gets whether the current source and target are the supported SQLite to PostgreSQL pair.</summary>
+    /// <summary>Gets whether the current source and target are the supported cross-engine pair (SQLite or MySQL to PostgreSQL).</summary>
     public bool IsCrossEngine => IsPair(Source, Target);
 
     /// <summary>Gets the localized refusal when source and target are of different engines and not the supported pair, empty otherwise.</summary>
     public string PairMessage => Source is { } s && Target is { } t && s.Dialect != t.Dialect && !IsPair(s, t) ? UiText.Get("compare.pair.unsupported") : "";
 
     private static bool IsPair(CompareEndpoint? source, CompareEndpoint? target) =>
-        source?.Dialect == DatabaseDialect.Sqlite && target?.Dialect == DatabaseDialect.PostgreSql;
+        source is not null && target is not null && CrossEnginePair.For(source.Dialect, target.Dialect) is not null;
+
+    private CrossEnginePair Pair() => CrossEnginePair.For(_comparedSource!.Dialect, _comparedTarget!.Dialect)!;
 
     private void RaisePair()
     {
@@ -145,14 +144,15 @@ public sealed partial class SchemaCompareViewModel
     // Lists the lossy columns of the source; the user's earlier decisions on the same column and type are kept across comparisons.
     private void BuildReview(SchemaSnapshot source)
     {
+        var pair = Pair();
         Review.Clear();
         foreach (var table in source.Tables.Where(t => t.Kind == TableKind.Table))
         {
             var singlePk = table.Columns.Count(c => c.IsPrimaryKey) == 1;
             foreach (var column in table.Columns)
             {
-                var (neutral, l1) = SqliteTypes.ToNeutral(column.DataType, singlePk && column.IsPrimaryKey);
-                var (text, l2) = PostgresTypes.FromNeutral(neutral with { IsAutoIncrement = false });
+                var (neutral, l1) = pair.Source.ToNeutral(column.DataType, singlePk && column.IsPrimaryKey);
+                var (text, l2) = pair.Target.FromNeutral(neutral with { IsAutoIncrement = false });
                 if ((l1 ?? l2) is not { } loss)
                     continue;
                 var row = new MappingReviewRowViewModel(table.Name, column.Name, column.DataType, text,
@@ -172,6 +172,7 @@ public sealed partial class SchemaCompareViewModel
     // shortcut: integer widths are not overridable (SQLite integers are 64 bits), upgrade with a per-column override in the builder.
     private SchemaSnapshot WithOverrides(SchemaSnapshot source)
     {
+        var pair = Pair();
         var overrides = Review.Where(r => r.OverrideType is not null).ToDictionary(r => r.Key, r => r.OverrideType!);
         if (overrides.Count == 0)
             return source;
@@ -182,7 +183,7 @@ public sealed partial class SchemaCompareViewModel
                 .. source.Tables.Select(t => t with
                 {
                     Columns = [.. t.Columns.Select(c => overrides.TryGetValue($"{t.Name}.{c.Name}|{c.DataType}".ToLowerInvariant(), out var type)
-                        ? c with { DataType = SqliteTypes.FromNeutral(PostgresTypes.ToNeutral(type).Type).TypeText }
+                        ? c with { DataType = pair.Source.FromNeutral(pair.Target.ToNeutral(type).Type).TypeText }
                         : c)],
                 }),
             ],
@@ -211,7 +212,7 @@ public sealed partial class SchemaCompareViewModel
     private void ShowCross(TimeSpan duration)
     {
         var effective = WithOverrides(_readSource!);
-        var comparison = CrossEngineComparer.Compare(effective, _readTarget!, new CrossEngineNames());
+        var comparison = CrossEngineComparer.Compare(effective, _readTarget!, new CrossEngineNames(), Pair());
         _sourceSnapshot = effective;
         _targetSnapshot = _readTarget;
         _comparison = null;

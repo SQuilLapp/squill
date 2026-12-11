@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Cross-engine schema compare now also accepts a MySQL or MariaDB source with a PostgreSQL target (same type mapping review, equivalent rows and PostgreSQL migration script).
+
 ### Fixed
 
 - A MySQL / MariaDB schema dump no longer qualifies view bodies with the source database, so a restored view reads the tables of the database it was restored into.

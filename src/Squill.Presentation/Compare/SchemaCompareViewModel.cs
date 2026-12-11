@@ -626,7 +626,7 @@ public sealed partial class SchemaCompareViewModel : ViewModelBase, IDisposable
         {
             var accepted = Review.Where(r => r.Accept).Select(r => r.SourceType).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var crossOptions = new CrossEngineScriptOptions(src.Label, tgt.Label, _time.GetLocalNow().DateTime);
-            make = () => CrossEngineScriptBuilder.Build(source, target, new CrossEngineNames(), cross, accepted, crossOptions);
+            make = () => CrossEngineScriptBuilder.Build(source, target, new CrossEngineNames(), cross, accepted, crossOptions, CrossEnginePair.For(src.Dialect, tgt.Dialect)!);
         }
         else if (_comparison is { } comparison)
         {

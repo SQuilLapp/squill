@@ -39,12 +39,12 @@ public sealed class SchemaCompareCrossEngineTests
 
     private sealed class Fixture
     {
-        public Fixture(string columnType, ConnectionEnvironment targetEnvironment = ConnectionEnvironment.None, DatabaseDialect targetDialect = DatabaseDialect.PostgreSql)
+        public Fixture(string columnType, ConnectionEnvironment targetEnvironment = ConnectionEnvironment.None, DatabaseDialect targetDialect = DatabaseDialect.PostgreSql, DatabaseDialect sourceDialect = DatabaseDialect.Sqlite)
         {
             var source = new SchemaSnapshot(null, [Table(columnType)]);
             var target = new SchemaSnapshot("public", []);
             TargetConnection = new FakeConnection(target);
-            Source = new ConnectionSession(new ConnectionProfile(Guid.NewGuid(), "file", DatabaseDialect.Sqlite, null, null, null, null, ":memory:", null), new FakeConnection(source), source, null);
+            Source = new ConnectionSession(new ConnectionProfile(Guid.NewGuid(), "file", sourceDialect, null, null, null, null, ":memory:", null), new FakeConnection(source), source, null);
             Target = new ConnectionSession(new ConnectionProfile(Guid.NewGuid(), "pg", targetDialect, "h", 1, "pgdb", "u", null, null, targetEnvironment), TargetConnection, target, null);
             Vm = new SchemaCompareViewModel(() => [Source, Target], Dialogs, null);
             Vm.SelectSource(Source);
@@ -134,5 +134,40 @@ public sealed class SchemaCompareCrossEngineTests
 
         Assert.Single(f.Dialogs.ProductionRequests);
         Assert.Empty(f.TargetConnection.Executed);
+    }
+
+    [Fact]
+    public void PostgresSourceWithAMySqlTarget_IsRefused()
+    {
+        var f = new Fixture("TEXT", targetDialect: DatabaseDialect.MySql, sourceDialect: DatabaseDialect.PostgreSql);
+        f.Vm.Target = f.Vm.Sources.First(e => e.Session == f.Target);
+
+        Assert.False(f.Vm.IsCrossEngine);
+        Assert.NotEqual("", f.Vm.PairMessage);
+    }
+
+    [Fact]
+    public async Task MySqlToPostgres_ReviewsLossesAndBuildsTheScriptThroughThePair()
+    {
+        var f = new Fixture("enum('a','b')", sourceDialect: DatabaseDialect.MySql);
+
+        Assert.Equal(f.Target, Assert.Single(f.Vm.Targets).Session);
+        Assert.True(f.Vm.IsCrossEngine);
+        Assert.Equal("", f.Vm.PairMessage);
+        await f.CompareAsync();
+
+        Assert.Equal(CompareState.Reviewing, f.Vm.State);
+        var row = Assert.Single(f.Vm.Review);
+        Assert.Equal("enum('a','b')", row.SourceType);
+
+        row.Accept = true;
+        await f.CompareAsync();
+        Assert.Equal(CompareState.Ready, f.Vm.State);
+        Assert.Contains("CREATE TABLE", f.Vm.Script, StringComparison.Ordinal);
+
+        f.Vm.Review[0].Accept = false;
+        f.Vm.Review[0].OverrideType = "jsonb";
+        await f.CompareAsync();
+        Assert.Contains("jsonb", f.Vm.Script, StringComparison.Ordinal);
     }
 }

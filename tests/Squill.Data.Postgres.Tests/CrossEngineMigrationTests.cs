@@ -60,4 +60,33 @@ public sealed class CrossEngineMigrationTests(PostgresFixture server) : IClassFi
         var after = await connection.ReadSchemaAsync(CancellationToken.None);
         Assert.DoesNotContain(Compare(after).Items, i => i.Verdict is CrossEngineVerdict.Different or CrossEngineVerdict.OnlyInSource);
     }
+
+    // A MySQL schema as the MySQL reader reports it; the index name is used by both tables, which MySQL allows and PostgreSQL does not.
+    private static readonly TableInfo[] MySqlTables =
+    [
+        new(null, "xm_customer", TableKind.Table,
+            [Col("id", "int", false, true) with { IsAutoIncrement = true }, Col("name", "varchar(40)", false), Col("score", "double"), Col("kind", "enum('a','b')"), Col("born", "datetime"), Col("extra", "json"), Col("flag", "tinyint(1)"), Col("amount", "decimal(10,2)"), Col("raw", "blob")],
+            [new IndexInfo("ix_name", false, ["name"])], []),
+        new(null, "xm_order", TableKind.Table, [Col("id", "bigint", false, true), Col("customer_id", "int", false), Col("name", "varchar(40)")],
+            [new IndexInfo("ix_name", false, ["name"])], [new ForeignKeyInfo("fk_xm_order_customer", ["customer_id"], null, "xm_customer", ["id"], ReferentialAction.Cascade)]),
+    ];
+
+    [Fact(Skip = DockerGate.SkipReason, SkipUnless = nameof(DockerGate.Enabled), SkipType = typeof(DockerGate))]
+    public async Task MySqlAppliedScript_LeavesNoDifference()
+    {
+        await using var connection = await OpenAsync();
+        var names = new CrossEngineNames();
+        var pair = CrossEnginePair.For(DatabaseDialect.MySql, DatabaseDialect.PostgreSql)!;
+        var source = new SchemaSnapshot(null, MySqlTables);
+        var before = await connection.ReadSchemaAsync(CancellationToken.None);
+        var accepted = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "enum('a','b')" };
+        var script = CrossEngineScriptBuilder.Build(source, before, names, CrossEngineComparer.Compare(source, before, names, pair), accepted,
+            new CrossEngineScriptOptions("mysql", "pg", DateTime.Now), pair);
+        Assert.Equal(2, script.ChangeCount);
+
+        await RunAsync(connection, script.Text);
+        var after = await connection.ReadSchemaAsync(CancellationToken.None);
+        var again = CrossEngineComparer.Compare(source, after, names, pair);
+        Assert.DoesNotContain(again.Items, i => i.Verdict is CrossEngineVerdict.Different or CrossEngineVerdict.OnlyInSource);
+    }
 }
