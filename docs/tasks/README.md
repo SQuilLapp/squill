@@ -571,7 +571,7 @@ Depends on: <card ids, ranges allowed>
 | [P22-10](phase-22/P22-10-winui-dbeaver-import.md) | WinUI: import connections from DBeaver | P22-09, P22-21 | done |
 | [P22-11](phase-22/P22-11-avalonia-dbeaver-import.md) | Avalonia: import connections from DBeaver, docs | P22-09, P22-10 | done |
 | [P22-12](phase-22/P22-12-core-mysql-type-mapper-and-pairs.md) | Core: MySQL type mapper and a pair table for the cross-engine compare | P21-72 | done |
-| [P22-13](phase-22/P22-13-sql-mysql-to-postgres-migration-script.md) | Sql: PostgreSQL migration script from a MySQL comparison | P22-12 | todo |
+| [P22-13](phase-22/P22-13-sql-mysql-to-postgres-migration-script.md) | Sql: PostgreSQL migration script from a MySQL comparison | P22-12 | done |
 | [P22-14](phase-22/P22-14-presentation-mysql-to-postgres-compare.md) | Presentation: offer the MySQL to PostgreSQL pair in schema compare, proof and docs | P22-13 | todo |
 | [P22-15](phase-22/P22-15-clickhouse-connection.md) | Data.ClickHouse: connection, execute and stream (read-mostly) | P21-13 | todo |
 | [P22-16](phase-22/P22-16-clickhouse-schema-reading.md) | Data.ClickHouse: schema reading | P22-15 | todo |

@@ -1,6 +1,6 @@
 # P22-13 - Sql: PostgreSQL migration script from a MySQL comparison
 
-Status: todo
+Status: done
 Depends on: P22-12
 
 ## Goal
@@ -21,9 +21,9 @@ Exists today (checked in the code):
 - The view-model (P22-14), triggers, views, routines, data.
 
 ## Tasks
-- [ ] Tests first in `CrossEngineScriptBuilderTests.cs`: a golden script for a MySQL source (two tables with an index named `idx_name` each, `tinyint(1) default 0`, `datetime default CURRENT_TIMESTAMP on update CURRENT_TIMESTAMP`, `int unsigned auto_increment` primary key, `enum` accepted and not accepted, a foreign key); the SQLite tests unchanged.
-- [ ] Implement.
-- [ ] Recipe 2 acceptance.
+- [x] Tests first in `CrossEngineScriptBuilderTests.cs`: a golden script for a MySQL source (two tables with an index named `idx_name` each, `tinyint(1) default 0`, `datetime default CURRENT_TIMESTAMP on update CURRENT_TIMESTAMP`, `int unsigned auto_increment` primary key, `enum` accepted and not accepted, a foreign key); the SQLite tests unchanged.
+- [x] Implement.
+- [x] Recipe 2 acceptance.
 
 ## Acceptance criteria
 - Recipe 2 acceptance ([phase 21 recipe](../phase-21/recipe.md)); the golden script is valid PostgreSQL (proved for real by P22-14's Docker test).
@@ -33,3 +33,8 @@ Exists today (checked in the code):
 
 ## Suggested commit message
 Build PostgreSQL migration scripts from a MySQL cross-engine comparison
+
+## Done notes
+- `Build` overload with `CrossEnginePair`; index names are cut to 63 bytes and made unique per schema (also for SQLite). MySQL default rewrites (boolean, `CURRENT_TIMESTAMP(n)`, `ON UPDATE` dropped with a comment) are applied when the source is MySQL.
+- `MySqlSchemaReader` does not carry `EXTRA` (`on update ...`) into `DefaultExpression` today, so the ON UPDATE rewrite only fires when a default text contains it (tested with a synthetic default); real MySQL data is not covered until the reader does.
+- Docker-gated validity proof is P22-14's; not run here.

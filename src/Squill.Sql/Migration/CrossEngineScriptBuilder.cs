@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
 using Squill.Core;
 using Squill.Core.Design;
 using Squill.Core.Schema.CrossEngine;
@@ -6,7 +8,7 @@ using Squill.Sql.Ddl;
 
 namespace Squill.Sql.Migration;
 
-/// <summary>Inputs of <see cref="CrossEngineScriptBuilder.Build"/> that are not schema data.</summary>
+/// <summary>Inputs of <see cref="CrossEngineScriptBuilder"/> that are not schema data.</summary>
 /// <param name="SourceName">Display name of the SQLite connection, written in the header comment.</param>
 /// <param name="TargetName">Display name of the PostgreSQL connection, written in the header comment.</param>
 /// <param name="GeneratedAt">Local date and time written in the header comment; the builder never reads the clock.</param>
@@ -20,17 +22,15 @@ public sealed record CrossEngineScriptOptions(string SourceName, string TargetNa
 }
 
 /// <summary>
-/// Turns a <see cref="CrossEngineComparison"/> of a SQLite source and a PostgreSQL target into the PostgreSQL script that makes the target match
-/// the source. Shortcuts: SQLite default expressions are copied as written (a boolean default of <c>0</c> is rejected by PostgreSQL), an identity
+/// Turns a <see cref="CrossEngineComparison"/> of a SQLite or MySQL source and a PostgreSQL target into the PostgreSQL script that makes the target match
+/// the source. Shortcuts: default expressions are copied as written (a SQLite boolean default of <c>0</c> is rejected by PostgreSQL; MySQL has a few rewrites), an identity
 /// difference on an existing column is not scripted, and a table whose column mapping is not accepted is skipped whole.
 /// </summary>
-public static class CrossEngineScriptBuilder
+public static partial class CrossEngineScriptBuilder
 {
     private const DatabaseDialect Pg = DatabaseDialect.PostgreSql;
-    private static readonly SqliteTypeMapper Sqlite = new();
-    private static readonly PostgresTypeMapper Postgres = new();
 
-    /// <summary>Builds the script.</summary>
+    /// <summary>Builds the script of a SQLite source.</summary>
     /// <param name="source">The SQLite snapshot.</param>
     /// <param name="target">The PostgreSQL snapshot.</param>
     /// <param name="names">Identifier mapping; its target schema receives the tables.</param>
@@ -44,25 +44,46 @@ public static class CrossEngineScriptBuilder
         CrossEngineNames names,
         CrossEngineComparison comparison,
         IReadOnlySet<string> acceptedLosses,
-        CrossEngineScriptOptions options)
+        CrossEngineScriptOptions options) =>
+        Build(source, target, names, comparison, acceptedLosses, options, CrossEnginePair.For(DatabaseDialect.Sqlite, DatabaseDialect.PostgreSql)!);
+
+    /// <summary>Builds the script for the given engine pair.</summary>
+    /// <param name="source">The source snapshot.</param>
+    /// <param name="target">The PostgreSQL snapshot.</param>
+    /// <param name="names">Identifier mapping; its target schema receives the tables.</param>
+    /// <param name="comparison">The result of the comparer on the same snapshots and pair.</param>
+    /// <param name="acceptedLosses">Type texts of the lossy mappings the user accepted.</param>
+    /// <param name="options">Header names, clock, transaction choice and the drop option.</param>
+    /// <param name="pair">The source and target type mappers; the target must be PostgreSQL.</param>
+    /// <returns>The script.</returns>
+    public static MigrationScript Build(
+        SchemaSnapshot source,
+        SchemaSnapshot target,
+        CrossEngineNames names,
+        CrossEngineComparison comparison,
+        IReadOnlySet<string> acceptedLosses,
+        CrossEngineScriptOptions options,
+        CrossEnginePair pair)
     {
+        ArgumentNullException.ThrowIfNull(pair);
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(names);
         ArgumentNullException.ThrowIfNull(comparison);
         ArgumentNullException.ThrowIfNull(acceptedLosses);
         ArgumentNullException.ThrowIfNull(options);
-        return new Run(source, target, names, comparison, new HashSet<string>(acceptedLosses, StringComparer.OrdinalIgnoreCase), options).Build();
+        return new Run(source, target, names, comparison, new HashSet<string>(acceptedLosses, StringComparer.OrdinalIgnoreCase), options, pair).Build();
     }
 
-    private sealed class Run(
-        SchemaSnapshot source, SchemaSnapshot target, CrossEngineNames names, CrossEngineComparison comparison, HashSet<string> accepted, CrossEngineScriptOptions options)
+    private sealed partial class Run(
+        SchemaSnapshot source, SchemaSnapshot target, CrossEngineNames names, CrossEngineComparison comparison, HashSet<string> accepted, CrossEngineScriptOptions options, CrossEnginePair pair)
     {
         private readonly IDdlGenerator _ddl = DdlGenerators.For(Pg);
         private readonly List<string> _drops = [], _creates = [], _alters = [], _comments = [];
         private readonly List<MigrationNote> _notes = [];
         private readonly List<TableInfo> _targetTables = [.. target.Tables.Where(t => t.Kind == TableKind.Table
             && (t.Schema is null || string.Equals(t.Schema, names.TargetSchema, StringComparison.OrdinalIgnoreCase)))];
+        private readonly HashSet<string> _indexNames = new(target.Tables.SelectMany(t => t.Indexes).Select(i => i.Name), StringComparer.OrdinalIgnoreCase);
         private int _changes;
 
         public MigrationScript Build()
@@ -122,9 +143,9 @@ public static class CrossEngineScriptBuilder
         // The PostgreSQL column of a SQLite one; null (and a comment) when its mapping is lossy and not accepted.
         private ColumnDesign? MapColumn(string table, ColumnDefinition c, bool singlePk, bool original)
         {
-            var (neutral, l1) = Sqlite.ToNeutral(c.DataType, singlePk);
+            var (neutral, l1) = pair.Source.ToNeutral(c.DataType, singlePk);
             var auto = neutral.IsAutoIncrement || c.IsAutoIncrement;
-            var (text, l2) = Postgres.FromNeutral(neutral with { IsAutoIncrement = false });
+            var (text, l2) = pair.Target.FromNeutral(neutral with { IsAutoIncrement = false });
             var loss = l1 ?? l2;
             if (loss is not null && !accepted.Contains(loss.TypeText) && !accepted.Contains(c.DataType))
             {
@@ -132,7 +153,52 @@ public static class CrossEngineScriptBuilder
                 return null;
             }
 
-            return new ColumnDesign(original ? c.Name : null, c.Name, text, c.IsNullable && !c.IsPrimaryKey, auto ? null : c.DefaultExpression, auto);
+            return new ColumnDesign(original ? c.Name : null, c.Name, text, c.IsNullable && !c.IsPrimaryKey, auto ? null : Default(table, c, neutral), auto);
+        }
+
+        // shortcut: only the MySQL defaults that PostgreSQL rejects are rewritten; any other default is copied, upgrade when a real default fails.
+        private string? Default(string table, ColumnDefinition c, NeutralType neutral)
+        {
+            var d = c.DefaultExpression;
+            if (d is null || pair.Source.Dialect != DatabaseDialect.MySql)
+                return d;
+            var onUpdate = OnUpdate().Match(d);
+            if (onUpdate.Success)
+            {
+                Comment($"{table}.{c.Name}: ON UPDATE {onUpdate.Groups[1].Value} dropped, PostgreSQL has no column equivalent");
+                d = d[..onUpdate.Index].Trim();
+            }
+
+            if (neutral.Family == NeutralFamily.Boolean)
+                return d.Trim('\'') switch { "0" => "false", "1" => "true", _ => d };
+            return Now().IsMatch(d) ? "CURRENT_TIMESTAMP" : d;
+        }
+
+        [GeneratedRegex(@"\s+on\s+update\s+(.+)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+        private static partial Regex OnUpdate();
+
+        [GeneratedRegex(@"^(current_timestamp|now)\s*(\(\s*\d*\s*\))?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+        private static partial Regex Now();
+
+        // PostgreSQL index names are unique per schema (MySQL: per table): a clash takes the <table>_<index> form, cut to 63 bytes and numbered until free.
+        private string UniqueIndexName(string table, string name)
+        {
+            name = Cut(name, 63);
+            if (_indexNames.Add(name))
+                return name;
+            var baseName = $"{table}_{name}";
+            var candidate = Cut(baseName, 63);
+            for (var n = 2; !_indexNames.Add(candidate); n++)
+                candidate = Cut(baseName, 63 - $"_{n}".Length) + $"_{n}";
+            Comment($"index {name} renamed to {candidate}: index names are unique per schema in PostgreSQL");
+            return candidate;
+        }
+
+        private static string Cut(string text, int maxBytes)
+        {
+            while (Encoding.UTF8.GetByteCount(text) > maxBytes)
+                text = text[..^1];
+            return text;
         }
 
         private static string[] PkColumns(TableInfo t) => [.. t.Columns.Where(c => c.IsPrimaryKey).Select(c => c.Name)];
@@ -151,8 +217,9 @@ public static class CrossEngineScriptBuilder
             string.IsNullOrEmpty(f.Name) ? Generated("fk", s.Name, f.Columns) : f.Name,
             f.Columns, names.TargetSchema, f.ReferencedTable, f.ReferencedColumns, f.OnDelete, f.OnUpdate);
 
-        private static IndexDesign Index(TableInfo s, IndexInfo i) => new(null,
-            i.Name.StartsWith("sqlite_autoindex", StringComparison.OrdinalIgnoreCase) || string.IsNullOrEmpty(i.Name) ? Generated(i.IsUnique ? "ux" : "ix", s.Name, i.Columns) : i.Name,
+        private IndexDesign Index(TableInfo s, IndexInfo i) => new(null,
+            UniqueIndexName(s.Name, (pair.Source.Dialect == DatabaseDialect.Sqlite && i.Name.StartsWith("sqlite_autoindex", StringComparison.OrdinalIgnoreCase)) || string.IsNullOrEmpty(i.Name)
+                ? Generated(i.IsUnique ? "ux" : "ix", s.Name, i.Columns) : i.Name),
             i.IsUnique, i.Columns);
 
         // The unique index over exactly the primary key duplicates the key itself.
