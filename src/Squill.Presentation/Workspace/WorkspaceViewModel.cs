@@ -1033,21 +1033,26 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
             }
         }
 
+        string? refreshFailure = null;
         if (ran)
         {
             try
             {
                 await session.RefreshSchemaAsync(CancellationToken.None);
-                Explorer.Reload(session);
             }
             catch (Exception ex)
             {
-                failure ??= ex.Message;
+                // The drops are done: show what is known instead of reporting them as failed.
+                session.RemoveTables(dropped);
+                refreshFailure = ex.Message;
             }
+            Explorer.Reload(session);
         }
 
         if (failure is not null)
             await _dialogs.ShowErrorAsync(UiText.Get("workspace.dropFailed"), failure);
+        else if (refreshFailure is not null)
+            await _dialogs.ShowErrorAsync(UiText.Get("workspace.refreshFailed"), refreshFailure);
         foreach (var designer in Designers.Where(d => d.Session == session && d.Original is { } o && dropped.Any(t => Matches(o, t))).ToList())
             RemoveDesigner(designer);
     }

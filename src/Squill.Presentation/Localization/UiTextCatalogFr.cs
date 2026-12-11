@@ -173,6 +173,7 @@ internal static class UiTextCatalogFr
         ("workspace.dropTable", "Supprimer la table"),
         ("workspace.dropTableConfirm", "Supprimer {0} ? Cette action est irréversible."),
         ("workspace.dropFailed", "Suppression impossible"),
+        ("workspace.refreshFailed", "Actualisation du schéma impossible"),
         ("workspace.dropTables", "Supprimer les tables"),
         ("workspace.dropTablesConfirm", "Supprimer ces {0} tables ? Cette action est irréversible.\n{1}"),
         ("workspace.dropTablesLabel.one", "{0} table"),

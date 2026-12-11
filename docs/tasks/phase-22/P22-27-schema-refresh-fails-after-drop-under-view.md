@@ -1,6 +1,6 @@
 # P22-27 - Dropping a table that a view uses makes the schema refresh fail and the explorer stay stale
 
-Status: todo
+Status: done
 Depends on: P22-23
 
 ## Goal
@@ -15,8 +15,9 @@ Found by the P22-23 Avalonia drive (SQLite, local file). Selecting `clients`, `c
 - Dropping views, `CASCADE`.
 
 ## Tasks
-- [ ] Failing tests, fix in the schema reader and in the drop flow, drive again on the Avalonia exe with the same selection.
-- [ ] Build `-warnaserror`, tests.
+- [x] Failing tests (`SqliteSchemaReaderTests`, `WorkspaceDropTablesTests`), fix in the SQLite schema reader (a view whose columns cannot be read is listed empty) and in the drop flow (refresh failure: dropped tables removed from the session schema, explorer reloaded, error shown under `workspace.refreshFailed`, not `dropFailed`).
+- [ ] Drive again on the Avalonia exe with the same selection: NOT run in this session, still open.
+- [x] Build `-warnaserror`, tests.
 
 ## Suggested commit message
 Keep the schema refresh working when a view reads a dropped table

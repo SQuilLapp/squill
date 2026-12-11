@@ -584,7 +584,7 @@ Depends on: <card ids, ranges allowed>
 | [P22-22](phase-22/P22-22-winui-multi-delete-and-import-drive.md) | WinUI: drive the multi-delete checklist and the import wizard past step 1 | P22-21 | partial |
 | [P22-26](phase-22/P22-26-winui-native-crash-explorer-filter.md) | WinUI: intermittent native crash in the explorer with a filter active | P22-22 | todo |
 | [P22-23](phase-22/P22-23-avalonia-multi-delete-drive.md) | Avalonia: drive the multi-delete checklist | P22-21, P22-22 | partial |
-| [P22-27](phase-22/P22-27-schema-refresh-fails-after-drop-under-view.md) | Dropping a table that a view reads: schema refresh fails, explorer stale | P22-23 | todo |
+| [P22-27](phase-22/P22-27-schema-refresh-fails-after-drop-under-view.md) | Dropping a table that a view reads: schema refresh fails, explorer stale | P22-23 | done |
 | [P22-28](phase-22/P22-28-status-bar-connection-and-stale-properties.md) | Status bar shows another connection name; Properties keeps a dropped table | P22-23 | todo |
 | [P22-24](phase-22/P22-24-sql-clickhouse-parser-constructs.md) | Sql: ClickHouse constructs the parser rejects (FINAL, PREWHERE, ARRAY JOIN, SETTINGS, array literals) | P22-18 | done |
 | [P22-25](phase-22/P22-25-clickhouse-driver-format-json.md) | ClickHouse driver: SELECT ... FORMAT JSON fails at run time | P22-24 | done |

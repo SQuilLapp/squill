@@ -46,6 +46,20 @@ public sealed class SqliteSchemaReaderTests
     }
 
     [Fact]
+    public async Task ReadSchemaAsync_ViewReadingADroppedTable_IsListedWithoutColumns()
+    {
+        var schema = await ReadAsync(
+            "CREATE TABLE person (id INTEGER PRIMARY KEY)",
+            "CREATE VIEW v AS SELECT id FROM person",
+            "DROP TABLE person");
+
+        var view = Assert.Single(schema.Tables);
+        Assert.Equal("v", view.Name);
+        Assert.Equal(TableKind.View, view.Kind);
+        Assert.Empty(view.Columns);
+    }
+
+    [Fact]
     public async Task ReadSchemaAsync_Indexes_SkipPrimaryKeyAutoIndex()
     {
         var schema = await ReadAsync(

@@ -81,6 +81,11 @@ public sealed class ConnectionSession : IAsyncDisposable
         Schema = await Connection.ReadSchemaAsync(ct);
     }
 
+    /// <summary>Removes tables from <see cref="Schema"/> without reading the server, for when the schema read fails after they were dropped.</summary>
+    /// <param name="dropped">The tables that no longer exist.</param>
+    public void RemoveTables(IReadOnlyCollection<TableInfo> dropped) =>
+        Schema = Schema with { Tables = [.. Schema.Tables.Where(t => !dropped.Contains(t))] };
+
     /// <summary>Gets the session opened on another database of the server, or <see langword="null"/> when it is not open.</summary>
     /// <param name="database">The database name.</param>
     public ConnectionSession? FindDatabase(string database) =>

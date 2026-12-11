@@ -173,6 +173,7 @@ internal static class UiTextCatalogEn
         ("workspace.dropTable", "Drop table"),
         ("workspace.dropTableConfirm", "Drop {0}? This cannot be undone."),
         ("workspace.dropFailed", "Drop failed"),
+        ("workspace.refreshFailed", "Schema refresh failed"),
         ("workspace.dropTables", "Drop tables"),
         ("workspace.dropTablesConfirm", "Drop these {0} tables? This cannot be undone.\n{1}"),
         ("workspace.dropTablesLabel.one", "{0} table"),
