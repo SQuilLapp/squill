@@ -584,7 +584,7 @@ Depends on: <card ids, ranges allowed>
 | [P22-22](phase-22/P22-22-winui-multi-delete-and-import-drive.md) | WinUI: drive the multi-delete checklist and the import wizard past step 1 | P22-21 | todo |
 | [P22-23](phase-22/P22-23-avalonia-multi-delete-drive.md) | Avalonia: drive the multi-delete checklist | P22-21, P22-22 | todo |
 | [P22-24](phase-22/P22-24-sql-clickhouse-parser-constructs.md) | Sql: ClickHouse constructs the parser rejects (FINAL, PREWHERE, ARRAY JOIN, SETTINGS, array literals) | P22-18 | done |
-| [P22-25](phase-22/P22-25-clickhouse-driver-format-json.md) | ClickHouse driver: SELECT ... FORMAT JSON fails at run time | P22-24 | todo |
+| [P22-25](phase-22/P22-25-clickhouse-driver-format-json.md) | ClickHouse driver: SELECT ... FORMAT JSON fails at run time | P22-24 | done |
 
 ### Phase 9 - Visual conformance
 

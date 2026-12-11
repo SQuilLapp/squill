@@ -45,6 +45,16 @@ public sealed class ClickHouseConnectionTests(ClickHouseFixture server) : IClass
     }
 
     [Fact(Skip = DockerGate.SkipReason, SkipUnless = nameof(DockerGate.Enabled), SkipType = typeof(DockerGate))]
+    public async Task Execute_SelectWithFormatClause_StillReturnsRows()
+    {
+        await using var connection = await server.OpenAsync();
+
+        var row = Assert.Single(await QueryAsync(connection, "select 1 as n format JSON"));
+
+        Assert.Equal((byte)1, row[0]);
+    }
+
+    [Fact(Skip = DockerGate.SkipReason, SkipUnless = nameof(DockerGate.Enabled), SkipType = typeof(DockerGate))]
     public async Task Execute_Parameters_AreBoundByType()
     {
         await using var connection = await server.OpenAsync();

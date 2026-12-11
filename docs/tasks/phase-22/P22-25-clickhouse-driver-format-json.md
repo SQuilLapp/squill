@@ -1,6 +1,6 @@
 # P22-25 - ClickHouse driver: SELECT ... FORMAT JSON fails at run time
 
-Status: todo
+Status: done
 Depends on: P22-24
 
 ## Goal
@@ -13,8 +13,8 @@ Depends on: P22-24
 - Showing the raw JSON/CSV output of a user format.
 
 ## Tasks
-- [ ] Docker-gated test in `tests/Squill.Data.ClickHouse.Tests` that runs `select 1 as n format JSON` and reads one row; then the fix.
-- [ ] `rtk bypass dotnet build Squill.slnx -c Release -warnaserror`, `rtk bypass dotnet test --solution Squill.slnx -c Release`, `rtk pwsh eng/run-docker-tests.ps1 -Engine clickhouse`.
+- [x] Docker-gated test in `tests/Squill.Data.ClickHouse.Tests` that runs `select 1 as n format JSON` and reads one row; then the fix.
+- [x] `rtk bypass dotnet build Squill.slnx -c Release -warnaserror`, `rtk bypass dotnet test --solution Squill.slnx -c Release`, `rtk pwsh eng/run-docker-tests.ps1 -Engine clickhouse`.
 
 ## Suggested commit message
 Make ClickHouse queries with a FORMAT clause run despite the driver's own result format

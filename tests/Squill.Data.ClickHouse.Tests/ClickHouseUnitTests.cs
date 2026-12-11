@@ -26,6 +26,17 @@ public sealed class ClickHouseUnitTests
     public void IsWrite_ReadsTheFirstKeywordAfterCommentsAndWhitespace(string sql, bool expected) =>
         Assert.Equal(expected, ClickHouseStatements.IsWrite(sql));
 
+    [Theory]
+    [InlineData("select 1 format JSON", "select 1")]
+    [InlineData("select 1 FORMAT TabSeparated;", "select 1")]
+    [InlineData("select 1\nformat CSVWithNames  ;\n", "select 1")]
+    [InlineData("select 1", "select 1")]
+    [InlineData("select 'format JSON'", "select 'format JSON'")]
+    [InlineData("insert into t format Values (1)", "insert into t format Values (1)")]
+    [InlineData("insert into t format CSV", "insert into t format CSV")]
+    public void StripFormat_RemovesATrailingFormatClauseOfASelect(string sql, string expected) =>
+        Assert.Equal(expected, ClickHouseStatements.StripFormat(sql));
+
     [Fact]
     public void Rewrite_TypesEachPlaceholderFromItsValue()
     {
