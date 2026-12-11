@@ -1,4 +1,5 @@
 using System.Data.Common;
+using ClickHouse.Client.ADO;
 using Squill.Core;
 
 namespace Squill.Data.ClickHouse;
@@ -31,7 +32,8 @@ internal sealed class ClickHouseResultReader : IResultReader
     public IReadOnlyList<ColumnInfo> Columns { get; }
 
     /// <inheritdoc />
-    public long RecordsAffected => _finished ? _reader.RecordsAffected : -1;
+    // ClickHouse.Client 7.14.0 leaves DbDataReader.RecordsAffected at 0; the server's summary header (QueryStats) carries written_rows.
+    public long RecordsAffected => _finished ? (_command as ClickHouseCommand)?.QueryStats?.WrittenRows ?? _reader.RecordsAffected : -1;
 
     /// <inheritdoc />
     public async ValueTask<object?[][]?> ReadBatchAsync(int maxRows, CancellationToken cancellationToken)

@@ -13,6 +13,19 @@ public sealed class ClickHouseUnitTests
 
     private static string Rewrite(string sql, params QueryParameter[] parameters) => ClickHouseParameters.Rewrite(sql, parameters);
 
+    [Theory]
+    [InlineData("insert into t values (1)", true)]
+    [InlineData("  INSERT INTO t VALUES (1)", true)]
+    [InlineData("-- note\n/* x */ Update t set a = 1", true)]
+    [InlineData("\r\n\tdelete from t where 1", true)]
+    [InlineData("select 1", false)]
+    [InlineData("with a as (select 1) select * from a", false)]
+    [InlineData("create table t (a Int8) engine = Memory", false)]
+    [InlineData("-- insert\nselect 1", false)]
+    [InlineData("", false)]
+    public void IsWrite_ReadsTheFirstKeywordAfterCommentsAndWhitespace(string sql, bool expected) =>
+        Assert.Equal(expected, ClickHouseStatements.IsWrite(sql));
+
     [Fact]
     public void Rewrite_TypesEachPlaceholderFromItsValue()
     {

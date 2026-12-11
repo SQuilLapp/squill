@@ -77,6 +77,24 @@ public sealed class ClickHouseConnectionTests(ClickHouseFixture server) : IClass
     }
 
     [Fact(Skip = DockerGate.SkipReason, SkipUnless = nameof(DockerGate.Enabled), SkipType = typeof(DockerGate))]
+    public async Task Execute_Insert_ReportsTheWrittenRows()
+    {
+        await using var connection = await server.OpenAsync();
+        await QueryAsync(connection, "create table if not exists ra_t (id integer primary key, name varchar(50))");
+        try
+        {
+            await using var reader = await connection.ExecuteAsync("insert into ra_t values (1, 'a'), (2, 'b'), (3, 'c')", [], Token);
+            while (await reader.ReadBatchAsync(100, Token) is not null) { }
+
+            Assert.Equal(3, reader.RecordsAffected);
+        }
+        finally
+        {
+            await QueryAsync(connection, "drop table ra_t");
+        }
+    }
+
+    [Fact(Skip = DockerGate.SkipReason, SkipUnless = nameof(DockerGate.Enabled), SkipType = typeof(DockerGate))]
     public async Task ListDatabases_HidesSystemOnes()
     {
         await using var connection = await server.OpenAsync();

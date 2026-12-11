@@ -72,6 +72,9 @@ public sealed class ClickHouseDatabaseConnection : IDatabaseConnection
             command.CommandText = ClickHouseParameters.Rewrite(sql, parameters);
             if (_commandTimeoutSeconds > 0)
                 command.CommandTimeout = _commandTimeoutSeconds;
+            // The summary header (written_rows) is sent with the response headers, before a write has run, unless the server waits for the end of the query; never for selects, which must stream.
+            if (ClickHouseStatements.IsWrite(sql))
+                command.CustomSettings["wait_end_of_query"] = 1;
             foreach (var p in parameters)
                 command.Parameters.Add(new ClickHouseDbParameter
                 {

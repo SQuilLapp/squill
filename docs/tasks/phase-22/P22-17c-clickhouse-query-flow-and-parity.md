@@ -1,6 +1,6 @@
 # P22-17c - ClickHouse: query-tab flow against a container, the affected-row count and the engine parity note
 
-Status: todo
+Status: done
 Depends on: P22-17b, P22-18
 
 ## Goal
@@ -28,13 +28,13 @@ Exists today (checked in the code at `1302cc7`):
 - Corpus and SQL dialect (P22-18, done), parser constructs and `FORMAT JSON` (P22-24), heads (P22-19), any product change other than the affected-row fix above.
 
 ## Tasks
-- [ ] Tests first, at the data level: a Docker-gated test in `ClickHouseConnectionTests` that creates a table, runs `insert into ... values (1, 'a'), (2, 'b'), (3, 'c')` through `ExecuteAsync`, drains the reader and asserts `RecordsAffected == 3`; see it fail (0) on the real server. Plus a plain unit test (no Docker) of the write-statement check (insert / update / delete, leading comments and whitespace, case; `select`, `with`, `create` are not writes).
-- [ ] Product fix as decided; the data test passes on the real server. If it cannot, apply the fallback and stop to record it as decided.
-- [ ] `QueryFlowTests` as decided; see it fail before the csproj links are added, then pass.
-- [ ] `rtk pwsh eng/run-docker-tests.ps1 -Engine clickhouse` green, with the new tests run for real (a skipped Docker test is never reported as verified); record the server version.
-- [ ] ADR 0008 paragraph.
-- [ ] `rtk bypass dotnet build Squill.slnx -c Release -warnaserror` and `Squill.Windows.slnx` (0 warnings), `rtk bypass dotnet test --solution Squill.slnx -c Release` green.
-- [ ] Close everything (`rtk dotnet build-server shutdown`, the container).
+- [x] Tests first, at the data level: a Docker-gated test in `ClickHouseConnectionTests` that creates a table, runs `insert into ... values (1, 'a'), (2, 'b'), (3, 'c')` through `ExecuteAsync`, drains the reader and asserts `RecordsAffected == 3`; see it fail (0) on the real server. Plus a plain unit test (no Docker) of the write-statement check (insert / update / delete, leading comments and whitespace, case; `select`, `with`, `create` are not writes).
+- [x] Product fix as decided; the data test passes on the real server. If it cannot, apply the fallback and stop to record it as decided.
+- [x] `QueryFlowTests` as decided; see it fail before the csproj links are added, then pass.
+- [x] `rtk pwsh eng/run-docker-tests.ps1 -Engine clickhouse` green, with the new tests run for real (a skipped Docker test is never reported as verified); record the server version.
+- [x] ADR 0008 paragraph.
+- [x] `rtk bypass dotnet build Squill.slnx -c Release -warnaserror` and `Squill.Windows.slnx` (0 warnings), `rtk bypass dotnet test --solution Squill.slnx -c Release` green.
+- [x] Close everything (`rtk dotnet build-server shutdown`, the container).
 
 ## Acceptance criteria
 - Recipe 2 and 4 acceptance ([phase 21 recipe](../phase-21/recipe.md)) on `Squill.slnx` and `Squill.Windows.slnx`; the query-tab flow passes on a real ClickHouse server, including "3 rows affected" for the insert (or the recorded fallback); ADR 0008 paragraph written.
@@ -42,6 +42,10 @@ Exists today (checked in the code at `1302cc7`):
 ## Risks
 - Completion of `qf_` depends on the schema refresh after the `create table`; P22-18 gave ClickHouse its identifiers and keywords, so it should pass; if it does not, record it and stop, never a weaker assertion.
 - The cancel and 100,000-row steps must stay streamed: check that no select is sent with `wait_end_of_query`.
+
+## Notes
+- The Docker data test failed first on the real server (`RecordsAffected` 0 instead of 3), with and without `wait_end_of_query`. Measured: `X-ClickHouse-Summary` carries `written_rows` 3 for an insert with a body even without the setting, and `ClickHouseCommand.QueryStats.WrittenRows` is 3 while `DbDataReader.RecordsAffected` is 0. So the fix reads `QueryStats.WrittenRows` in `ClickHouseResultReader`; `wait_end_of_query=1` is still sent per command on writes only (`ClickHouseStatements.IsWrite`). No fallback was needed: ClickHouse reports the real count.
+- Server: `clickhouse-server:26.11` image. The slow statement is the `sleepEachRow(1)` one, measured cancellable. Run: 38 tests, 0 skipped.
 
 ## Suggested commit message
 Report affected rows on ClickHouse and run the query-tab flow there, noted in the engine parity ADR

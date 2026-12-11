@@ -577,7 +577,7 @@ Depends on: <card ids, ranges allowed>
 | [P22-16](phase-22/P22-16-clickhouse-schema-reading.md) | Data.ClickHouse: schema reading | P22-15 | done |
 | [P22-17a](phase-22/P22-17a-clickhouse-dialect-and-registration.md) | ClickHouse: dialect, provider registration and the read-only answers | P22-16 | done |
 | [P22-17b](phase-22/P22-17b-presentation-clickhouse-write-gates.md) | Presentation: refuse every write path on ClickHouse before any statement | P22-17a | done |
-| [P22-17c](phase-22/P22-17c-clickhouse-query-flow-and-parity.md) | ClickHouse: query-tab flow against a container, the affected-row count and the engine parity note | P22-17b, P22-18 | todo |
+| [P22-17c](phase-22/P22-17c-clickhouse-query-flow-and-parity.md) | ClickHouse: query-tab flow against a container, the affected-row count and the engine parity note | P22-17b, P22-18 | done |
 | [P22-18](phase-22/P22-18-sql-clickhouse-dialect.md) | Sql: ClickHouse dialect (tokenizer, splitter, keywords, quoting, types, functions, grammar) | P22-17a | done |
 | [P22-19](phase-22/P22-19-heads-clickhouse-tile-and-docs.md) | ClickHouse in both heads: editor tile, icon, drive and docs | P22-17b, P22-17c, P22-18 | todo |
 | [P22-20](phase-22/P22-20-db2-odbc-probe.md) | DB2 LUW: proof of concept on the own ODBC layer (decision card) | P21-104 | todo |
