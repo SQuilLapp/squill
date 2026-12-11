@@ -34,7 +34,7 @@ public static class CrossEngineScriptBuilder
     /// <param name="source">The SQLite snapshot.</param>
     /// <param name="target">The PostgreSQL snapshot.</param>
     /// <param name="names">Identifier mapping; its target schema receives the tables.</param>
-    /// <param name="comparison">The result of <see cref="CrossEngineComparer.Compare"/> on the same snapshots.</param>
+    /// <param name="comparison">The result of <see cref="CrossEngineComparer.Compare(SchemaSnapshot, SchemaSnapshot, CrossEngineNames)"/> on the same snapshots.</param>
     /// <param name="acceptedLosses">Type texts of the lossy mappings the user accepted (<see cref="Loss.TypeText"/> or the source column type); a column with another lossy mapping is left out with a comment.</param>
     /// <param name="options">Header names, clock, transaction choice and the drop option.</param>
     /// <returns>The script; <see cref="MigrationScript.ChangeCount"/> counts the objects it creates, changes or drops.</returns>

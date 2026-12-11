@@ -132,6 +132,15 @@ public static class CoreMessageCodes
     /// <summary>The <c>crossengine.loss.noEquivalent</c> message.</summary>
     public const string CrossEngineLossNoEquivalent = "crossengine.loss.noEquivalent";
 
+    /// <summary>The <c>crossengine.loss.unsignedWidened</c> message.</summary>
+    public const string CrossEngineLossUnsignedWidened = "crossengine.loss.unsignedWidened";
+
+    /// <summary>The <c>crossengine.loss.enumAsText</c> message.</summary>
+    public const string CrossEngineLossEnumAsText = "crossengine.loss.enumAsText";
+
+    /// <summary>The <c>crossengine.loss.timeRange</c> message.</summary>
+    public const string CrossEngineLossTimeRange = "crossengine.loss.timeRange";
+
     /// <summary>Every code of this class.</summary>
     public static readonly IReadOnlyList<string> All =
     [
@@ -178,5 +187,8 @@ public static class CoreMessageCodes
         CrossEngineLossPrecisionUnknown,
         CrossEngineLossAffinityGuess,
         CrossEngineLossNoEquivalent,
+        CrossEngineLossUnsignedWidened,
+        CrossEngineLossEnumAsText,
+        CrossEngineLossTimeRange,
     ];
 }

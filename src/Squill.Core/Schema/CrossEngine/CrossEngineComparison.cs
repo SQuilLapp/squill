@@ -55,7 +55,7 @@ public sealed record CrossEngineItem(
     string? Reason = null,
     IReadOnlyList<string>? Warnings = null);
 
-/// <summary>The result of <see cref="CrossEngineComparer.Compare"/>.</summary>
+/// <summary>The result of <see cref="CrossEngineComparer.Compare(SchemaSnapshot, SchemaSnapshot, CrossEngineNames)"/>.</summary>
 /// <param name="Items">Items ordered by table, then object kind.</param>
 public sealed record CrossEngineComparison(IReadOnlyList<CrossEngineItem> Items)
 {

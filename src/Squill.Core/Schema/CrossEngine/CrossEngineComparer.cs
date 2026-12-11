@@ -3,15 +3,21 @@ namespace Squill.Core.Schema.CrossEngine;
 /// <summary>Compares a SQLite schema with a PostgreSQL schema through the neutral type model (tables, columns, primary and foreign keys, indexes).</summary>
 public static class CrossEngineComparer
 {
-    private static readonly SqliteTypeMapper Sqlite = new();
-    private static readonly PostgresTypeMapper Postgres = new();
-
     /// <summary>Compares the two snapshots; names are matched case-insensitively and a case difference is reported as a warning.</summary>
     /// <param name="source">The SQLite snapshot.</param>
     /// <param name="target">The PostgreSQL snapshot.</param>
     /// <param name="names">Identifier mapping; its target schema is the PostgreSQL schema the SQLite tables are compared with.</param>
     /// <returns>One item per compared object.</returns>
-    public static CrossEngineComparison Compare(SchemaSnapshot source, SchemaSnapshot target, CrossEngineNames names)
+    public static CrossEngineComparison Compare(SchemaSnapshot source, SchemaSnapshot target, CrossEngineNames names) =>
+        Compare(source, target, names, CrossEnginePair.SqliteToPostgres);
+
+    /// <summary>Compares the two snapshots with the type mappers of <paramref name="pair"/>.</summary>
+    /// <param name="source">The source snapshot.</param>
+    /// <param name="target">The PostgreSQL snapshot.</param>
+    /// <param name="names">Identifier mapping.</param>
+    /// <param name="pair">The mappers of the two engines.</param>
+    /// <returns>One item per compared object.</returns>
+    public static CrossEngineComparison Compare(SchemaSnapshot source, SchemaSnapshot target, CrossEngineNames names, CrossEnginePair pair)
     {
         var items = new List<CrossEngineItem>();
         var targetTables = target.Tables
@@ -28,7 +34,7 @@ public static class CrossEngineComparer
                 continue;
             }
             items.Add(new(CrossEngineObject.Table, s.Name, "", CrossEngineVerdict.Equal, Warnings: CaseWarning(s.Name, t.Name)));
-            CompareColumns(s, t, items);
+            CompareColumns(s, t, items, pair);
             ComparePrimaryKey(s, t, items);
             CompareForeignKeys(s, t, items);
             CompareIndexes(s, t, items);
@@ -44,7 +50,7 @@ public static class CrossEngineComparer
 
     private static string[]? CaseWarning(string a, string b) => a == b ? null : [$"name case differs: {a} / {b}"];
 
-    private static void CompareColumns(TableInfo s, TableInfo t, List<CrossEngineItem> items)
+    private static void CompareColumns(TableInfo s, TableInfo t, List<CrossEngineItem> items, CrossEnginePair pair)
     {
         var singlePk = s.Columns.Count(c => c.IsPrimaryKey) == 1;
         foreach (var sc in s.Columns)
@@ -52,24 +58,24 @@ public static class CrossEngineComparer
             var tc = t.Columns.FirstOrDefault(c => Same(c.Name, sc.Name));
             items.Add(tc is null
                 ? new(CrossEngineObject.Column, s.Name, sc.Name, CrossEngineVerdict.OnlyInSource)
-                : CompareColumn(s.Name, sc, tc, singlePk && sc.IsPrimaryKey));
+                : CompareColumn(s.Name, sc, tc, singlePk && sc.IsPrimaryKey, pair));
         }
         foreach (var tc in t.Columns.Where(c => !s.Columns.Any(sc => Same(sc.Name, c.Name))))
             items.Add(new(CrossEngineObject.Column, s.Name, tc.Name, CrossEngineVerdict.OnlyInTarget));
     }
 
-    private static CrossEngineItem CompareColumn(string table, ColumnDefinition sc, ColumnDefinition tc, bool singlePk)
+    private static CrossEngineItem CompareColumn(string table, ColumnDefinition sc, ColumnDefinition tc, bool singlePk, CrossEnginePair pair)
     {
         var warnings = new List<string>(CaseWarning(sc.Name, tc.Name) ?? []);
-        var (srcType, srcLoss) = Sqlite.ToNeutral(sc.DataType, singlePk);
-        var (tgtType, _) = Postgres.ToNeutral(tc.DataType);
+        var (srcType, srcLoss) = pair.Source.ToNeutral(sc.DataType, singlePk);
+        var (tgtType, _) = pair.Target.ToNeutral(tc.DataType);
         if (srcLoss is not null) warnings.Add($"{srcLoss.Kind}: {srcLoss.TypeText}");
 
         var srcAuto = srcType.IsAutoIncrement || sc.IsAutoIncrement;
         var tgtAuto = tgtType.IsAutoIncrement || tc.IsAutoIncrement;
-        var (expected, expectedLoss) = Postgres.FromNeutral(srcType with { IsAutoIncrement = false });
+        var (expected, expectedLoss) = pair.Target.FromNeutral(srcType with { IsAutoIncrement = false });
         if (expectedLoss is not null) warnings.Add($"{expectedLoss.Kind}: {expectedLoss.TypeText}");
-        var expectedNeutral = Postgres.ToNeutral(expected).Type;
+        var expectedNeutral = pair.Target.ToNeutral(expected).Type;
 
         string? reason = null;
         if (tgtType with { IsAutoIncrement = false } != expectedNeutral)

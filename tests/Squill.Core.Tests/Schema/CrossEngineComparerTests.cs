@@ -149,4 +149,24 @@ public sealed class CrossEngineComparerTests
         Assert.Equal(CrossEngineVerdict.OnlyInTarget, Find(c, CrossEngineObject.Index, "a,b").Verdict);
         Assert.DoesNotContain(c.Items, i => i.Kind == CrossEngineObject.Index && i.Subject == "id");
     }
+
+    [Fact]
+    public void MySqlToPostgres_MapsColumnsKeysAndReportsLosses()
+    {
+        var orders = Table("orders", "shop",
+            [Col("id", "int unsigned", false, true, auto: true), Col("customer_id", "int unsigned", false), Col("paid", "tinyint(1)"), Col("mood", "enum('a','b')"), Col("at", "datetime(3)")],
+            [new("orders_customer", false, ["customer_id"])],
+            [new("fk_c", ["customer_id"], null, "customers", ["id"], ReferentialAction.Cascade)]);
+        var target = Table("orders", "public",
+            [Col("id", "bigint", false, true, auto: true), Col("customer_id", "bigint", false), Col("paid", "boolean"), Col("mood", "text"), Col("at", "timestamp")],
+            [new("ix", false, ["customer_id"])],
+            [new("fk", ["customer_id"], null, "customers", ["id"], ReferentialAction.Cascade)]);
+        var c = CrossEngineComparer.Compare(new SchemaSnapshot("shop", [orders]), new SchemaSnapshot("public", [target]), new CrossEngineNames(), CrossEnginePair.For(DatabaseDialect.MySql, DatabaseDialect.PostgreSql)!);
+
+        foreach (var col in new[] { "id", "customer_id", "paid", "mood", "at" })
+            Assert.Equal(CrossEngineVerdict.EquivalentUnderMapping, Find(c, CrossEngineObject.Column, col).Verdict);
+        Assert.Contains(Find(c, CrossEngineObject.Column, "mood").Warnings!, w => w.StartsWith("EnumAsText", StringComparison.Ordinal));
+        Assert.Equal(CrossEngineVerdict.Equal, Find(c, CrossEngineObject.PrimaryKey).Verdict);
+        Assert.Single(c.Items, i => i.Kind == CrossEngineObject.ForeignKey && i.Verdict == CrossEngineVerdict.Equal);
+    }
 }

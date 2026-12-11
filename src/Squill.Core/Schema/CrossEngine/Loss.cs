@@ -14,6 +14,15 @@ public enum LossKind
 
     /// <summary>The target engine has no equivalent type.</summary>
     NoEquivalent,
+
+    /// <summary>An unsigned number is widened or loses its sign constraint in the target.</summary>
+    UnsignedWidened,
+
+    /// <summary>An enumeration or set becomes plain text; the allowed values are not carried.</summary>
+    EnumAsText,
+
+    /// <summary>A time column may hold values (up to 838 hours) that the target time type rejects.</summary>
+    TimeRange,
 }
 
 /// <summary>A warning attached to a type mapping that is not exact; the user must accept it in the mapping review.</summary>
@@ -27,6 +36,9 @@ public sealed record Loss(LossKind Kind, string TypeText)
         LossKind.LengthUnknown => CoreMessageCodes.CrossEngineLossLengthUnknown,
         LossKind.PrecisionUnknown => CoreMessageCodes.CrossEngineLossPrecisionUnknown,
         LossKind.AffinityGuess => CoreMessageCodes.CrossEngineLossAffinityGuess,
+        LossKind.UnsignedWidened => CoreMessageCodes.CrossEngineLossUnsignedWidened,
+        LossKind.EnumAsText => CoreMessageCodes.CrossEngineLossEnumAsText,
+        LossKind.TimeRange => CoreMessageCodes.CrossEngineLossTimeRange,
         _ => CoreMessageCodes.CrossEngineLossNoEquivalent,
     };
 }

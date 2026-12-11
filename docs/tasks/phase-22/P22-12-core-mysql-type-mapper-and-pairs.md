@@ -1,6 +1,6 @@
 # P22-12 - Core: MySQL type mapper and a pair table for the cross-engine compare
 
-Status: todo
+Status: done
 Depends on: P21-72
 
 ## Goal
@@ -29,9 +29,9 @@ Exists today (checked in the code at `14f14d9`):
 - The script builder (P22-13), the view-model (P22-14), PostgreSQL to SQLite, MySQL as a target, normalising MySQL defaults (still the `NormalizeDefault` shortcut: write the cases seen as warnings in the tests' comments).
 
 ## Tasks
-- [ ] Tests first: `TypeMapperTests` theory rows for every MySQL type above (from the `all_types` table of `tests/Shared/SampleSchema/mysql.sql` plus unsigned variants and MariaDB `longtext`), `FromNeutral` rows, the three new loss codes in `LossCodes_AreTheCrossEngineMessageCodes`; `CrossEnginePairTests` (`For` returns the two pairs and `null` for any other); a `CrossEngineComparerTests` case with a MySQL snapshot built in code (`int unsigned auto_increment` key, `tinyint(1)`, `enum`, `datetime(3)`, a foreign key) against an equivalent PostgreSQL snapshot giving `EquivalentUnderMapping` rows and the expected losses. The existing 12 facts stay green unchanged.
-- [ ] Implement; XML doc everywhere.
-- [ ] Recipe 2 acceptance.
+- [x] Tests first: `TypeMapperTests` theory rows for every MySQL type above (from the `all_types` table of `tests/Shared/SampleSchema/mysql.sql` plus unsigned variants and MariaDB `longtext`), `FromNeutral` rows, the three new loss codes in `LossCodes_AreTheCrossEngineMessageCodes`; `CrossEnginePairTests` (`For` returns the two pairs and `null` for any other); a `CrossEngineComparerTests` case with a MySQL snapshot built in code (`int unsigned auto_increment` key, `tinyint(1)`, `enum`, `datetime(3)`, a foreign key) against an equivalent PostgreSQL snapshot giving `EquivalentUnderMapping` rows and the expected losses. The existing 12 facts stay green unchanged.
+- [x] Implement; XML doc everywhere.
+- [x] Recipe 2 acceptance.
 
 ## Acceptance criteria
 - Recipe 2 acceptance ([phase 21 recipe](../phase-21/recipe.md)); the SQLite pair behaves exactly as before.
@@ -41,3 +41,6 @@ Exists today (checked in the code at `14f14d9`):
 
 ## Suggested commit message
 Map MySQL column types for the cross-engine compare and pick mappers by dialect pair
+
+## Done notes
+All tasks run (build -warnaserror 0 warnings, 6155 tests, 0 failed; Docker-gated tests skipped as usual). No AOT publish: Core-only card. Cref of `CrossEngineComparer.Compare` in two doc comments now names the three-argument overload (CS0419 with the new overload).
