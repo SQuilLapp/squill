@@ -7,6 +7,7 @@ using Squill.Platform.Settings;
 using Squill.Presentation.Compare;
 using Squill.Presentation.Editor;
 using Squill.Presentation.Localization;
+using Squill.Presentation.Results;
 using Squill.Sql.Analysis;
 using Squill.Sql.Syntax;
 
@@ -48,6 +49,7 @@ public sealed partial class AssistantViewModel : ViewModelBase
     private readonly Func<AssistantSettings, IAssistantProvider> _providers;
     private readonly Func<AssistantFailure?> _failure;
     private readonly Action<string>? _copy;
+    private readonly Func<IGridDataSource?>? _currentResult;
     private readonly List<AssistantMessage> _history = [];
     private CancellationTokenSource? _cts;
     private AssistantFailure? _fixing;
@@ -61,6 +63,7 @@ public sealed partial class AssistantViewModel : ViewModelBase
     /// <param name="providers">Creates the provider for the settings in force.</param>
     /// <param name="failure">Gives the statement that failed last in the tab, or <see langword="null"/>.</param>
     /// <param name="copy">Puts text on the clipboard; <see langword="null"/> when the head has none.</param>
+    /// <param name="currentResult">Gives the grid of the result shown in the tab, or <see langword="null"/>; read only when the user ticks sample rows and the setting allows it.</param>
     public AssistantViewModel(
         ISqlEditor editor,
         ConnectionProfile profile,
@@ -69,7 +72,8 @@ public sealed partial class AssistantViewModel : ViewModelBase
         ISecretStore secrets,
         Func<AssistantSettings, IAssistantProvider> providers,
         Func<AssistantFailure?> failure,
-        Action<string>? copy = null)
+        Action<string>? copy = null,
+        Func<IGridDataSource?>? currentResult = null)
     {
         _editor = editor;
         _profile = profile;
@@ -79,6 +83,7 @@ public sealed partial class AssistantViewModel : ViewModelBase
         _providers = providers;
         _failure = failure;
         _copy = copy;
+        _currentResult = currentResult;
     }
 
     /// <summary>Gets or sets the action the next request performs.</summary>
@@ -100,6 +105,21 @@ public sealed partial class AssistantViewModel : ViewModelBase
     /// <summary>Gets the reason the assistant cannot be used, empty when it can; the panel links to the settings next to it.</summary>
     [ObservableProperty]
     public partial string DisabledReason { get; private set; } = "";
+
+    /// <summary>Gets or sets whether the next request carries the first rows of the current result; reset after each send. Rows go out only when <see cref="CanIncludeSampleRows"/> and the connection is not Production.</summary>
+    [ObservableProperty]
+    public partial bool IncludeSampleRows { get; set; }
+
+    /// <summary>Gets whether the setting allows sample rows and the current result has a column and a row.</summary>
+    [ObservableProperty]
+    public partial bool CanIncludeSampleRows { get; private set; }
+
+    partial void OnIncludeSampleRowsChanged(bool value)
+    {
+        // The preview is what is sent: rebuild it so it always matches the switch.
+        if (Preview is not null)
+            _ = PrepareAsync();
+    }
 
     /// <summary>Gets the exact request waiting for <see cref="SendAsync"/> or <see cref="CancelPreview"/>, or <see langword="null"/>.</summary>
     [ObservableProperty]
@@ -143,6 +163,7 @@ public sealed partial class AssistantViewModel : ViewModelBase
     {
         var s = (await _settings.LoadAsync(ct)).Assistant ?? AssistantSettings.Default;
         IsFeatureEnabled = s.Enabled;
+        CanIncludeSampleRows = s.SendSampleRows && _currentResult?.Invoke() is { Columns.Count: > 0, RowCount: > 0 };
         if (!s.Enabled)
             DisabledReason = UiText.Get("assistant.disabled");
         else if (!s.IsLocal && string.IsNullOrEmpty(await _secrets.GetAsync(SecretKeys.AssistantKey(s.Provider.ToString()), ct)))
@@ -197,7 +218,17 @@ public sealed partial class AssistantViewModel : ViewModelBase
                 break;
         }
 
-        var input = new AssistantContextInput(instruction, dialect.ToString(), "", sql, ReferencedTables(sql, dialect), _schema(), _profile.Environment, Redact());
+        IReadOnlyList<string>? sampleColumns = null;
+        List<IReadOnlyList<string?>>? sampleRows = null;
+        if (IncludeSampleRows && CanIncludeSampleRows && !Redact() && _currentResult?.Invoke() is { } grid)
+        {
+            sampleColumns = [.. grid.Columns.Select(c => c.Name)];
+            sampleRows = [];
+            for (long r = 0; r < Math.Min(grid.RowCount, 5); r++)
+                sampleRows.Add([.. grid.Columns.Select((c, i) => CellFormatter.Format(grid.GetCell(r, i), c))]);
+        }
+
+        var input = new AssistantContextInput(instruction, dialect.ToString(), "", sql, ReferencedTables(sql, dialect), _schema(), _profile.Environment, Redact(), sampleColumns, sampleRows);
         Preview = AssistantContextBuilder.Build(input, settings, _history);
         _pendingInstruction = instruction;
     }
@@ -224,7 +255,11 @@ public sealed partial class AssistantViewModel : ViewModelBase
     }
 
     /// <summary>Drops the previewed request without sending it.</summary>
-    public void CancelPreview() => Preview = null;
+    public void CancelPreview()
+    {
+        Preview = null;
+        IncludeSampleRows = false;
+    }
 
     /// <summary>Sends the previewed request (the user confirmed it) and shows the reply as blocks.</summary>
     /// <param name="ct">Cancellation token.</param>
@@ -234,6 +269,7 @@ public sealed partial class AssistantViewModel : ViewModelBase
         if (Preview is not { } preview || IsBusy)
             return;
         Preview = null;
+        IncludeSampleRows = false;
         Error = "";
         Blocks.Clear();
         Diff = [];

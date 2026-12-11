@@ -4,6 +4,7 @@ using Squill.Platform.Secrets;
 using Squill.Platform.Settings;
 using Squill.Presentation.Assistant;
 using Squill.Presentation.Editor;
+using Squill.Presentation.Results;
 using Xunit;
 
 namespace Squill.Presentation.Tests.Assistant;
@@ -35,16 +36,17 @@ public sealed class AssistantViewModelTests
         [new(null, "orders", TableKind.Table, [new("id", "int", false, true, null), new("note", "text", true, false, null)], [], [])]);
 
     private static (AssistantViewModel Vm, StubSqlEditor Editor, FakeProvider Provider, InMemorySecretStore Secrets) Make(
-        bool enabled = true, bool key = true, ConnectionEnvironment env = ConnectionEnvironment.None, AssistantFailure? failure = null, string reply = "```sql\nselect 1\n```")
+        bool enabled = true, bool key = true, ConnectionEnvironment env = ConnectionEnvironment.None, AssistantFailure? failure = null, string reply = "```sql\nselect 1\n```",
+        bool sampleRows = false, IGridDataSource? grid = null)
     {
         var editor = new StubSqlEditor { Text = "select * from orders" };
         var provider = new FakeProvider(reply);
         var secrets = new InMemorySecretStore();
         if (key)
             secrets.SetAsync(SecretKeys.AssistantKey(AssistantProviderKind.OpenAiCompatible.ToString()), "k", TestContext.Current.CancellationToken).AsTask().Wait();
-        var settings = AppSettings.Default with { Assistant = new AssistantSettings(Enabled: enabled, Model: "m") };
+        var settings = AppSettings.Default with { Assistant = new AssistantSettings(Enabled: enabled, Model: "m", SendSampleRows: sampleRows) };
         var profile = new ConnectionProfile(Guid.NewGuid(), "p", DatabaseDialect.PostgreSql, "h", 1, "d", "u", null, null, env);
-        var vm = new AssistantViewModel(editor, profile, () => Schema, new MemorySettings(settings), secrets, _ => provider, () => failure);
+        var vm = new AssistantViewModel(editor, profile, () => Schema, new MemorySettings(settings), secrets, _ => provider, () => failure, null, () => grid);
         return (vm, editor, provider, secrets);
     }
 
@@ -233,5 +235,79 @@ public sealed class AssistantViewModelTests
         var blocks = AssistantViewModel.Split("A\n```sql\nselect 1\n```\nB\n```\nselect 2\n```");
         Assert.Equal(["A", "select 1", "B", "select 2"], blocks.Select(b => b.Text));
         Assert.Equal([false, true, false, true], blocks.Select(b => b.IsSql));
+    }
+
+    private sealed class FakeGrid(int rows, bool throws = false) : IGridDataSource
+    {
+        public IReadOnlyList<ColumnInfo> Columns { get; } = [new("id", "int", typeof(int), false, 0), new("note", "text", typeof(string), true, 1)];
+        public long RowCount => rows;
+        public bool IsComplete => true;
+        public bool IsTruncated => false;
+        public event EventHandler? Changed { add { } remove { } }
+
+        public object? GetCell(long row, int column) =>
+            throws ? throw new InvalidOperationException("read") : column == 0 ? (int)row : row == 1 ? null : "n" + row;
+    }
+
+    private static async Task<AssistantViewModel> Explain(AssistantViewModel vm, bool tick)
+    {
+        await vm.RefreshAsync(TestContext.Current.CancellationToken);
+        vm.IncludeSampleRows = tick;
+        await vm.BeginAsync(AssistantAction.Explain, TestContext.Current.CancellationToken);
+        return vm;
+    }
+
+    [Fact]
+    public async Task SampleRows_NotSentByDefault_AndNeverReadFromTheGrid()
+    {
+        var (vm, _, _, _) = Make(sampleRows: true, grid: new FakeGrid(8, throws: true));
+        await Explain(vm, tick: false);
+        Assert.DoesNotContain("Sample rows", vm.Preview!.Text);
+    }
+
+    [Fact]
+    public async Task SampleRows_SettingOff_TickDoesNothing()
+    {
+        var (vm, _, _, _) = Make(sampleRows: false, grid: new FakeGrid(8, throws: true));
+        await Explain(vm, tick: true);
+        Assert.False(vm.CanIncludeSampleRows);
+        Assert.DoesNotContain("Sample rows", vm.Preview!.Text);
+    }
+
+    [Fact]
+    public async Task SampleRows_SettingOnAndTicked_FirstFiveRowsInPreviewAndPayload_NullKept()
+    {
+        var (vm, _, provider, _) = Make(sampleRows: true, grid: new FakeGrid(8));
+        await Explain(vm, tick: true);
+        Assert.True(vm.CanIncludeSampleRows);
+        Assert.Contains("Sample rows (id, note)", vm.Preview!.Text);
+        Assert.Contains("n4", vm.Preview.Text);
+        Assert.DoesNotContain("n5", vm.Preview.Text);
+        await vm.SendAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(vm.Preview?.Text ?? provider.Requests[0].Messages[^1].Content, provider.Requests[0].Messages[^1].Content);
+        Assert.Contains("Sample rows", provider.Requests[0].Messages[^1].Content);
+        Assert.DoesNotContain("n5", provider.Requests[0].Messages[^1].Content);
+        Assert.False(vm.IncludeSampleRows);
+    }
+
+    [Fact]
+    public async Task SampleRows_ProductionConnection_NoRowsAndNoError()
+    {
+        var (vm, _, _, _) = Make(env: ConnectionEnvironment.Production, sampleRows: true, grid: new FakeGrid(8, throws: true));
+        await Explain(vm, tick: true);
+        Assert.Equal("", vm.Error);
+        Assert.DoesNotContain("Sample rows", vm.Preview!.Text);
+    }
+
+    [Fact]
+    public async Task SampleRows_ToggleWithOpenPreview_RebuildsIt()
+    {
+        var (vm, _, _, _) = Make(sampleRows: true, grid: new FakeGrid(3));
+        await Explain(vm, tick: false);
+        Assert.DoesNotContain("Sample rows", vm.Preview!.Text);
+        vm.IncludeSampleRows = true;
+        Assert.Contains("Sample rows", vm.Preview!.Text);
+        vm.CancelPreview();
+        Assert.False(vm.IncludeSampleRows);
     }
 }

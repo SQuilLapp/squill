@@ -1,6 +1,6 @@
 # P22-05 - AI assistant: the per-request sample rows choice (Presentation)
 
-Status: todo
+Status: done
 Depends on: P21-94
 
 ## Goal
@@ -23,10 +23,10 @@ Exists today (checked in the code at `14f14d9`):
 - The heads (P22-06, P22-07), more than 5 rows, choosing columns.
 
 ## Tasks
-- [ ] Tests first (fake provider, `SyntheticGridSource` or a fake `IGridDataSource`): no rows sent by default; setting off + tick -> no rows and `CanIncludeSampleRows` false; setting on + tick -> the preview and the payload received by the fake provider both contain the `Sample rows` section with exactly the first 5 rows; NULL cell; Production connection -> no rows; the tick resets after `SendAsync`; toggling with an open preview rebuilds it.
-- [ ] Implement in `AssistantViewModel` and `AppComposition`; XML doc on new members.
-- [ ] UiText: none needed here (labels come with the heads).
-- [ ] Recipe 2 acceptance.
+- [x] Tests first (fake provider, `SyntheticGridSource` or a fake `IGridDataSource`): no rows sent by default; setting off + tick -> no rows and `CanIncludeSampleRows` false; setting on + tick -> the preview and the payload received by the fake provider both contain the `Sample rows` section with exactly the first 5 rows; NULL cell; Production connection -> no rows; the tick resets after `SendAsync`; toggling with an open preview rebuilds it.
+- [x] Implement in `AssistantViewModel` and `AppComposition`; XML doc on new members.
+- [x] UiText: none needed here (labels come with the heads).
+- [x] Recipe 2 acceptance.
 
 ## Acceptance criteria
 - Recipe 2 acceptance ([phase 21 recipe](../phase-21/recipe.md)); the new tests fail before the change; the existing assistant tests stay green unchanged.

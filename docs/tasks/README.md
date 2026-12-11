@@ -563,7 +563,7 @@ Depends on: <card ids, ranges allowed>
 | [P22-03](phase-22/P22-03-mysql-dump-view-bodies.md) | MySQL / MariaDB dump: unqualified names inside view bodies | P21-124 | done |
 | [P22-04](phase-22/P22-04-query-toolbar-ai-button-overlap.md) | Query toolbar: the AI button no longer covers the transaction mode buttons | none | done |
 | [P22-21](phase-22/P22-21-drive-window-picker-and-modifier-click.md) | Tooling: file picker windows and modifier clicks in Drive-Window.ps1 | none | done |
-| [P22-05](phase-22/P22-05-presentation-assistant-sample-rows.md) | AI assistant: the per-request sample rows choice (Presentation) | P21-94 | todo |
+| [P22-05](phase-22/P22-05-presentation-assistant-sample-rows.md) | AI assistant: the per-request sample rows choice (Presentation) | P21-94 | done |
 | [P22-06](phase-22/P22-06-winui-assistant-sample-rows-and-fix-diff.md) | AI assistant: sample rows tick and fix diff rows (WinUI) | P22-05 | todo |
 | [P22-07](phase-22/P22-07-avalonia-assistant-sample-rows-and-fix-diff.md) | AI assistant: sample rows tick and fix diff rows (Avalonia), docs | P22-05, P22-06 | todo |
 | [P22-08](phase-22/P22-08-platform-dbeaver-profile-reader.md) | Platform: read DBeaver connection profiles (.dbp, data-sources.json) | none | todo |

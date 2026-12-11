@@ -123,7 +123,7 @@ public static class AppComposition
             ? new Squill.Platform.Assistant.AnthropicProvider(AssistantHttp, a, secretStore)
             : new Squill.Platform.Assistant.OpenAiCompatibleProvider(AssistantHttp, a, secretStore));
         workspace.AssistantFactory = tab => new Squill.Presentation.Assistant.AssistantViewModel(
-            tab.Editor, tab.Session.Profile, () => tab.Session.Schema, settings, secretStore, assistantProviders, () => tab.LastFailure, copyToClipboard);
+            tab.Editor, tab.Session.Profile, () => tab.Session.Schema, settings, secretStore, assistantProviders, () => tab.LastFailure, copyToClipboard, () => tab.SelectedResult?.DisplayGrid);
         workspace.RecentFilesStore = new Squill.Platform.Files.JsonRecentFilesStore(paths);
         workspace.BookmarkStore = new Squill.Platform.Files.JsonBookmarkStore(paths);
         workspace.LocalHistoryStore = new Squill.Platform.LocalHistory.FileLocalHistoryStore(paths);
