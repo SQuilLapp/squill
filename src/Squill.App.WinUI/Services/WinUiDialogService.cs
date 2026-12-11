@@ -167,6 +167,22 @@ internal sealed class WinUiDialogService : IDialogService
     }
 
     /// <inheritdoc />
+    public async ValueTask ShowDBeaverImportAsync(Squill.Presentation.Connections.DBeaverImportViewModel import)
+    {
+        if (_window?.Content is not FrameworkElement { XamlRoot: not null } root)
+            return;
+        await Gate.WaitAsync();
+        try
+        {
+            await Views.DBeaverImportDialog.ShowAsync(root, import);
+        }
+        finally
+        {
+            Gate.Release();
+        }
+    }
+
+    /// <inheritdoc />
     public async ValueTask ShowTestDataAsync(Squill.Presentation.TestData.TestDataViewModel testData)
     {
         if (_window is null)

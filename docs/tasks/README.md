@@ -568,7 +568,7 @@ Depends on: <card ids, ranges allowed>
 | [P22-07](phase-22/P22-07-avalonia-assistant-sample-rows-and-fix-diff.md) | AI assistant: sample rows tick and fix diff rows (Avalonia), docs | P22-05, P22-06 | done |
 | [P22-08](phase-22/P22-08-platform-dbeaver-profile-reader.md) | Platform: read DBeaver connection profiles (.dbp, data-sources.json) | none | done |
 | [P22-09](phase-22/P22-09-presentation-dbeaver-import.md) | Presentation: the DBeaver import flow | P22-08 | done |
-| [P22-10](phase-22/P22-10-winui-dbeaver-import.md) | WinUI: import connections from DBeaver | P22-09, P22-21 | todo |
+| [P22-10](phase-22/P22-10-winui-dbeaver-import.md) | WinUI: import connections from DBeaver | P22-09, P22-21 | done |
 | [P22-11](phase-22/P22-11-avalonia-dbeaver-import.md) | Avalonia: import connections from DBeaver, docs | P22-09, P22-10 | todo |
 | [P22-12](phase-22/P22-12-core-mysql-type-mapper-and-pairs.md) | Core: MySQL type mapper and a pair table for the cross-engine compare | P21-72 | todo |
 | [P22-13](phase-22/P22-13-sql-mysql-to-postgres-migration-script.md) | Sql: PostgreSQL migration script from a MySQL comparison | P22-12 | todo |

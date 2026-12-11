@@ -152,6 +152,7 @@ public sealed partial class MainWindow
         Head("app.settings", "palette.action.app.settings", "menu.tools", null, "action", () => OnSettingsClicked(null!, null!));
         Head("workspace.toggleProperties", "palette.action.workspace.toggleProperties", "menu.view", null, "action", () => workspace.TogglePropertiesPanelCommand.Execute(null));
         Head("app.newConnection", "palette.action.app.newConnection", "menu.database", null, "action", () => workspace.ConnectionList.NewCommand.Execute(null));
+        Head("app.importDBeaver", "palette.action.app.importDBeaver", "menu.database", null, "action", () => workspace.ConnectionList.ImportDBeaverCommand.Execute(null));
         Head("app.checkUpdates", "palette.action.app.checkUpdates", "menu.help", null, "action", () => OnCheckForUpdatesClicked(null!, null!));
         Head("app.about", "palette.action.app.about", "menu.help", null, "action", () => OnAboutClicked(null!, null!));
         Head("app.openDataFolder", "palette.action.app.openDataFolder", "menu.file", null, "action", () => OnOpenDataFolder(null!, null!));
@@ -181,7 +182,7 @@ public sealed partial class MainWindow
         _compareItem = Item("menu.compareSchemas", () => Workspace.OpenSchemaCompareCommand, null, OnCompareClicked);
         _monitorItem = Item("menu.sessionsMonitor", () => Workspace.OpenSessionsMonitorCommand, null, OnMonitorClicked);
         _securityItem = Item("menu.security", () => Workspace.OpenSecurityCommand, null, OnSecurityClicked);
-        MainMenu.Items.Add(Menu("menu.database", Item("menu.newTable", () => Workspace.NewTableCommand, null, OnNewTableClicked), _compareItem, _monitorItem, _securityItem));
+        MainMenu.Items.Add(Menu("menu.database", Plain("menu.importDBeaver", (_, _) => Workspace.ConnectionList.ImportDBeaverCommand.Execute(null)), Item("menu.newTable", () => Workspace.NewTableCommand, null, OnNewTableClicked), _compareItem, _monitorItem, _securityItem));
         ToolsMenu = Menu("menu.tools", Plain("menu.settings", OnSettingsClicked, "app.settings"));
         MainMenu.Items.Add(ToolsMenu);
         MainMenu.Items.Add(Menu("menu.help", Plain("menu.checkForUpdates", OnCheckForUpdatesClicked), Plain("menu.reportIssue", OnReportIssueClicked), Plain("menu.about", OnAboutClicked)));
