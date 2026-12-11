@@ -33,5 +33,11 @@ Exists today (checked in the code):
 ## Risks
 - The DB2 image needs `--privileged`; Podman on WSL may refuse it. That outcome is a valid result of the card.
 
+## Notes (2026-12-11, blocked, status stays todo)
+- Checked: Podman 5.6.2 is installed and `icr.io` answers (HTTP 401 on `/v2/`, the usual token challenge). No container was started, no image pulled, nothing created; the seven pre-existing containers were not touched.
+- Blocker: the Db2 Community image refuses to start without `LICENSE=accept` (desk research, not verified here), and the card does not say that the owner accepts the IBM Db2 Community Edition terms. Accepting a licence is the owner's decision.
+- Proposed fix: the owner either accepts the Db2 Community Edition terms (and the card then states "the owner accepted `LICENSE=accept` on <date>"), or tells us to skip DB2. Then rerun the card unchanged.
+- Unverified: image name and tag, `--privileged` need on this Podman, image size, startup time, every ODBC behaviour listed in the design.
+
 ## Suggested commit message
 Probe DB2 LUW through the own ODBC layer and record the verdict
