@@ -1,6 +1,6 @@
 # P21-93 - AI assistant (2/5): schema context, privacy filter and the payload preview
 
-Status: todo
+Status: done
 Depends on: P21-92
 
 ## Goal
@@ -19,7 +19,7 @@ Exists today: `SchemaSnapshot` (tables, columns, keys, FKs, views, routines), `S
 - The assistant view-model and actions (P21-94).
 
 ## Tests and tasks
-- [ ] Tests: table selection and cap, FK neighbours, no data by default, sample rows only with both switches, redaction of literals and names, preview equals what the fake provider receives (byte for byte).
+- [x] Tests: table selection and cap, FK neighbours, no data by default, sample rows only with both switches, redaction of literals and names, preview equals what the fake provider receives (byte for byte).
 
 ## Acceptance criteria
 - Recipe 2 common acceptance.
@@ -32,3 +32,8 @@ Exists today: `SchemaSnapshot` (tables, columns, keys, FKs, views, routines), `S
 
 ## Suggested commit message
 Build the AI assistant schema context with a privacy filter and an exact payload preview
+
+## Done notes
+- Added `AssistantContextBuilder`, `AssistantContextInput` and `AssistantPayloadPreview` in `Squill.Platform/Assistant`; the preview holds the very `AssistantRequest` that `ConfirmAndSend` passes to the provider.
+- The caller passes the referenced table names (resolved from the editor statement in P21-94); the builder does not parse SQL.
+- `Include comments` is not implemented: `SchemaSnapshot` carries no comments. `Redact literals` default per environment is chosen by the caller (P21-94).
