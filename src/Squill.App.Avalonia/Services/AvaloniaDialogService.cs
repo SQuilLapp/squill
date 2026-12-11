@@ -101,6 +101,13 @@ internal sealed class AvaloniaDialogService : IDialogService
     }
 
     /// <inheritdoc />
+    public async ValueTask ShowDBeaverImportAsync(Squill.Presentation.Connections.DBeaverImportViewModel import)
+    {
+        if (Owner is { } owner)
+            await Views.DBeaverImportWindow.ShowAsync(owner, import);
+    }
+
+    /// <inheritdoc />
     public async ValueTask<string?> PickSaveFileAsync(string suggestedName, string extension)
     {
         var storage = Owner?.StorageProvider;

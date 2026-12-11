@@ -219,6 +219,7 @@ public sealed partial class MainWindow : Window
         Head("app.settings", "palette.action.app.settings", "menu.tools", null, OpenSettings);
         Head("workspace.toggleProperties", "palette.action.workspace.toggleProperties", "menu.view", null, () => workspace.TogglePropertiesPanelCommand.Execute(null));
         Head("app.newConnection", "palette.action.app.newConnection", "menu.database", null, () => workspace.ConnectionList.NewCommand.Execute(null));
+        Head("app.importDBeaver", "palette.action.app.importDBeaver", "menu.database", null, () => workspace.ConnectionList.ImportDBeaverCommand.Execute(null));
         Head("app.checkUpdates", "palette.action.app.checkUpdates", "menu.help", null, () => OnCheckForUpdatesClicked(null, null!));
         Head("app.about", "palette.action.app.about", "menu.help", null, () => OnAboutClicked(null, null!));
         Head("app.openDataFolder", "palette.action.app.openDataFolder", "menu.file", null, () => OnOpenDataFolder(null, null!));

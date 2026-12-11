@@ -133,6 +133,7 @@
               <MenuItem Name="FormatMenuItem" Header="{loc:Text menu.format}" Command="{Binding ActiveTab.FormatDocumentCommand}" />
             </MenuItem>
             <MenuItem Header="{loc:Text menu.database}">
+              <MenuItem Name="ImportDBeaverMenuItem" Header="{loc:Text menu.importDBeaver}" Command="{Binding ConnectionList.ImportDBeaverCommand}" />
               <MenuItem Header="{loc:Text menu.newTable}" Command="{Binding NewTableCommand}" />
               <MenuItem Header="{loc:Text menu.compareSchemas}" Command="{Binding OpenSchemaCompareCommand}" ToolTip.Tip="{Binding SchemaCompareDisabledReason}" />
               <MenuItem Header="{loc:Text menu.sessionsMonitor}" Command="{Binding OpenSessionsMonitorCommand}" ToolTip.Tip="{Binding SessionsMonitorDisabledReason}" />
