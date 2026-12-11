@@ -118,7 +118,7 @@ public sealed partial class AssistantViewModel : ViewModelBase
     {
         // The preview is what is sent: rebuild it so it always matches the switch.
         if (Preview is not null)
-            _ = PrepareAsync();
+            _ = PrepareAsync(CancellationToken.None);
     }
 
     /// <summary>Gets the exact request waiting for <see cref="SendAsync"/> or <see cref="CancelPreview"/>, or <see langword="null"/>.</summary>

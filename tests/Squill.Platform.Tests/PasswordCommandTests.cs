@@ -16,6 +16,9 @@ public sealed class PasswordCommandTests : IDisposable
             Directory.Delete(_dir, recursive: true);
     }
 
+    // A cold powershell.exe start can pass the 10 s default on a loaded runner; the timeout test sets its own.
+    private static PasswordCommandRunner Runner() => new(TimeSpan.FromSeconds(60));
+
     // The scripts are run by an explicit shell chosen by the test: the runner itself never uses one.
     private static string Script(string script) => OperatingSystem.IsWindows()
         ? $"powershell.exe -NoProfile -NonInteractive -Command \"{script}\""
@@ -37,7 +40,7 @@ public sealed class PasswordCommandTests : IDisposable
 
     [Fact]
     public async Task RunAsync_ReturnsTrimmedStandardOutput() =>
-        Assert.Equal("s3 cret", await new PasswordCommandRunner().RunAsync(Script(OperatingSystem.IsWindows() ? "Write-Output '  s3 cret  '" : "echo '  s3 cret  '"), _ct));
+        Assert.Equal("s3 cret", await Runner().RunAsync(Script(OperatingSystem.IsWindows() ? "Write-Output '  s3 cret  '" : "echo '  s3 cret  '"), _ct));
 
     [Fact]
     public async Task RunAsync_ShellMetacharactersInArguments_AreNotInterpreted()
@@ -54,7 +57,7 @@ public sealed class PasswordCommandTests : IDisposable
         var script = OperatingSystem.IsWindows()
             ? "[Console]::Out.Write('LEAK'); [Console]::Error.Write('denied'); exit 3"
             : "printf LEAK; printf denied >&2; exit 3";
-        var ex = await Assert.ThrowsAsync<PasswordCommandException>(async () => await new PasswordCommandRunner().RunAsync(Script(script), _ct));
+        var ex = await Assert.ThrowsAsync<PasswordCommandException>(async () => await Runner().RunAsync(Script(script), _ct));
         Assert.Equal((PasswordCommandFailure.ExitCode, "3", "denied"), (ex.Failure, ex.Detail, ex.StandardError));
         Assert.DoesNotContain("LEAK", ex.ToString());
     }
@@ -62,7 +65,7 @@ public sealed class PasswordCommandTests : IDisposable
     [Fact]
     public async Task RunAsync_EmptyOutput_Throws()
     {
-        var ex = await Assert.ThrowsAsync<PasswordCommandException>(async () => await new PasswordCommandRunner().RunAsync(Script(OperatingSystem.IsWindows() ? "Write-Output '   '" : "echo '   '"), _ct));
+        var ex = await Assert.ThrowsAsync<PasswordCommandException>(async () => await Runner().RunAsync(Script(OperatingSystem.IsWindows() ? "Write-Output '   '" : "echo '   '"), _ct));
         Assert.Equal(PasswordCommandFailure.EmptyOutput, ex.Failure);
     }
 
@@ -76,7 +79,7 @@ public sealed class PasswordCommandTests : IDisposable
 
     [Fact]
     public async Task RunAsync_ClosedStandardInput_DoesNotWaitForInput() =>
-        Assert.Equal("eof", await new PasswordCommandRunner().RunAsync(Script(OperatingSystem.IsWindows() ? "[Console]::In.ReadToEnd() | Out-Null; Write-Output eof" : "cat >/dev/null; echo eof"), _ct));
+        Assert.Equal("eof", await Runner().RunAsync(Script(OperatingSystem.IsWindows() ? "[Console]::In.ReadToEnd() | Out-Null; Write-Output eof" : "cat >/dev/null; echo eof"), _ct));
 
     [Fact]
     public async Task Store_TrustsOnlyTheExactConfirmedCommand_AndNeverWritesItInTheProfileFile()
