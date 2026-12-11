@@ -534,7 +534,7 @@ Depends on: <card ids, ranges allowed>
 | [P21-93](phase-21/P21-93-ai-context-and-privacy.md) | AI assistant (2/5): schema context, privacy filter and the payload preview | P21-92 | done |
 | [P21-94](phase-21/P21-94-presentation-ai-assistant.md) | AI assistant (3/5): Presentation (generate SQL, explain, fix an error) | P21-93, P21-30 | done |
 | [P21-95](phase-21/P21-95-winui-ai-assistant.md) | AI assistant (4/5): WinUI panel and settings | P21-94 | done |
-| [P21-96](phase-21/P21-96-avalonia-ai-assistant.md) | AI assistant (5/5): Avalonia panel and settings, README and privacy notes | P21-94, P21-95 | todo |
+| [P21-96](phase-21/P21-96-avalonia-ai-assistant.md) | AI assistant (5/5): Avalonia panel and settings, README and privacy notes | P21-94, P21-95 | done |
 | [P21-97](phase-21/P21-97-mariadb-activity-statement-text.md) | MariaDB: blocked statement text in the activity reader | P21-01 | done |
 | [P21-98](phase-21/P21-98-mariadb-corpus-and-tls-tests.md) | MariaDB: SQL corpus JSON operators and the TLS test premise | P21-01 | done |
 | [P21-99](phase-21/P21-99-oracle-wallet-editor-field.md) | Oracle: wallet folder in the connection editors | P21-08 | done |

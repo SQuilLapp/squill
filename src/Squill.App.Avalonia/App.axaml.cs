@@ -1,3 +1,4 @@
+using Avalonia.Input.Platform;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
@@ -49,7 +50,8 @@ public sealed partial class App : Application
             // SQUILL_DATA_DIR redirects profiles, settings and history (used to run against a throwaway data directory).
             var dataDir = Environment.GetEnvironmentVariable("SQUILL_DATA_DIR");
             _paths = new AppPaths(string.IsNullOrEmpty(dataDir) ? null : dataDir);
-            Services = AppComposition.Create(platform, _paths, new JsonDiagramLayoutStore(_paths), ErDiagramCanvas.MeasureText);
+            Services = AppComposition.Create(platform, _paths, new JsonDiagramLayoutStore(_paths), ErDiagramCanvas.MeasureText,
+                copyToClipboard: text => _ = desktop.MainWindow?.Clipboard?.SetTextAsync(text));
             desktop.MainWindow = GridBench.IsRequested(desktop.Args) ? GridBench.Start(desktop)
                 : Environment.GetEnvironmentVariable("SQUILL_STYLE_GALLERY") == "1" ? new StyleGallery()
                 : CreateMainWindow(Services);

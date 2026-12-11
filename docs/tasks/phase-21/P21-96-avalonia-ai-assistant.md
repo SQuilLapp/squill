@@ -1,6 +1,6 @@
 # P21-96 - AI assistant (5/5): Avalonia panel and settings, README and privacy notes
 
-Status: todo
+Status: done
 Depends on: P21-94, P21-95
 
 ## Goal
@@ -16,8 +16,8 @@ Exists today: Avalonia settings window and query tab.
 - WinUI.
 
 ## Tasks
-- [ ] Headless tests; publish and drive (recipe 3) against the fake server.
-- [ ] README section, `docs/release.md` privacy paragraph, ADR, `CHANGELOG.md` line.
+- [x] Headless tests; publish and drive (recipe 3) against the fake server.
+- [x] README section, `docs/release.md` privacy paragraph, ADR, `CHANGELOG.md` line.
 
 ## Acceptance criteria
 - Recipe 2 and 3 acceptance (Avalonia); docs written.
@@ -30,3 +30,9 @@ Exists today: Avalonia settings window and query tab.
 
 ## Suggested commit message
 Show the AI assistant in the Avalonia head and document its privacy rules
+
+## Done notes
+- Avalonia: `AssistantPanel` (code-built, row under the editor, same behaviour as WinUI), `AssistantPreviewWindow` (exact payload read-only, `Send` never default, `Enter` and `Escape` cancel), toolbar `AI` button hidden while the feature is off, settings page `AI assistant`; clipboard wired in `App`, `Settings...` link opens the settings window, closing it refreshes the toolbar entry.
+- Docs: README section, `docs/release.md` privacy paragraph, ADR 0019, CHANGELOG line.
+- Tests: 2 headless tests (`AssistantUiTests`: preview Enter cancels and only the button sends; settings switch stores only the assistant block).
+- Not built: fix diff rows, as in WinUI.

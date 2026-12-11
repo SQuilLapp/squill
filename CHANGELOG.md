@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- AI assistant (optional, off by default), both heads: a panel under the editor to generate SQL, explain a statement and fix a failed one with an OpenAI-compatible or Anthropic provider (a local Ollama or LM Studio works too). Every request is shown in full and sent only when you press `Send`; table structure only, no rows; the API key stays in the system secret store. See `Settings > AI assistant`.
+
 ## [0.6.0] - 2026-12-04
 
 ### Added

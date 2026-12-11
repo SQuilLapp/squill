@@ -35,6 +35,8 @@ namespace Squill.App.Avalonia.Views;
 public sealed partial class QueryTabView : UserControl
 {
     private QueryTabViewModel? _tab;
+    private readonly AssistantPanel _assistant = new();
+    private Squill.Presentation.Assistant.AssistantViewModel? _assistantVm;
     private ResultViewModel? _result;
     private RowTextFormat _lastCopyFormat = RowTextFormat.Csv;
     private ResultEditorViewModel? _editor;
@@ -50,6 +52,9 @@ public sealed partial class QueryTabView : UserControl
     public QueryTabView()
     {
         InitializeComponent();
+        Grid.SetRow(_assistant, 3);
+        Grid.SetColumnSpan(_assistant, 2);
+        EditorGrid.Children.Add(_assistant);
         GridToggle.Click += (_, _) => SetChartMode(false);
         ChartToggle.Click += (_, _) => SetChartMode(true);
         MapClose.Content = UiText.Get("preview.close");
@@ -172,6 +177,25 @@ public sealed partial class QueryTabView : UserControl
             EnvStripe.Bind(Border.BackgroundProperty, EnvStripe.GetResourceObservable(key));
     }
 
+    private void OnAssistantChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(Squill.Presentation.Assistant.AssistantViewModel.IsFeatureEnabled))
+            SyncAssistantButton();
+    }
+
+    // The entry point only exists while the feature is on in the settings.
+    private void SyncAssistantButton() => AssistantButton.IsVisible = _assistantVm?.IsFeatureEnabled == true;
+
+    private void OnAssistantClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_assistantVm is null)
+            return;
+        if (_assistantVm.IsOpen)
+            _assistantVm.IsOpen = false;
+        else
+            _ = _assistantVm.BeginAsync(Squill.Presentation.Assistant.AssistantAction.Generate);
+    }
+
     /// <inheritdoc />
     protected override void OnDataContextChanged(EventArgs e)
     {
@@ -187,7 +211,14 @@ public sealed partial class QueryTabView : UserControl
         EditorHost.Child = null;
         if (_clickEditor is not null)
             _clickEditor.DefinitionRequested -= OnDefinitionRequested;
+        if (_assistantVm is not null)
+            _assistantVm.PropertyChanged -= OnAssistantChanged;
         _tab = DataContext as QueryTabViewModel;
+        _assistantVm = _tab?.Assistant;
+        if (_assistantVm is not null)
+            _assistantVm.PropertyChanged += OnAssistantChanged;
+        _assistant.Attach(_assistantVm);
+        SyncAssistantButton();
         _clickEditor = _tab?.Editor as AvaloniaSqlEditor;
         if (_clickEditor is not null)
             _clickEditor.DefinitionRequested += OnDefinitionRequested;

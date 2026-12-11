@@ -91,6 +91,10 @@ Signing is optional and off unless `-Sign` is given (the release workflow turns 
 
 After the pack, the app executable and every Setup file must have an Authenticode status of `Valid`. A signed file does not remove the SmartScreen warning immediately: reputation builds up with downloads (an Azure Trusted Signing identity gets it faster than a plain certificate). Secrets are never printed and are not available to pull requests or forks.
 
+## AI assistant privacy
+
+The assistant is opt-in and sends nothing until the user turns it on in the settings **and** presses `Send` in the preview of a request. A request goes only to the provider and base URL shown in that preview (default `https://api.openai.com/v1` or the Anthropic public address, or the local server the user typed). It holds the user's prompt, the SQL dialect, the statement, and the table definitions (names, column types, keys) of the tables involved, never row data, connection names, hosts, user names or file paths. Production connections also have the string literals of the statement replaced. The API key lives in the system secret store and is sent only as the provider's authentication header; it is not logged and not written to `settings.json`. The up to 12 last messages of a tab are resent as conversation context and are forgotten when the tab closes. The app does not store replies. The provider's own retention rules apply to what it receives: use a local server when the schema must not leave the machine. Packaged builds contain no key and no default account.
+
 ## Troubleshooting
 
 - **Use another feed**: `SQUILL_UPDATE_FEED` set to a directory or an `http(s)` URL replaces the GitHub feed (used by `eng/verify-update.ps1`).

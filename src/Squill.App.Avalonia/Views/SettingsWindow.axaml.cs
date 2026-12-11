@@ -7,6 +7,8 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Squill.App.Avalonia.Services;
+using Squill.Platform.Assistant;
+using Squill.Presentation.Assistant;
 using Squill.Presentation.Keymap;
 using Squill.Presentation.Localization;
 using Squill.Core;
@@ -22,6 +24,8 @@ public sealed partial class SettingsWindow : Window
     private string? _dataDirectory;
     private UpdateViewModel? _updates;
     private KeymapViewModel? _keymap;
+    private AssistantSettingsViewModel? _assistant;
+    private bool _loadingAssistant;
     private TaskCompletionSource<Squill.Presentation.Keymap.KeyGesture?>? _capture;
 
     /// <summary>Creates the window.</summary>
@@ -31,6 +35,101 @@ public sealed partial class SettingsWindow : Window
         KeywordCaseBox.ItemsSource = Enum.GetValues<KeywordCase>();
         ScriptPolicyBox.ItemsSource = Enum.GetValues<Squill.Platform.Settings.ScriptRunPolicy>();
         AddHandler(KeyDownEvent, OnCaptureKeyDown, RoutingStrategies.Tunnel);
+        AssistantProviderBox.ItemsSource = new[] { UiText.Get("assistant.settings.providerOpenAi"), UiText.Get("assistant.settings.providerAnthropic") };
+        AssistantBaseUrl.PlaceholderText = UiText.Get("assistant.settings.baseUrlHint");
+    }
+
+    /// <summary>Gets or sets the AI assistant page's view-model; <see langword="null"/> leaves the page disabled.</summary>
+    public AssistantSettingsViewModel? Assistant
+    {
+        get => _assistant;
+        set
+        {
+            _assistant = value;
+            PageAssistant.IsEnabled = value is not null;
+            if (value is not null)
+                _ = LoadAssistantAsync();
+        }
+    }
+
+    private async Task LoadAssistantAsync()
+    {
+        if (_assistant is null)
+            return;
+        await _assistant.LoadAsync();
+        ShowAssistant();
+    }
+
+    private void ShowAssistant()
+    {
+        if (_assistant is null)
+            return;
+        var s = _assistant.Settings;
+        _loadingAssistant = true;
+        AssistantEnabled.IsChecked = s.Enabled;
+        AssistantProviderBox.SelectedIndex = (int)s.Provider;
+        AssistantBaseUrl.Text = s.BaseUrl;
+        AssistantModel.Text = s.Model;
+        AssistantSampleRows.IsChecked = s.SendSampleRows;
+        AssistantMaxTables.Value = s.MaxSchemaTables;
+        _loadingAssistant = false;
+        AssistantKeyState.Text = UiText.Get(_assistant.HasKey ? "assistant.settings.keyStored" : "assistant.settings.keyNone");
+        AssistantKeyClear.IsEnabled = _assistant.HasKey;
+        AssistantTestResult.Text = _assistant.TestResult;
+        AssistantTestButton.IsEnabled = s.Enabled;
+    }
+
+    private async Task SaveAssistantAsync()
+    {
+        if (_loadingAssistant || _assistant is null)
+            return;
+        var enabled = AssistantEnabled.IsChecked == true;
+        var provider = (AssistantProviderKind)Math.Max(0, AssistantProviderBox.SelectedIndex);
+        var baseUrl = (AssistantBaseUrl.Text ?? "").Trim();
+        var model = (AssistantModel.Text ?? "").Trim();
+        var rows = AssistantSampleRows.IsChecked == true;
+        var tables = (int)(AssistantMaxTables.Value ?? 0);
+        await _assistant.UpdateAsync(s => s with { Enabled = enabled, Provider = provider, BaseUrl = baseUrl, Model = model, SendSampleRows = rows, MaxSchemaTables = tables });
+        ShowAssistant();
+    }
+
+    private async void OnAssistantChanged(object? sender, RoutedEventArgs e) => await SaveAssistantAsync();
+
+    private async void OnAssistantSelectionChanged(object? sender, SelectionChangedEventArgs e) => await SaveAssistantAsync();
+
+    private async void OnAssistantMaxTablesChanged(object? sender, NumericUpDownValueChangedEventArgs e) => await SaveAssistantAsync();
+
+    private async void OnAssistantKeySave(object? sender, RoutedEventArgs e)
+    {
+        if (_assistant is null)
+            return;
+        await _assistant.SetKeyAsync(AssistantKey.Text ?? "");
+        AssistantKey.Text = "";
+        ShowAssistant();
+    }
+
+    private async void OnAssistantKeyClear(object? sender, RoutedEventArgs e)
+    {
+        if (_assistant is null)
+            return;
+        await _assistant.SetKeyAsync("");
+        ShowAssistant();
+    }
+
+    // The test goes through the same preview as a real request: nothing is sent unless the user presses Send.
+    private async void OnAssistantTest(object? sender, RoutedEventArgs e)
+    {
+        if (_assistant is null)
+            return;
+        await SaveAssistantAsync();
+        var preview = _assistant.PrepareTest();
+        if (await AssistantPreviewWindow.ShowAsync(this, preview))
+        {
+            AssistantTestResult.Text = "...";
+            await _assistant.SendTestAsync(preview);
+        }
+
+        ShowAssistant();
     }
 
     /// <summary>Gets or sets the keyboard shortcuts page's view-model; <see langword="null"/> leaves the page empty.</summary>
@@ -103,6 +202,7 @@ public sealed partial class SettingsWindow : Window
         PageEditor.IsVisible = nav == NavEditor;
         PageGrid.IsVisible = nav == NavGrid;
         PageKeymap.IsVisible = nav == NavKeymap;
+        PageAssistant.IsVisible = nav == NavAssistant;
         PageAdvanced.IsVisible = nav == NavAdvanced;
     }
 

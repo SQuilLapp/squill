@@ -32,6 +32,8 @@ public sealed partial class MainWindow : Window
 {
     private SettingsViewModel? _settings;
     private string? _dataDirectory;
+    private Squill.Presentation.Assistant.AssistantSettingsViewModel? _assistantSettings;
+    private Squill.Presentation.Workspace.WorkspaceViewModel? _workspace;
     private Squill.Presentation.Keymap.KeymapService? _keymap;
     private WorkspaceTabList? _tabs;
     private bool _exitConfirmed;
@@ -167,6 +169,9 @@ public sealed partial class MainWindow : Window
         KeymapInput.Service = services.Keymap;
         KeymapInput.Follow(this, ShowShortcuts);
         _keymap = services.Keymap;
+        _assistantSettings = services.Assistant;
+        _workspace = services.Workspace;
+        Views.AssistantPanel.OpenSettings = OpenSettings;
         _ = services.Keymap.LoadAsync(CancellationToken.None);
         Sidebar.Attach(services.History, services.Snippets, services.Files);
         ActiveTabView.AttachPanels(services.History, services.Snippets);
@@ -246,7 +251,12 @@ public sealed partial class MainWindow : Window
     private void OpenSettings()
     {
         if (_settings is not null)
-            new SettingsWindow { DataContext = _settings, DataDirectory = _dataDirectory, Updates = _updates, Keymap = _keymap is null ? null : new KeymapViewModel(_keymap) }.Show(this);
+        {
+            var window = new SettingsWindow { DataContext = _settings, DataDirectory = _dataDirectory, Updates = _updates, Keymap = _keymap is null ? null : new KeymapViewModel(_keymap), Assistant = _assistantSettings };
+            // The toolbar entry follows the switch of the settings page.
+            window.Closed += (_, _) => _ = _workspace?.ActiveTab?.Assistant?.RefreshAsync();
+            window.Show(this);
+        }
     }
 
     private void OnSettingsClicked(object? sender, RoutedEventArgs e) => OpenSettings();
