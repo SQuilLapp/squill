@@ -573,7 +573,7 @@ public sealed partial class QueryTabView : UserControl
     }
 
     // The entry point only exists while the feature is on in the settings.
-    private void SyncAssistantButton() => _assistantButton.Visibility = _assistantVm?.IsFeatureEnabled == true ? Visibility.Visible : Visibility.Collapsed;
+    private void SyncAssistantButton() => LayoutToolbar();
 
     private Border BuildToolbar()
     {
@@ -703,11 +703,15 @@ public sealed partial class QueryTabView : UserControl
     private void LayoutToolbar()
     {
         if (_toolbarRow is null || _toolbarRow.ActualWidth <= 0)
+        {
+            // Not laid out yet: the assistant entry point still follows the setting.
+            _assistantButton.Visibility = _assistantVm?.IsFeatureEnabled == true ? Visibility.Visible : Visibility.Collapsed;
             return;
+        }
         var tx = _transaction;
         var full = tx is null ? "" : tx.State == TransactionState.Failed ? UiText.Get("tx.status.failed") : UiText.FormatPlural("tx.pill", tx.PendingCount);
         var count = tx?.PendingCount.ToString(System.Globalization.CultureInfo.CurrentCulture) ?? "";
-        for (var level = 0; level <= 5; level++)
+        for (var level = 0; level <= 7; level++)
         {
             foreach (var chip in _chips)
                 chip.Visibility = level >= 1 ? Visibility.Collapsed : Visibility.Visible;
@@ -718,6 +722,8 @@ public sealed partial class QueryTabView : UserControl
                 icon.Visibility = level is 3 or 4 ? Visibility.Collapsed : Visibility.Visible;
             foreach (var label in _txLabels)
                 label.Visibility = level >= 5 ? Visibility.Collapsed : Visibility.Visible;
+            _format.Visibility = level >= 6 ? Visibility.Collapsed : Visibility.Visible;
+            _assistantButton.Visibility = level < 7 && _assistantVm?.IsFeatureEnabled == true ? Visibility.Visible : Visibility.Collapsed;
             _stop.Visibility = level >= 4 && _tab?.IsRunning != true ? Visibility.Collapsed : Visibility.Visible;
             _toolbarLeft.Measure(new Windows.Foundation.Size(double.PositiveInfinity, 38));
             _toolbarRight.Measure(new Windows.Foundation.Size(double.PositiveInfinity, 38));

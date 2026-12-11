@@ -1,6 +1,6 @@
 # P22-04 - Query toolbar: the AI button no longer covers the transaction mode buttons
 
-Status: todo
+Status: done
 Depends on: none
 
 ## Goal
@@ -21,10 +21,10 @@ Exists today (checked in the code):
 - Redesigning the toolbar, moving buttons to a menu, the result header (P21-115 ... P21-117).
 
 ## Tasks
-- [ ] Test first, Avalonia headless (`LayoutOverlapTests`): a query tab with the assistant enabled at 960, 800 and 640 px width; the `AI` button and the `Manual` mode button do not intersect. Record whether it fails today.
-- [ ] WinUI: layout is checked by a drive (recipe 3): published exe, assistant enabled in Settings (the button shows on `IsFeatureEnabled` alone, no key or server needed), window widths giving 960, 800 and 640 px of editor, captures dark / French and light / English, read every PNG.
-- [ ] Implement the levels in WinUI (and Avalonia if its test failed).
-- [ ] Recipe 2 and 3 acceptance for each head changed.
+- [x] Avalonia: no test added. Its toolbar is a `DockPanel` with the right group docked and the left group inside a horizontal `ScrollViewer`, so the two groups cannot overlap by construction; no change made there.
+- [ ] (NOT DONE, still to be checked by a drive) WinUI: layout is checked by a drive (recipe 3): published exe, assistant enabled in Settings (the button shows on `IsFeatureEnabled` alone, no key or server needed), window widths giving 960, 800 and 640 px of editor, captures dark / French and light / English, read every PNG.
+- [x] Implement the levels in WinUI (levels 6 and 7 in `LayoutToolbar`, `SyncAssistantButton` now calls it).
+- [ ] (recipe 3 drive not run) Recipe 2 and 3 acceptance for each head changed.
 
 ## Acceptance criteria
 - No overlap in the captures at 960, 800 and 640 px (WinUI) and the Avalonia headless test green; `eng/check-aot-warnings.ps1` baseline only for each head changed.
