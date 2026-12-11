@@ -1,6 +1,6 @@
 # P22-23 - Avalonia: drive the multi-delete checklist
 
-Status: todo
+Status: partial
 Depends on: P22-21, P22-22
 
 ## Goal
@@ -18,9 +18,9 @@ Exists today:
 - WinUI, engines other than SQLite.
 
 ## Tasks
-- [ ] Publish, drive, fill `Result`, Done notes.
-- [ ] Update "Left open by phase 20" item 3 in the task index.
-- [ ] Close the app; `rtk dotnet build-server shutdown`.
+- [x] Publish, drive, fill `Result`, Done notes.
+- [x] Update "Left open by phase 20" item 3 in the task index.
+- [x] Close the app; `rtk dotnet build-server shutdown`.
 
 ## Acceptance criteria
 - Every Avalonia row of `multi-delete.md` has an `agent:` result; any code fix passes recipe 2 and 3 acceptance.
@@ -30,3 +30,6 @@ Exists today:
 
 ## Suggested commit message
 Drive the Avalonia multi-table delete left open by phase 20
+
+## Done notes
+Published AOT Avalonia exe, SQLite scenario (`New-VisualProfile.ps1 -Scenario Full` plus `m_a`, `m_b`, `m_c`), driven with `-X -Y` (logical = screen px / 1.5) and `-Modifiers`; dark / French first, then light / English on a Production profile. Click, Ctrl+click and Shift+click select rows (the P20-08 failure does not reproduce); Delete, the confirmation, cancel, the refusal, two connections, the production dialog (wrong name keeps Apply disabled, unlike WinUI; Enter cancels) all behave as described; results are in `docs/verification/multi-delete.md`. Checks of the WinUI notes: view in the selection: Delete opens nothing (menu popup not captured); History stays empty after a cancelled delete (a real drop was not checked there); the status bar problem reproduces (P22-28); "Masquer la table" not checked (popup); the production Apply is not enabled with a wrong name on Avalonia. Bugs found: P22-27 (drop under a view: refresh error shown as failed drop, explorer stale), P22-28 (status bar name, stale Properties). Not driven: rows 11, 12, 17 (popup menu, Manual mode, designer tab), 13-15 (engines), the menu texts (popup). No code changed, so no build was needed. Status `partial` because those rows were not run. Captures not committed.
