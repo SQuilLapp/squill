@@ -15,6 +15,8 @@ public static class EditableSourceAnalyzer
     /// <returns>The edit target, or the <see cref="EditableSourceReasons"/> code of why the result is read-only.</returns>
     public static EditableSourceResult Analyze(string sql, DatabaseDialect dialect, SchemaSnapshot schema, IReadOnlyList<ColumnInfo> resultColumns)
     {
+        if (dialect == DatabaseDialect.ClickHouse)
+            return ReadOnly(EditableSourceReasons.EngineReadOnly);
         var (source, reason) = MapSource(sql, dialect, schema, resultColumns);
         if (source is null)
             return ReadOnly(reason!);

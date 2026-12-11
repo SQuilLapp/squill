@@ -27,7 +27,10 @@ public static class EditableSourceReasons
     /// <summary>A primary key column is not selected; the argument is its name.</summary>
     public const string KeyNotSelected = "keyNotSelected";
 
+    /// <summary>The engine is read-only in SQuilL (ClickHouse).</summary>
+    public const string EngineReadOnly = "engineReadOnly";
+
     /// <summary>Every code.</summary>
     public static IReadOnlyList<string> All { get; } =
-        [NotSingleStatement, NotPlainSelect, Aggregated, NotSingleTable, NotTable, NoPrimaryKey, DuplicateColumns, KeyNotSelected];
+        [NotSingleStatement, NotPlainSelect, Aggregated, NotSingleTable, NotTable, NoPrimaryKey, DuplicateColumns, KeyNotSelected, EngineReadOnly];
 }

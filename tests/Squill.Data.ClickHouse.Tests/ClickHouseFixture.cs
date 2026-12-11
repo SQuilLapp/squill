@@ -21,9 +21,8 @@ public sealed class ClickHouseFixture : IAsyncLifetime
 
     private IContainer? _container;
 
-    // The profile needs a dialect and ClickHouse has none until P22-17; the connection ignores it.
     public ConnectionProfile Profile() =>
-        new(Guid.NewGuid(), "clickhouse", DatabaseDialect.MySql, "127.0.0.1", _container!.GetMappedPublicPort(8123), null, UserName, null, null);
+        new(Guid.NewGuid(), "clickhouse", DatabaseDialect.ClickHouse, "127.0.0.1", _container!.GetMappedPublicPort(8123), null, UserName, null, null);
 
     public Task<ClickHouseDatabaseConnection> OpenAsync(string? password = Password) =>
         ClickHouseDatabaseConnection.OpenAsync(Profile(), password, TestContext.Current.CancellationToken).AsTask();

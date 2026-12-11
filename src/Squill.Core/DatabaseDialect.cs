@@ -15,4 +15,6 @@ public enum DatabaseDialect
     Oracle,
     /// <summary>IBM Informix, reached through IBM's <c>clidriver</c> over ODBC and the DRDA listener.</summary>
     Informix,
+    /// <summary>ClickHouse over HTTP, read-only in SQuilL.</summary>
+    ClickHouse,
 }

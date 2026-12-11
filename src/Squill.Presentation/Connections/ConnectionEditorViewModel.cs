@@ -300,6 +300,7 @@ public sealed partial class ConnectionEditorViewModel : ViewModelBase
         DatabaseDialect.SqlServer => 1433,
         DatabaseDialect.Oracle => 1521,
         DatabaseDialect.Informix => 9089, // the DRDA listener (drsoctcp), not the onsoctcp one on 9088
+        DatabaseDialect.ClickHouse => 8123, // the HTTP port
         _ => null,
     };
 

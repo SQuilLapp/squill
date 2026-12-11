@@ -57,6 +57,15 @@ public sealed class JsonProfileStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task SaveAsync_ClickHouseProfile_RoundTrips()
+    {
+        var profile = new ConnectionProfile(Guid.NewGuid(), "ch", DatabaseDialect.ClickHouse, "localhost", 8123, "default", "default", null, null);
+        await NewStore().SaveAsync(profile, "pw", null, _ct);
+
+        Assert.Equal([profile], await NewStore().ListAsync(_ct));
+    }
+
+    [Fact]
     public async Task ListAsync_FileFromPreviousVersion_LoadsWithDefaults()
     {
         Directory.CreateDirectory(_dir);

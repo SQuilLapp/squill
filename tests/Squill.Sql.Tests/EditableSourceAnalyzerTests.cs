@@ -65,6 +65,13 @@ public sealed class EditableSourceAnalyzerTests
     }
 
     [Fact]
+    public void ClickHouse_IsReadOnlyWhateverTheQuery()
+    {
+        Assert.Equal(EditableSourceReasons.EngineReadOnly, Run("SELECT * FROM Users", DatabaseDialect.ClickHouse, "Id", "Name", "Odd Name").Reason);
+        Assert.Null(Run("SELECT * FROM Users", DatabaseDialect.PostgreSql, "Id", "Name", "Odd Name").Reason);
+    }
+
+    [Fact]
     public void QualifiedStar_WithAlias_IsEditable()
     {
         var r = Run("SELECT u.* FROM Users u", DatabaseDialect.Sqlite, "Id", "Name", "Odd Name");

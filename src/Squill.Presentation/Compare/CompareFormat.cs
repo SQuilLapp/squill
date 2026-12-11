@@ -49,6 +49,7 @@ public static class CompareFormat
         DatabaseDialect.Sqlite => "SL",
         DatabaseDialect.Oracle => "OR",
         DatabaseDialect.Informix => "IF",
+        DatabaseDialect.ClickHouse => "CH",
         _ => "DB",
     };
 

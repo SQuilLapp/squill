@@ -1,6 +1,6 @@
 # P22-17a - ClickHouse: dialect, provider registration and the read-only answers
 
-Status: todo
+Status: done
 Depends on: P22-16
 
 ## Goal
@@ -37,7 +37,7 @@ Exists today (checked in the code at `ac4fa2c`; the first version of this card w
 - The write-path gates and the `SqlRunner.BeginScopeAsync` safety throw (P22-17b); `QueryFlowScenario` on ClickHouse and the ADR 0008 paragraph (P22-17c); tiles, icons, the Avalonia tile, the connection hint, README (P22-19); the SQL dialect (P22-18); importing ClickHouse profiles from DBeaver (`DBeaverProfileReader` maps no ClickHouse driver; not planned).
 
 ## Tasks
-- [ ] Tests first, see them fail:
+- [x] Tests first, see them fail:
   - `tests/Squill.Data.ClickHouse.Tests/ClickHouseProviderTests.cs`: dialect and `DefaultPort` 8123; a profile without a host is refused with `ArgumentException`; Docker-gated: open through a `ProviderRegistry` with the fixture profile, `ServerVersion` not empty, `select 1` returns 1.
   - `ClickHouseFixture.Profile()` uses `DatabaseDialect.ClickHouse`; remove the placeholder comment.
   - `tests/Squill.Platform.Tests/JsonProfileStoreTests.cs`: `SaveAsync_ClickHouseProfile_RoundTrips` (copy of the Informix one).
@@ -45,11 +45,11 @@ Exists today (checked in the code at `ac4fa2c`; the first version of this card w
   - `tests/Squill.Sql.Tests`: `SupportsTransactions` false only for ClickHouse; `CanDesign` and `UsesTransactionalDdl` false for ClickHouse; the three `For(ClickHouse)` methods throw `NotSupportedException` (`DdlCreateDropTests.cs` or a new `ClickHouseDdlTests.cs`); `EditableSourceAnalyzerTests`: a plain `select * from t` over a table with a key gives `EngineReadOnly` on ClickHouse and stays editable on PostgreSQL; `Plans/PlanEligibilityTests`: a ClickHouse `select` cannot be explained.
   - `tests/Squill.Presentation.Tests`: `Terminal/TerminalLauncherTests` ClickHouse gives `null` and the reason (no throw); `CompareEndpoint.List` leaves a ClickHouse session out; `ReadOnlyEngine.Reason` is non-null for ClickHouse and null for every other dialect.
   - `tests/Squill.App.WinUI.Tests/ConnectionEditorFormatTests.cs`: `[InlineData(DatabaseDialect.ClickHouse, "CH", "Informix", "ClickHouse")]`.
-- [ ] Implement; UiText keys in both catalogs; XML doc grep (public members, one-line summary on internal types).
-- [ ] `rtk bypass dotnet build Squill.Windows.slnx -c Release -warnaserror` and `Squill.slnx` (0 warnings), `rtk bypass dotnet test --solution Squill.slnx -c Release` and the WinUI test project green.
-- [ ] `rtk pwsh eng/run-docker-tests.ps1 -Engine clickhouse` green (the provider test runs for real).
-- [ ] AOT: `rtk pwsh eng/check-aot-warnings.ps1 -Head WinUI` and `-Head Avalonia`: record the new `ClickHouse.Client` keys in `eng/aot-warnings.baseline.txt`, then both pass with baseline warnings only; start each published exe once and close it. The feature drive is P22-19's (write `not driven (P22-19)` in the Done notes).
-- [ ] Close everything (`rtk dotnet build-server shutdown`, apps, container).
+- [x] Implement; UiText keys in both catalogs; XML doc grep (public members, one-line summary on internal types).
+- [x] `rtk bypass dotnet build Squill.Windows.slnx -c Release -warnaserror` and `Squill.slnx` (0 warnings), `rtk bypass dotnet test --solution Squill.slnx -c Release` and the WinUI test project green.
+- [x] `rtk pwsh eng/run-docker-tests.ps1 -Engine clickhouse` green (the provider test runs for real).
+- [x] AOT: `rtk pwsh eng/check-aot-warnings.ps1 -Head WinUI` and `-Head Avalonia`: record the new `ClickHouse.Client` keys in `eng/aot-warnings.baseline.txt`, then both pass with baseline warnings only; start each published exe once and close it. The feature drive is P22-19's (write `not driven (P22-19)` in the Done notes).
+- [x] Close everything (`rtk dotnet build-server shutdown`, apps, container).
 
 ## Acceptance criteria
 - Recipe 2 and 4 acceptance ([phase 21 recipe](../phase-21/recipe.md)); the enum-loop tests green; no head shows ClickHouse as SQLite; the terminal no longer throws on ClickHouse; both head AOT checks pass with the baseline.
@@ -60,3 +60,10 @@ Exists today (checked in the code at `ac4fa2c`; the first version of this card w
 
 ## Suggested commit message
 Register ClickHouse as a read-only dialect in both heads
+
+## Done notes
+- Facts re-checked against the code: all "exists today" items held. One addition: `ConnectionEditorFormat.Engines` also needed `new(DatabaseDialect.ClickHouse)` (the WinUI enum-loop test demands a tile per dialect); no head UI beyond that.
+- AOT: both head publishes printed exactly `IL2104` and `IL3053` for `ClickHouse.Client.dll`; both keys added to `eng/aot-warnings.baseline.txt`; both checks pass. Both published exes (separate publishes into a temp folder, since the check script deletes its own) started once, alive after 8 s, then closed; feature drive: not driven (P22-19).
+- Docker: `run-docker-tests.ps1 -Engine clickhouse` 24/24 green, container removed by Testcontainers.
+- Unverified: the `Squill.Windows.slnx` WinUI tests were run through `dotnet test --project tests/Squill.App.WinUI.Tests` (237 green).
+- P22-17b must follow immediately: write paths are not gated yet.

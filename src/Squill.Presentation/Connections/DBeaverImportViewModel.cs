@@ -70,6 +70,7 @@ public sealed partial class DBeaverImportRowViewModel : ViewModelBase
         DatabaseDialect.Sqlite => "SQLite",
         DatabaseDialect.Oracle => "Oracle",
         DatabaseDialect.Informix => "Informix",
+        DatabaseDialect.ClickHouse => "ClickHouse",
         _ => "",
     };
 

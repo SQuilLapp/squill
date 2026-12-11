@@ -137,6 +137,25 @@ public sealed class DdlCreateDropTests
     [InlineData(DatabaseDialect.Sqlite, true)]
     [InlineData(DatabaseDialect.MySql, false)]
     [InlineData(DatabaseDialect.Oracle, false)]
+    [InlineData(DatabaseDialect.ClickHouse, false)]
     public void UsesTransactionalDdl_ByDialect(DatabaseDialect d, bool expected) =>
         Assert.Equal(expected, DdlGenerators.UsesTransactionalDdl(d));
+
+    [Fact]
+    public void ClickHouse_HasNoTransactionsAndNoDesigner()
+    {
+        Assert.All(Enum.GetValues<DatabaseDialect>(), d => Assert.Equal(d != DatabaseDialect.ClickHouse, DdlGenerators.SupportsTransactions(d)));
+        Assert.False(DdlGenerators.CanDesign(DatabaseDialect.ClickHouse));
+    }
+
+    [Fact]
+    public void ClickHouse_Generator_RefusesEveryStatement()
+    {
+        var g = DdlGenerators.For(DatabaseDialect.ClickHouse);
+        var design = new Squill.Core.Design.TableDesign(null, "t", [], [], null, [], []);
+
+        Assert.Throws<NotSupportedException>(() => g.CreateTable(design));
+        Assert.Throws<NotSupportedException>(() => g.DropTable(null, "t"));
+        Assert.Throws<NotSupportedException>(() => g.Alter(design, design));
+    }
 }

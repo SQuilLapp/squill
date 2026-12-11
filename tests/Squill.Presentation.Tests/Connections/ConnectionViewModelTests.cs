@@ -38,6 +38,8 @@ public sealed class ConnectionViewModelTests
         Assert.Equal(1433, editor.Port);
         editor.Dialect = DatabaseDialect.Informix;
         Assert.Equal(9089, editor.Port);
+        editor.Dialect = DatabaseDialect.ClickHouse;
+        Assert.Equal(8123, editor.Port);
         editor.Dialect = DatabaseDialect.Sqlite;
         Assert.Null(editor.Port);
     }
