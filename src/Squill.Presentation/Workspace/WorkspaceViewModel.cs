@@ -1118,6 +1118,9 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
         AddTab(session, text, caretAtEnd: true);
     }
 
+    /// <summary>Gets or sets the factory that gives each new query tab its AI assistant; <see langword="null"/> when the head offers none.</summary>
+    public Func<QueryTabViewModel, Assistant.AssistantViewModel>? AssistantFactory { get; set; }
+
     private QueryTabViewModel AddTab(ConnectionSession session, string text, bool caretAtEnd = false)
     {
         var editor = _editorFactory();
@@ -1132,6 +1135,7 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
                 : UiText.Format("tab.queryOn", _tabCounters[session], session.Profile.Name, session.Profile.Database),
         };
         tab.BookmarkStore = BookmarkStore;
+        tab.Assistant = AssistantFactory?.Invoke(tab);
         tab.LocalHistoryStore = LocalHistoryStore;
         tab.BookmarksRequested += () => ShowBookmarksCommand.Execute(null);
         tab.FileSaved += OnFileSaved;

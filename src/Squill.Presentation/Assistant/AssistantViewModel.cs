@@ -93,6 +93,10 @@ public sealed partial class AssistantViewModel : ViewModelBase
     [ObservableProperty]
     public partial bool IsOpen { get; set; }
 
+    /// <summary>Gets whether the assistant is turned on in the settings; the heads hide their entry points while it is not.</summary>
+    [ObservableProperty]
+    public partial bool IsFeatureEnabled { get; private set; }
+
     /// <summary>Gets the reason the assistant cannot be used, empty when it can; the panel links to the settings next to it.</summary>
     [ObservableProperty]
     public partial string DisabledReason { get; private set; } = "";
@@ -138,6 +142,7 @@ public sealed partial class AssistantViewModel : ViewModelBase
     public async Task RefreshAsync(CancellationToken ct = default)
     {
         var s = (await _settings.LoadAsync(ct)).Assistant ?? AssistantSettings.Default;
+        IsFeatureEnabled = s.Enabled;
         if (!s.Enabled)
             DisabledReason = UiText.Get("assistant.disabled");
         else if (!s.IsLocal && string.IsNullOrEmpty(await _secrets.GetAsync(SecretKeys.AssistantKey(s.Provider.ToString()), ct)))

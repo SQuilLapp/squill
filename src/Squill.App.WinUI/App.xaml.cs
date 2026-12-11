@@ -19,6 +19,13 @@ namespace Squill.App.WinUI;
 /// <summary>Application root: builds the shared object graph and opens the main window.</summary>
 public sealed partial class App : Application
 {
+    private static void CopyToClipboard(string text)
+    {
+        var package = new Windows.ApplicationModel.DataTransfer.DataPackage();
+        package.SetText(text);
+        Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
+    }
+
     private Window? _window;
 
     /// <summary>Initializes the application.</summary>
@@ -70,7 +77,7 @@ public sealed partial class App : Application
         // SQUILL_DATA_DIR redirects profiles, settings and history (used to run against a throwaway data directory).
         var dataDir = Environment.GetEnvironmentVariable("SQUILL_DATA_DIR");
         var paths = new AppPaths(string.IsNullOrEmpty(dataDir) ? null : dataDir);
-        Services = AppComposition.Create(platform, paths, new JsonDiagramLayoutStore(paths), ErDiagramCanvas.MeasureText);
+        Services = AppComposition.Create(platform, paths, new JsonDiagramLayoutStore(paths), ErDiagramCanvas.MeasureText, copyToClipboard: CopyToClipboard);
         var main = new MainWindow();
         _window = main;
         platform.AttachWindow(main);

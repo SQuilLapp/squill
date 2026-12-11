@@ -87,6 +87,7 @@ public sealed partial class MainWindow : Window
         _workspace = services.Workspace;
         _settings = services.Settings;
         _services = services;
+        Views.AssistantPanel.OpenSettings = () => OnSettingsClicked(null!, null!);
         _dataDirectory = dataDirectory;
         KeymapInput.Service = services.Keymap;
         KeymapInput.Changed += (_, _) => RefreshHints();
@@ -147,9 +148,14 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        var window = new SettingsWindow(this, _settings!, _dataDirectory!, _services!.Updates, new KeymapViewModel(_services.Keymap));
+        var window = new SettingsWindow(this, _settings!, _dataDirectory!, _services!.Updates, new KeymapViewModel(_services.Keymap), _services.Assistant);
         _settingsWindow = window;
-        window.Closed += (_, _) => _settingsWindow = null;
+        window.Closed += (_, _) =>
+        {
+            _settingsWindow = null;
+            // The toolbar entry follows the switch of the settings page.
+            _ = _workspace?.ActiveTab?.Assistant?.RefreshAsync();
+        };
         window.Activate();
     }
 

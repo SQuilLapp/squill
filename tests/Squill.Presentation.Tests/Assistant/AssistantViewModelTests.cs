@@ -66,6 +66,17 @@ public sealed class AssistantViewModelTests
     }
 
     [Fact]
+    public async Task Refresh_ReportsWhetherTheFeatureIsOn_ForTheToolbarEntry()
+    {
+        var off = Make(enabled: false).Vm;
+        await off.RefreshAsync(TestContext.Current.CancellationToken);
+        Assert.False(off.IsFeatureEnabled);
+        var on = Make().Vm;
+        await on.RefreshAsync(TestContext.Current.CancellationToken);
+        Assert.True(on.IsFeatureEnabled);
+    }
+
+    [Fact]
     public async Task CancelPreview_SendsNothing()
     {
         var (vm, _, provider, _) = Make();

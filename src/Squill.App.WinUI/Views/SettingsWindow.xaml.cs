@@ -4,6 +4,8 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Squill.App.WinUI.Services;
 using Squill.Core;
+using Squill.Platform.Assistant;
+using Squill.Presentation.Assistant;
 using Squill.Platform.Settings;
 using Squill.Presentation.Keymap;
 using Squill.Presentation.Localization;
@@ -24,6 +26,7 @@ public sealed partial class SettingsWindow : Window
     private readonly string _dataDirectory;
     private readonly UpdateViewModel _updates;
     private readonly KeymapViewModel _keymap;
+    private readonly AssistantSettingsViewModel _assistant;
     private TaskCompletionSource<KeyGesture?>? _capture;
     private bool _loading;
 
@@ -33,7 +36,8 @@ public sealed partial class SettingsWindow : Window
     /// <param name="dataDirectory">The directory holding profiles, settings and history, shown on the Advanced page.</param>
     /// <param name="updates">The update flow behind the status line and the check button.</param>
     /// <param name="keymap">The keyboard shortcuts page's view-model.</param>
-    public SettingsWindow(Window owner, SettingsViewModel settings, string dataDirectory, UpdateViewModel updates, KeymapViewModel keymap)
+    /// <param name="assistant">The AI assistant page's view-model.</param>
+    public SettingsWindow(Window owner, SettingsViewModel settings, string dataDirectory, UpdateViewModel updates, KeymapViewModel keymap, AssistantSettingsViewModel assistant)
     {
         InitializeComponent();
         _owner = owner;
@@ -41,6 +45,7 @@ public sealed partial class SettingsWindow : Window
         _dataDirectory = dataDirectory;
         _updates = updates;
         _keymap = keymap;
+        _assistant = assistant;
         keymap.CaptureGesture = CaptureAsync;
         keymap.Refresh();
         KeymapFilter.PlaceholderText = UiText.Get("keymap.filter");
@@ -62,6 +67,11 @@ public sealed partial class SettingsWindow : Window
             FrequencyBox.Items.Add(option.Label);
         foreach (var option in settings.ChannelOptions)
             ChannelBox.Items.Add(option.Label);
+
+        AssistantProviderBox.Items.Add(UiText.Get("assistant.settings.providerOpenAi"));
+        AssistantProviderBox.Items.Add(UiText.Get("assistant.settings.providerAnthropic"));
+        AssistantBaseUrl.PlaceholderText = UiText.Get("assistant.settings.baseUrlHint");
+        _ = LoadAssistantAsync();
 
         _loading = true;
         FontSizeBox.Value = settings.EditorFontSize;
@@ -133,6 +143,7 @@ public sealed partial class SettingsWindow : Window
         Nav(NavEditor, "SquillIconSnippets", "settings.editor");
         Nav(NavGrid, "SquillIconTable", "settings.grid");
         Nav(NavKeymap, "SquillIconSettings", "settings.keymap");
+        Nav(NavAssistant, "SquillIconSettings", "settings.assistant");
         Nav(NavAdvanced, "SquillIconSettings", "settings.advanced");
     }
 
@@ -148,6 +159,81 @@ public sealed partial class SettingsWindow : Window
             },
         };
 
+    private async Task LoadAssistantAsync()
+    {
+        await _assistant.LoadAsync();
+        ShowAssistant();
+    }
+
+    private void ShowAssistant()
+    {
+        var s = _assistant.Settings;
+        _loading = true;
+        AssistantEnabled.IsOn = s.Enabled;
+        AssistantProviderBox.SelectedIndex = (int)s.Provider;
+        AssistantBaseUrl.Text = s.BaseUrl;
+        AssistantModel.Text = s.Model;
+        AssistantSampleRows.IsOn = s.SendSampleRows;
+        AssistantMaxTables.Value = s.MaxSchemaTables;
+        _loading = false;
+        AssistantKeyState.Text = UiText.Get(_assistant.HasKey ? "assistant.settings.keyStored" : "assistant.settings.keyNone");
+        AssistantKeyClear.IsEnabled = _assistant.HasKey;
+        AssistantTestResult.Text = _assistant.TestResult;
+        AssistantTestButton.IsEnabled = s.Enabled;
+    }
+
+    private async Task SaveAssistantAsync()
+    {
+        if (_loading)
+            return;
+        var enabled = AssistantEnabled.IsOn;
+        var provider = (AssistantProviderKind)Math.Max(0, AssistantProviderBox.SelectedIndex);
+        var baseUrl = AssistantBaseUrl.Text.Trim();
+        var model = AssistantModel.Text.Trim();
+        var rows = AssistantSampleRows.IsOn;
+        await _assistant.UpdateAsync(s => s with { Enabled = enabled, Provider = provider, BaseUrl = baseUrl, Model = model, SendSampleRows = rows });
+        ShowAssistant();
+    }
+
+    private async void OnAssistantChanged(object sender, RoutedEventArgs e) => await SaveAssistantAsync();
+
+    private async void OnAssistantFieldLostFocus(object sender, RoutedEventArgs e) => await SaveAssistantAsync();
+
+    private async void OnAssistantMaxTablesChanged(NumberBox sender, NumberBoxValueChangedEventArgs e)
+    {
+        if (_loading || double.IsNaN(e.NewValue))
+            return;
+        var tables = (int)e.NewValue;
+        await _assistant.UpdateAsync(s => s with { MaxSchemaTables = tables });
+    }
+
+    private async void OnAssistantKeySave(object sender, RoutedEventArgs e)
+    {
+        await _assistant.SetKeyAsync(AssistantKey.Password);
+        AssistantKey.Password = "";
+        ShowAssistant();
+    }
+
+    private async void OnAssistantKeyClear(object sender, RoutedEventArgs e)
+    {
+        await _assistant.SetKeyAsync("");
+        ShowAssistant();
+    }
+
+    // The test goes through the same preview as a real request: nothing is sent unless the user presses Send.
+    private async void OnAssistantTest(object sender, RoutedEventArgs e)
+    {
+        await SaveAssistantAsync();
+        var preview = _assistant.PrepareTest();
+        if (await AssistantPreviewDialog.ShowAsync(Root, preview))
+        {
+            AssistantTestResult.Text = "...";
+            await _assistant.SendTestAsync(preview);
+        }
+
+        ShowAssistant();
+    }
+
     private void OnBack(object sender, RoutedEventArgs e) => Close();
 
     private void OnNavChecked(object sender, RoutedEventArgs e)
@@ -157,6 +243,7 @@ public sealed partial class SettingsWindow : Window
         PageEditor.Visibility = Show(nav == NavEditor);
         PageGrid.Visibility = Show(nav == NavGrid);
         PageKeymap.Visibility = Show(nav == NavKeymap);
+        PageAssistant.Visibility = Show(nav == NavAssistant);
         PageAdvanced.Visibility = Show(nav == NavAdvanced);
     }
 

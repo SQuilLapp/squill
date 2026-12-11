@@ -31,6 +31,9 @@ public sealed partial class QueryTabView : UserControl
     private Border? _toolbarBorder;
     private readonly Border _editorHost = new() { Background = Brush("SquillBgBaseBrush") };
     private readonly ParametersPanel _parameters = new();
+    private readonly AssistantPanel _assistant = new();
+    private readonly Button _assistantButton = new() { Style = Res("GhostButtonStyle"), MinWidth = 0, Height = 28, MinHeight = 28, Padding = new Thickness(8, 0, 8, 0), Visibility = Visibility.Collapsed };
+    private Squill.Presentation.Assistant.AssistantViewModel? _assistantVm;
     private readonly DiskConflictBar _conflict = new();
     private readonly Border _envStripe = new() { Width = 3, Visibility = Visibility.Collapsed };
     private readonly Button _run = new() { Style = Res("PrimaryButtonStyle"), Height = 28, MinHeight = 28 };
@@ -155,7 +158,7 @@ public sealed partial class QueryTabView : UserControl
             RowDefinitions = { new RowDefinition(), new RowDefinition { Height = GridLength.Auto } },
         };
         Grid.SetColumn(_editorHost, 1);
-        var below = new StackPanel { Children = { _conflict, _parameters } };
+        var below = new StackPanel { Children = { _conflict, _parameters, _assistant } };
         Grid.SetRow(below, 1);
         Grid.SetColumnSpan(below, 2);
         editor.Children.Add(below);
@@ -526,6 +529,7 @@ public sealed partial class QueryTabView : UserControl
         _historyToggle.Content = Icons.Create("SquillIconHistory", 14, ThemeBrush("SquillFg2Brush"));
         ShowAutoRefresh();
         _parameters.Paint();
+        _assistant.Paint();
         _conflict.Paint();
         _viewRow.BorderBrush = _editRow.BorderBrush = ThemeBrush("SquillBorderSubtleBrush");
         _viewRow.Background = ThemeBrush("SquillBgBaseBrush");
@@ -562,6 +566,15 @@ public sealed partial class QueryTabView : UserControl
         _tab?.SelectedResult?.ExportCommand.Execute(exporter);
     }
 
+    private void OnAssistantChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(Squill.Presentation.Assistant.AssistantViewModel.IsFeatureEnabled))
+            SyncAssistantButton();
+    }
+
+    // The entry point only exists while the feature is on in the settings.
+    private void SyncAssistantButton() => _assistantButton.Visibility = _assistantVm?.IsFeatureEnabled == true ? Visibility.Visible : Visibility.Collapsed;
+
     private Border BuildToolbar()
     {
         _run.Content = ButtonLabel(UiText.Get("editor.run"), "query.run", chip: false);
@@ -572,6 +585,17 @@ public sealed partial class QueryTabView : UserControl
         _historyToggle.Content = Icons.Create("SquillIconHistory", 14, Brush("SquillFg2Brush"));
         ToolTipService.SetToolTip(_format, FormatTip());
         ToolTipService.SetToolTip(_historyToggle, UiText.Get("editor.history"));
+        _assistantButton.Content = UiText.Get("assistant.button");
+        ToolTipService.SetToolTip(_assistantButton, UiText.Get("assistant.title"));
+        _assistantButton.Click += (_, _) =>
+        {
+            if (_assistantVm is null)
+                return;
+            if (_assistantVm.IsOpen)
+                _assistantVm.IsOpen = false;
+            else
+                _ = _assistantVm.BeginAsync(Squill.Presentation.Assistant.AssistantAction.Generate);
+        };
         _historyToggle.Click += (_, _) => ToggleSidePanel();
         _txCommit.Content = TransactionLabel("SquillIconCheck", "SquillSuccessBrush", UiText.Get("tx.button.commit"), "query.commit");
         _txRollback.Content = TransactionLabel("SquillIconUndo", "SquillDangerBrush", UiText.Get("tx.button.rollback"), "query.rollback");
@@ -582,7 +606,7 @@ public sealed partial class QueryTabView : UserControl
         _modeManual.Click += OnModeClicked;
         var mode = new StackPanel { Orientation = Orientation.Horizontal, Children = { _modeAuto, _modeManual } };
         var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Children = { _run, _script, _explain, _analyze, _autoRefresh, _stop, _toolbarSeparator, mode, _pill, _txCommit, _txRollback } };
-        var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Children = { _format, _historyToggle } };
+        var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Children = { _assistantButton, _format, _historyToggle } };
         Grid.SetColumn(right, 1);
         var row = new Grid { ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition { Width = GridLength.Auto } }, Children = { left, right } };
         _toolbarLeft = left;
@@ -815,6 +839,13 @@ public sealed partial class QueryTabView : UserControl
         }
 
         _parameters.Attach(tab);
+        if (_assistantVm is not null)
+            _assistantVm.PropertyChanged -= OnAssistantChanged;
+        _assistantVm = tab?.Assistant;
+        if (_assistantVm is not null)
+            _assistantVm.PropertyChanged += OnAssistantChanged;
+        _assistant.Attach(_assistantVm);
+        SyncAssistantButton();
         _conflict.Attach(tab);
         _run.Command = tab?.RunCommand;
         _script.Command = tab?.RunAllCommand;
