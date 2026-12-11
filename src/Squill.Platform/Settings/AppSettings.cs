@@ -1,4 +1,5 @@
 using Squill.Core;
+using Squill.Platform.Assistant;
 
 namespace Squill.Platform.Settings;
 
@@ -18,6 +19,7 @@ namespace Squill.Platform.Settings;
 /// <param name="FavoriteScripts">The files and folders pinned at the top of the Files panel.</param>
 /// <param name="CustomTheme">Name of the custom theme (a preset or a file of the themes folder) applied over <paramref name="Theme"/>, or <see langword="null"/> for none.</param>
 /// <param name="PropertiesPanelClosed">Whether the user closed the right-hand properties panel to its icon rail.</param>
+/// <param name="Assistant">Opt-in AI assistant settings; <see langword="null"/> means the defaults (disabled).</param>
 public sealed record AppSettings(
     ThemeMode Theme,
     double EditorFontSize,
@@ -33,7 +35,8 @@ public sealed record AppSettings(
     IReadOnlyList<string>? ScriptFolders = null,
     IReadOnlyList<string>? FavoriteScripts = null,
     string? CustomTheme = null,
-    bool PropertiesPanelClosed = false)
+    bool PropertiesPanelClosed = false,
+    AssistantSettings? Assistant = null)
 {
     /// <summary>Gets the settings used when nothing has been saved.</summary>
     public static AppSettings Default { get; } = new(ThemeMode.System, 13, 1_000_000, KeywordCase.Upper);
@@ -44,5 +47,6 @@ public sealed record AppSettings(
     {
         EditorFontSize = Math.Clamp(EditorFontSize, 8, 32),
         MaxGridRows = Math.Clamp(MaxGridRows, 1_000, 10_000_000),
+        Assistant = Assistant?.Clamp(),
     };
 }

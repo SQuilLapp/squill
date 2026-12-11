@@ -530,7 +530,7 @@ Depends on: <card ids, ranges allowed>
 | [P21-89](phase-21/P21-89-linux-macos-packaging-run.md) | Linux and macOS: run the packaging and the update flow once | P21-86, P21-88 | todo |
 | [P21-90](phase-21/P21-90-local-script-history.md) | Local history of script files and query tabs (undo across sessions) | P21-33 | done |
 | [P21-91](phase-21/P21-91-issue-tracker-link.md) | Help menu: report an issue (link to the issue tracker) | none | done |
-| [P21-92](phase-21/P21-92-ai-provider-contract.md) | AI assistant (1/5): provider contract, settings and key storage | none (last, owner request) | todo |
+| [P21-92](phase-21/P21-92-ai-provider-contract.md) | AI assistant (1/5): provider contract, settings and key storage | none (last, owner request) | done |
 | [P21-93](phase-21/P21-93-ai-context-and-privacy.md) | AI assistant (2/5): schema context, privacy filter and the payload preview | P21-92 | todo |
 | [P21-94](phase-21/P21-94-presentation-ai-assistant.md) | AI assistant (3/5): Presentation (generate SQL, explain, fix an error) | P21-93, P21-30 | todo |
 | [P21-95](phase-21/P21-95-winui-ai-assistant.md) | AI assistant (4/5): WinUI panel and settings | P21-94 | todo |

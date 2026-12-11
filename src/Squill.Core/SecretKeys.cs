@@ -27,4 +27,9 @@ public static class SecretKeys
     /// <param name="id">Identifier of the connection profile.</param>
     /// <returns>The secret store key.</returns>
     public static string PasswordCommandTrust(Guid id) => $"profile:{id:N}:cmdtrust";
+
+    /// <summary>Gets the key of the API key of an AI assistant provider.</summary>
+    /// <param name="providerKind">Name of the provider kind.</param>
+    /// <returns>The secret store key.</returns>
+    public static string AssistantKey(string providerKind) => $"assistant:{providerKind}:key";
 }
