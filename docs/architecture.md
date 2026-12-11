@@ -14,7 +14,7 @@
 | CommunityToolkit.Mvvm | 8.4.2 | |
 | Npgsql | 10.0.3 | `NpgsqlSlimDataSourceBuilder` |
 | MySqlConnector | 2.6.2 | |
-| ClickHouse.Client | 7.14.0 | HTTP driver of `Squill.Data.ClickHouse`; AOT publish measured in [other-engines](poc/other-engines.md) |
+| ClickHouse.Client | 7.14.0 | HTTP driver of `Squill.Data.ClickHouse` (read-only engine, port 8123, plain managed code: nothing to copy at publish); AOT publish measured in [other-engines](poc/other-engines.md) |
 | Microsoft.Data.SqlClient | 7.1.1 | High AOT risk |
 | Microsoft.Data.Sqlite | 11.0.0 | Pinned in `Directory.Packages.props` (GA; was 11.0.0-rc.3.26522.148 until the GA migration) |
 | Antlr4.Runtime.Standard | 4.13.1 | |

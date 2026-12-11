@@ -1307,6 +1307,7 @@ internal static class UiTextCatalogFr
         ("connections.informixHint", "Informix est joint par son écouteur DRDA (port 9089 par défaut, l'entrée drsoctcp de sqlhosts) : vérifiez que le serveur en a un."),
         ("designer.notAvailableInformix", "Le concepteur de table n'est pas encore disponible pour Informix."),
         ("terminal.notAvailableInformix", "Aucun terminal n'est encore disponible pour Informix."),
+        ("connections.clickhouseHint", "Lecture seule : pas de transactions ni d'édition dans la grille"),
         ("engine.readOnly.clickhouse", "Les connexions ClickHouse sont en lecture seule dans SQuilL."),
         ("query.readOnly.engineReadOnly", "Les connexions ClickHouse sont en lecture seule dans SQuilL"),
         ("compare.disabled.clickhouse", "La comparaison de schémas n'est pas disponible pour ClickHouse"),

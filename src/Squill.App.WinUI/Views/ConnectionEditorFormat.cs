@@ -32,7 +32,7 @@ internal static class ConnectionEditorFormat
         DatabaseDialect.SqlServer => ("MS", "Sqlserver"),
         DatabaseDialect.Oracle => ("OR", "Oracle"),
         DatabaseDialect.Informix => ("IF", "Informix"),
-        DatabaseDialect.ClickHouse => ("CH", "Informix"), // borrowed badge style until P22-19
+        DatabaseDialect.ClickHouse => ("CH", "Clickhouse"),
         _ => ("SL", "Sqlite"),
     };
 

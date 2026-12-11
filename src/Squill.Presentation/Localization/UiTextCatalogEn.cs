@@ -1298,6 +1298,7 @@ internal static class UiTextCatalogEn
         ("connections.informixHint", "Informix is reached through its DRDA listener (port 9089 by default, the drsoctcp entry of sqlhosts): check that the server has one."),
         ("designer.notAvailableInformix", "The table designer is not available for Informix yet."),
         ("terminal.notAvailableInformix", "No terminal is available for Informix yet."),
+        ("connections.clickhouseHint", "Read-only: no transactions and no grid editing"),
         ("engine.readOnly.clickhouse", "ClickHouse connections are read-only in SQuilL."),
         ("query.readOnly.engineReadOnly", "ClickHouse connections are read-only in SQuilL"),
         ("compare.disabled.clickhouse", "Schema comparison is not available for ClickHouse"),

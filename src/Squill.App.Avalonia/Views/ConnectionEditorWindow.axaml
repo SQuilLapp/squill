@@ -103,10 +103,14 @@
               <Button Name="TileOracle" Classes="tile" Tag="{x:Static core:DatabaseDialect.Oracle}" Click="OnEngineTile">
                 <StackPanel Spacing="2"><controls:EngineIcon Dialect="Oracle" Width="20" Height="20" HorizontalAlignment="Center" /><TextBlock Text="Oracle" HorizontalAlignment="Center" /></StackPanel>
               </Button>
-              <Button Name="TileInformix" Classes="tile" Tag="{x:Static core:DatabaseDialect.Informix}" Click="OnEngineTile">
+              <Button Name="TileInformix" Classes="tile" Tag="{x:Static core:DatabaseDialect.Informix}" Click="OnEngineTile" Margin="0,0,7,0">
                 <StackPanel Spacing="2"><controls:EngineIcon Dialect="Informix" Width="20" Height="20" HorizontalAlignment="Center" /><TextBlock Text="Informix" HorizontalAlignment="Center" /></StackPanel>
               </Button>
+              <Button Name="TileClickHouse" Classes="tile" Tag="{x:Static core:DatabaseDialect.ClickHouse}" Click="OnEngineTile">
+                <StackPanel Spacing="2"><controls:EngineIcon Dialect="ClickHouse" Width="20" Height="20" HorizontalAlignment="Center" /><TextBlock Text="ClickHouse" HorizontalAlignment="Center" /></StackPanel>
+              </Button>
             </UniformGrid>
+            <TextBlock Name="ClickHouseHint" Text="{loc:Text connections.clickhouseHint}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SquillFg3Brush}" />
           </StackPanel>
 
           <StackPanel Grid.Row="2" Grid.Column="2" Spacing="8">

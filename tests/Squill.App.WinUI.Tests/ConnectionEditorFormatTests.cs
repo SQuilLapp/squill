@@ -22,7 +22,7 @@ public class ConnectionEditorFormatTests
     [InlineData(DatabaseDialect.Sqlite, "SL", "Sqlite", "SQLite")]
     [InlineData(DatabaseDialect.Oracle, "OR", "Oracle", "Oracle")]
     [InlineData(DatabaseDialect.Informix, "IF", "Informix", "Informix")]
-    [InlineData(DatabaseDialect.ClickHouse, "CH", "Informix", "ClickHouse")]
+    [InlineData(DatabaseDialect.ClickHouse, "CH", "Clickhouse", "ClickHouse")]
     public void Engine_badge_and_name(DatabaseDialect dialect, string letters, string suffix, string name)
     {
         Assert.Equal((letters, suffix), ConnectionEditorFormat.Badge(dialect));

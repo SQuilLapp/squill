@@ -46,6 +46,8 @@
           <StackPanel Grid.Row="2" Spacing="8">
             <TextBlock Style="{StaticResource CapsTextBlockStyle}" loc:Loc.Key="connections.engine" />
             <Grid x:Name="EngineHost" ColumnDefinitions="*,*,*,*" RowDefinitions="52,52" ColumnSpacing="7" RowSpacing="7" />
+            <TextBlock x:Name="ClickHouseHint" FontSize="{StaticResource SquillFontSizeBodySm}" TextWrapping="Wrap" Foreground="{ThemeResource SquillFg3Brush}"
+                       loc:Loc.Key="connections.clickhouseHint" Visibility="Collapsed" />
           </StackPanel>
 
           <StackPanel Grid.Row="2" Grid.Column="2" Spacing="8">

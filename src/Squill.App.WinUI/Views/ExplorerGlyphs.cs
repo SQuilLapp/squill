@@ -82,6 +82,7 @@ public static class ExplorerGlyphs
         DatabaseDialect.Sqlite => "EngineIconSqliteStyle",
         DatabaseDialect.Oracle => "EngineIconOracleStyle",
         DatabaseDialect.Informix => "EngineIconInformixStyle",
+        DatabaseDialect.ClickHouse => "EngineIconClickhouseStyle",
         _ => "EngineBadgeStyle",
     });
 

@@ -299,6 +299,7 @@ public sealed partial class ConnectionEditorWindow : Window
             HeaderEnv.Content = UiText.Get(env.LabelKey);
         }
 
+        ClickHouseHint.Visibility = editor.Dialect == DatabaseDialect.ClickHouse ? Visibility.Visible : Visibility.Collapsed;
         ProductionHint.Visibility = editor.Environment == ConnectionEnvironment.Production ? Visibility.Visible : Visibility.Collapsed;
 
         foreach (var (engine, tile) in _engineTiles)

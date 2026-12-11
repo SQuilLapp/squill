@@ -13,6 +13,7 @@ public sealed class EngineIconTests
     {
         { DatabaseDialect.PostgreSql, false }, { DatabaseDialect.MySql, false }, { DatabaseDialect.MySql, true },
         { DatabaseDialect.SqlServer, false }, { DatabaseDialect.Sqlite, false }, { DatabaseDialect.Oracle, false }, { DatabaseDialect.Informix, false },
+        { DatabaseDialect.ClickHouse, false },
     };
 
     [Theory]

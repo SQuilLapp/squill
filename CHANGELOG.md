@@ -8,6 +8,7 @@
 
 ### Added
 
+- ClickHouse is a supported engine, read-only: its own tile and icon in the connection editor (default port 8123), explorer, query tabs with ClickHouse highlighting and completion; grid editing, transactions and the table designer are refused with a message.
 - Cross-engine schema compare now also accepts a MySQL or MariaDB source with a PostgreSQL target (same type mapping review, equivalent rows and PostgreSQL migration script).
 
 ### Fixed

@@ -32,6 +32,22 @@
       </Setter.Value>
     </Setter>
   </Style>
+  <Style x:Key="EngineIconClickhouseStyle" TargetType="ContentControl">
+    <Setter Property="Width" Value="18" />
+    <Setter Property="Height" Value="18" />
+    <Setter Property="IsTabStop" Value="False" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ContentControl">
+          <Viewbox>
+            <Canvas Width="16" Height="16">
+              <Path Fill="#FFCC01" Data="F0 M1.5 1h1.8v14H1.5zM4.3 1h1.8v14H4.3zM7.1 1h1.8v14H7.1zM9.9 1h1.8v14H9.9zM12.7 6.5h1.8v3h-1.8z" />
+            </Canvas>
+          </Viewbox>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
   <Style x:Key="EngineIconSqliteStyle" TargetType="ContentControl">
     <Setter Property="Width" Value="18" />
     <Setter Property="Height" Value="18" />

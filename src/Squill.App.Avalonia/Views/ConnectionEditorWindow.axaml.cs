@@ -139,9 +139,10 @@ public sealed partial class ConnectionEditorWindow : Window
         HeaderEnv.IsVisible = envClass.Length > 0;
         HeaderEnvText.Text = envText;
         SetClasses(HeaderEnv, envClass, "env-prod", "env-staging", "env-dev", "env-local");
+        ClickHouseHint.IsVisible = editor.Dialect == DatabaseDialect.ClickHouse;
         ProductionHint.IsVisible = editor.Environment == ConnectionEnvironment.Production;
 
-        foreach (var tile in new[] { TilePostgres, TileMySql, TileMariaDb, TileSqlServer, TileSqlite, TileOracle, TileInformix })
+        foreach (var tile in new[] { TilePostgres, TileMySql, TileMariaDb, TileSqlServer, TileSqlite, TileOracle, TileInformix, TileClickHouse })
             tile.Classes.Set("selected", tile.Tag is DatabaseDialect d && d == editor.Dialect && (d != DatabaseDialect.MySql || ReferenceEquals(tile, TileMariaDb) == editor.MariaDb));
         foreach (var tile in new[] { EnvProduction, EnvStaging, EnvDevelopment, EnvLocal })
             tile.Classes.Set("selected", tile.Tag is ConnectionEnvironment env && env == editor.Environment);
