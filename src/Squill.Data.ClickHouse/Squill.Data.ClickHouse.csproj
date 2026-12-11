@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <InternalsVisibleTo Include="Squill.Data.ClickHouse.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="ClickHouse.Client" />
+    <ProjectReference Include="..\Squill.Data\Squill.Data.csproj" />
+  </ItemGroup>
+</Project>

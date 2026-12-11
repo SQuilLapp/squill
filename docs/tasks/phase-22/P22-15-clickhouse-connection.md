@@ -1,6 +1,6 @@
 # P22-15 - Data.ClickHouse: connection, execute and stream (read-mostly)
 
-Status: todo
+Status: done
 Depends on: P21-13
 
 ## Goal
@@ -26,14 +26,23 @@ Exists today (checked in the code):
 - Dialect enum, provider registration, editor tile (P22-17, P22-19), schema reading (P22-16), SQL dialect (P22-18), TLS proof, native protocol (port 9000).
 
 ## Tasks
-- [ ] Tests first: unit tests for the value conversion and the parameter rewrite (no server); Docker-gated `ClickHouseConnectionTests` (connect, `ServerVersion`, typed select over the types above, NULL, a 100,000-row `system.numbers` stream read in batches, `ListDatabasesAsync`, a bad password gives the server message), and the shared `CancelScenario` and `MultiResultScenario` linked from `tests/Shared` (multi-result: ClickHouse returns one result per statement; assert one).
-- [ ] Implement; XML doc on every public member, one-line summary on internal types.
-- [ ] Run `rtk pwsh eng/run-docker-tests.ps1 -Engine clickhouse`; a skipped Docker test is never reported as verified.
-- [ ] AOT: the package is not in a head yet; check it with the probe command of recipe 4 (`dotnet publish` of the probe after pointing it at the new project, or a one-off console in `tools/` not committed): zero IL2xxx / IL3xxx from SQuilL code. Record the warnings.
-- [ ] Recipe 2 acceptance; remove the container, `rtk dotnet build-server shutdown`.
+- [x] Tests first: unit tests for the value conversion and the parameter rewrite (no server); Docker-gated `ClickHouseConnectionTests` (connect, `ServerVersion`, typed select over the types above, NULL, a 100,000-row `system.numbers` stream read in batches, `ListDatabasesAsync`, a bad password gives the server message), and the shared `CancelScenario` and `MultiResultScenario` linked from `tests/Shared` (multi-result: ClickHouse returns one result per statement; assert one).
+- [x] Implement; XML doc on every public member, one-line summary on internal types.
+- [x] Run `rtk pwsh eng/run-docker-tests.ps1 -Engine clickhouse`; a skipped Docker test is never reported as verified.
+- [x] AOT: the package is not in a head yet; check it with the probe command of recipe 4 (`dotnet publish` of the probe after pointing it at the new project, or a one-off console in `tools/` not committed): zero IL2xxx / IL3xxx from SQuilL code. Record the warnings.
+- [x] Recipe 2 acceptance; remove the container, `rtk dotnet build-server shutdown`.
 
 ## Acceptance criteria
 - Recipe 2 and 4 acceptance ([phase 21 recipe](../phase-21/recipe.md)); Docker tests pass for real.
+
+## Notes (as built)
+- Docker run: `rtk pwsh eng/run-docker-tests.ps1 -Engine clickhouse` -> 20 tests, 0 skipped, 0 failed, on image `docker.io/clickhouse/clickhouse-server:26.11` (pulled and used; the probe measured 26.11.3.10 and `latest` of 2026-11-26, a later 26.11 patch answered `26.11.16.15`). Container removed by the script.
+- AOT (one-off console in `tools/`, deleted, not committed): publish `win-x64` gives only the package's `IL2104` and `IL3053` for `ClickHouse.Client` 7.14.0, none from SQuilL code; the exe connected with a password, ran a typed query with a `@p` parameter and `ListDatabasesAsync`, printed `OK`.
+- `ClickHouse.Client` 7.14.0 restored; version kept.
+- Parameters: every `@name` that has a parameter is rewritten to `{name:Type}` (not only strings); the driver itself also substitutes `@name` inside a string literal when a parameter of that name exists (measured), so a literal `'@p'` next to a parameter `p` is not safe. Types without a mapping are sent as text (`shortcut:` comment).
+- `ColumnInfo.ClrType` of a `Decimal` column is `decimal` although an out-of-range value arrives as text. Decimal columns report `Decimal64(3)` style names (the server's, not `Decimal(18, 3)`).
+- Not verified: TLS (`Protocol=https`) against a server; `TlsCaFile`, client certificates and `TlsServerName` are ignored (`shortcut:` comment); the profile dialect in the tests is a placeholder (`MySql`) until P22-17.
+- `ReadSchemaAsync` throws `NotSupportedException` until P22-16.
 
 ## Risks
 - `ClickHouse.Client` may have a newer version than 7.14.0: keep 7.14.0 (measured) unless it does not restore; record the version used.
