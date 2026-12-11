@@ -233,6 +233,12 @@ public sealed partial class RenameRefactoringViewModel : ViewModelBase
 
     private async Task<bool> RunDdlAsync(CancellationToken ct)
     {
+        if (ReadOnlyEngine.Reason(_dialect) is { } readOnly)
+        {
+            Error = readOnly;
+            return false;
+        }
+
         var tx = _session.Transaction;
         var transactional = DdlGenerators.UsesTransactionalDdl(_dialect);
         if (!transactional && tx.State == TransactionState.Open

@@ -1,5 +1,6 @@
 using Squill.Core;
 using Squill.Data;
+using Squill.Platform.NativeTools;
 using Squill.Presentation.Restore;
 using Squill.Presentation.Sessions;
 using Xunit;
@@ -122,4 +123,10 @@ public sealed class RestoreDialogViewModelTests : IAsyncDisposable
         Assert.Single(_dialogs.ProductionRequests);
         Assert.StartsWith("RESTORE DATABASE", Assert.Single(connection.Statements));
     }
+
+    [Theory]
+    [InlineData(BackupFormat.Custom)]
+    [InlineData(BackupFormat.PlainSql)]
+    public void ClickHouse_has_no_restore_tool(BackupFormat format) =>
+        Assert.Null(NativeBackupTools.ToolName(DatabaseDialect.ClickHouse, format, true));
 }

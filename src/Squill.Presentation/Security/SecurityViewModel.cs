@@ -475,6 +475,12 @@ public sealed partial class SecurityViewModel : ViewModelBase, IDisposable
     {
         if (ChangeCount == 0)
             return;
+        if (ReadOnlyEngine.Reason(_profile.Dialect) is { } readOnly)
+        {
+            await _dialogs.ShowErrorAsync(UiText.Get("security.apply.error"), readOnly);
+            return;
+        }
+
         // (executed text, text shown and recorded): they differ only by the password literals, which never leave the executed text.
         var statements = new List<(string Run, string Shown)>();
         foreach (var change in _roleChanges)

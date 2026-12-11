@@ -230,6 +230,21 @@ public sealed class WorkspaceDropTablesTests : IDisposable
         workspace.Dispose();
     }
 
+    [Fact]
+    public async Task A_read_only_engine_refuses_the_drop_before_any_question_or_statement()
+    {
+        var (workspace, provider) = await StartAsync(DatabaseDialect.ClickHouse, ConnectionEnvironment.Production, T("a"), T("b"));
+        provider.Executed.Clear();
+
+        await workspace.DropTablesCommand.ExecuteAsync(workspace.ActiveSession!.Schema.Tables.ToList());
+
+        Assert.Empty(provider.Executed);
+        Assert.Equal(ReadOnlyEngine.Reason(DatabaseDialect.ClickHouse), Assert.Single(_dialogs.Errors).Message);
+        Assert.Empty(_dialogs.ProductionRequests);
+        Assert.Empty(_dialogs.Confirms);
+        workspace.Dispose();
+    }
+
     private sealed class Provider(DatabaseDialect dialect) : IDatabaseProvider
     {
         public DatabaseDialect Dialect => dialect;

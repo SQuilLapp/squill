@@ -951,6 +951,12 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
     {
         if (ActiveSession is not { } session)
             return;
+        if (ReadOnlyEngine.Reason(session.Profile.Dialect) is { } readOnly)
+        {
+            await _dialogs.ShowErrorAsync(UiText.Get("workspace.dropTables"), readOnly);
+            return;
+        }
+
         var tables = selected.Where(t => t.Kind == TableKind.Table).ToList();
         if (tables.Count == 0)
             return;

@@ -576,7 +576,7 @@ Depends on: <card ids, ranges allowed>
 | [P22-15](phase-22/P22-15-clickhouse-connection.md) | Data.ClickHouse: connection, execute and stream (read-mostly) | P21-13 | done |
 | [P22-16](phase-22/P22-16-clickhouse-schema-reading.md) | Data.ClickHouse: schema reading | P22-15 | done |
 | [P22-17a](phase-22/P22-17a-clickhouse-dialect-and-registration.md) | ClickHouse: dialect, provider registration and the read-only answers | P22-16 | done |
-| [P22-17b](phase-22/P22-17b-presentation-clickhouse-write-gates.md) | Presentation: refuse every write path on ClickHouse before any statement | P22-17a | todo |
+| [P22-17b](phase-22/P22-17b-presentation-clickhouse-write-gates.md) | Presentation: refuse every write path on ClickHouse before any statement | P22-17a | done |
 | [P22-17c](phase-22/P22-17c-clickhouse-query-flow-and-parity.md) | ClickHouse: query-tab flow against a container and the engine parity note | P22-17b | todo |
 | [P22-18](phase-22/P22-18-sql-clickhouse-dialect.md) | Sql: ClickHouse dialect (tokenizer, splitter, keywords, quoting, types, functions, grammar) | P22-17a | todo |
 | [P22-19](phase-22/P22-19-heads-clickhouse-tile-and-docs.md) | ClickHouse in both heads: editor tile, icon, drive and docs | P22-17b, P22-17c, P22-18 | todo |

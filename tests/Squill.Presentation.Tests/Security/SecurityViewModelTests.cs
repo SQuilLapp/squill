@@ -4,6 +4,7 @@ using Squill.Data;
 using Squill.Presentation.Localization;
 using Squill.Presentation.Safety;
 using Squill.Presentation.Security;
+using Squill.Presentation.Sessions;
 using Xunit;
 
 namespace Squill.Presentation.Tests.Security;
@@ -36,14 +37,14 @@ public sealed class SecurityViewModelTests : IDisposable
     private static ObjectPrivileges Table(string name, params (PrivilegeKind Kind, PrivilegeState State)[] states) =>
         new("public", name, ObjectKind.Table, states.ToDictionary(s => s.Kind, s => s.State));
 
-    private async Task<SecurityViewModel> LoadedAsync(ConnectionEnvironment environment = ConnectionEnvironment.None)
+    private async Task<SecurityViewModel> LoadedAsync(ConnectionEnvironment environment = ConnectionEnvironment.None, DatabaseDialect dialect = DatabaseDialect.PostgreSql)
     {
         _reader.Privileges["alice"] =
         [
             Table("orders", (PrivilegeKind.Select, PrivilegeState.Granted), (PrivilegeKind.Insert, PrivilegeState.Inherited("analysts"))),
             Table("items"),
         ];
-        var vm = Create(environment);
+        var vm = Create(environment, dialect);
         await vm.LoadAsync();
         await vm.SelectRoleAsync(Alice);
         return vm;
@@ -550,5 +551,19 @@ public sealed class SecurityViewModelTests : IDisposable
         public ValueTask<IReadOnlyList<string>> ListDatabasesAsync(CancellationToken cancellationToken) => ValueTask.FromResult<IReadOnlyList<string>>([]);
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    [Fact]
+    public async Task Apply_OnAReadOnlyEngine_IsRefusedBeforeAnyStatement()
+    {
+        var vm = await LoadedAsync(ConnectionEnvironment.Production, DatabaseDialect.ClickHouse);
+        vm.ToggleCell(1, (int)PrivilegeKind.Delete);
+
+        await vm.ApplyCommand.ExecuteAsync(null);
+
+        Assert.Empty(_connection.Sql);
+        Assert.Equal(ReadOnlyEngine.Reason(DatabaseDialect.ClickHouse), Assert.Single(_dialogs.Errors).Message);
+        Assert.Empty(_dialogs.ProductionRequests);
+        Assert.Equal(1, vm.ChangeCount);
     }
 }

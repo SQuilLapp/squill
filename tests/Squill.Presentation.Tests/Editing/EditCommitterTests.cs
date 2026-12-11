@@ -235,4 +235,16 @@ public sealed class EditCommitterTests
 
         Assert.Equal(expected, ex.Message);
     }
+
+    [Fact]
+    public async Task A_read_only_engine_is_refused_before_any_statement()
+    {
+        var c = new Conn();
+
+        var ex = await Assert.ThrowsAsync<EditCommitException>(async () =>
+            await new EditCommitter(c, DatabaseDialect.ClickHouse).CommitAsync(Target, Cols, [Upd(0, 1)], CancellationToken.None));
+
+        Assert.Equal(Squill.Presentation.Sessions.ReadOnlyEngine.Reason(DatabaseDialect.ClickHouse), ex.Message);
+        Assert.Empty(c.Sql);
+    }
 }

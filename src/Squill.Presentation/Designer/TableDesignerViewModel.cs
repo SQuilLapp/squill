@@ -239,6 +239,13 @@ public sealed partial class TableDesignerViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(CanApply))]
     private async Task ApplyAsync()
     {
+        if (ReadOnlyEngine.Reason(_dialect) is { } readOnly)
+        {
+            StatusText = UiText.Get("designer.applyFailed");
+            await _dialogs.ShowErrorAsync(UiText.Get("designer.applyFailed"), readOnly);
+            return;
+        }
+
         var warnings = Issues.Where(i => i.Severity != DesignIssueSeverity.Error).Select(i => i.Message).ToList();
         if (warnings.Count > 0 && !await _dialogs.ConfirmAsync(UiText.Get("designer.applyChanges"), string.Join("\n", warnings)))
             return;

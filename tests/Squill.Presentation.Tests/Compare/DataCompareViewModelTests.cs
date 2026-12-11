@@ -56,9 +56,9 @@ public sealed class DataCompareViewModelTests : IAsyncDisposable
         public DataCompareViewModel Vm { get; set; } = null!;
     }
 
-    private async Task<(ConnectionSession Session, GateConnection Gate)> OpenAsync(string name, ConnectionEnvironment env, string[] sql)
+    private async Task<(ConnectionSession Session, GateConnection Gate)> OpenAsync(string name, ConnectionEnvironment env, string[] sql, DatabaseDialect dialect = DatabaseDialect.Sqlite)
     {
-        var profile = new ConnectionProfile(Guid.NewGuid(), name, DatabaseDialect.Sqlite, null, null, null, null, Path.Combine(_dir, name + ".db"), null, env);
+        var profile = new ConnectionProfile(Guid.NewGuid(), name, dialect, null, null, null, null, Path.Combine(_dir, name + ".db"), null, env);
         var gate = new GateConnection(await new SqliteDatabaseProvider().OpenAsync(profile, null, Ct));
         foreach (var s in sql)
         {
@@ -71,10 +71,10 @@ public sealed class DataCompareViewModelTests : IAsyncDisposable
         return (session, gate);
     }
 
-    private async Task<Fixture> NewAsync(string[] source, string[] target, ConnectionEnvironment env = ConnectionEnvironment.None)
+    private async Task<Fixture> NewAsync(string[] source, string[] target, ConnectionEnvironment env = ConnectionEnvironment.None, DatabaseDialect dialect = DatabaseDialect.Sqlite)
     {
-        var s = await OpenAsync("source", ConnectionEnvironment.None, source);
-        var t = await OpenAsync("target", env, target);
+        var s = await OpenAsync("source", ConnectionEnvironment.None, source, dialect);
+        var t = await OpenAsync("target", env, target, dialect);
         var f = new Fixture { Source = s.Session, Target = t.Session, SourceGate = s.Gate };
         f.Vm = new DataCompareViewModel(() => [f.Source, f.Target], f.Dialogs);
         f.Vm.SelectSource(f.Source, "t");
@@ -233,5 +233,25 @@ public sealed class DataCompareViewModelTests : IAsyncDisposable
         await f.Vm.SaveAsCommand.ExecuteAsync(null);
 
         Assert.Equal(f.Vm.Script, await File.ReadAllTextAsync(path, Ct));
+    }
+
+    [Fact]
+    public async Task Running_on_a_read_only_target_is_refused_before_the_confirmation_and_any_statement()
+    {
+        var f = await NewAsync(Rows("(1,'a')", "(2,'b')"), Rows("(1,'X')"), ConnectionEnvironment.Production, DatabaseDialect.ClickHouse);
+        f.Vm.Source = new CompareEndpoint(f.Source, null);
+        f.Vm.Target = new CompareEndpoint(f.Target, null);
+        await f.Vm.TablesTask;
+        f.Vm.SourceTable = f.Vm.SourceTables.Single();
+        f.Vm.TargetTable = f.Vm.TargetTables.Single();
+        await f.Vm.CompareCommand.ExecuteAsync(null);
+        f.Vm.GenerateScriptCommand.Execute(null);
+        Assert.True(f.Vm.ExecuteScriptCommand.CanExecute(null), f.Vm.FailureText);
+
+        await f.Vm.ExecuteScriptCommand.ExecuteAsync(null);
+
+        Assert.Equal(ReadOnlyEngine.Reason(DatabaseDialect.ClickHouse), f.Vm.ExecuteError);
+        Assert.Empty(f.Dialogs.ProductionRequests);
+        Assert.Equal("1=X", await TargetRowsAsync(f));
     }
 }

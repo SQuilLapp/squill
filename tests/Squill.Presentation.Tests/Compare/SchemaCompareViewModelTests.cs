@@ -458,4 +458,21 @@ public sealed class SchemaCompareViewModelTests
         Assert.Empty(workspace.Compares);
         Assert.Null(workspace.ActiveCompare);
     }
+
+    [Fact]
+    public async Task Execute_OnAReadOnlyTarget_IsRefusedBeforeTheConfirmationAndAnyStatement()
+    {
+        var f = new Fixture(ConnectionEnvironment.Production, DatabaseDialect.ClickHouse);
+        f.Vm.Source = new CompareEndpoint(f.Source, null);
+        f.Vm.Target = new CompareEndpoint(f.Target, null);
+        await f.CompareAsync();
+        f.Vm.Script = "ALTER TABLE a ADD COLUMN x integer;";
+
+        await f.Vm.ExecuteScriptCommand.ExecuteAsync(null);
+
+        Assert.Empty(f.Dialogs.ProductionRequests);
+        Assert.Empty(f.TargetConnection.Executed);
+        Assert.Equal(ReadOnlyEngine.Reason(DatabaseDialect.ClickHouse), f.Vm.ExecuteError);
+        Assert.Equal(ReadOnlyEngine.Reason(DatabaseDialect.ClickHouse), Assert.Single(f.Dialogs.Errors).Message);
+    }
 }

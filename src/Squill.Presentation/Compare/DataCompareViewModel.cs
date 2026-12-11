@@ -527,6 +527,11 @@ public sealed partial class DataCompareViewModel : ViewModelBase, IDisposable
         if (_targetSession is not { } session || _comparedTarget is not { } endpoint)
             return;
         var dialect = endpoint.Dialect;
+        if (ReadOnlyEngine.Reason(dialect) is { } readOnly)
+        {
+            ExecuteError = readOnly;
+            return;
+        }
         var statements = new List<string>();
         foreach (var span in SqlStatementSplitter.Split(Script, dialect))
         {

@@ -212,6 +212,11 @@ public sealed partial class ResultEditorViewModel : ViewModelBase
     {
         if (!CanCommit())
             return;
+        if (ReadOnlyEngine.Reason(_dialect) is { } readOnly)
+        {
+            await _dialogs.ShowErrorAsync(UiText.Get("results.commitBlocked.title"), readOnly);
+            return;
+        }
 
         if (_isConnectionBusy())
         {

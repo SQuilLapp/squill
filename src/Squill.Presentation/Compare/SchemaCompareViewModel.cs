@@ -773,6 +773,13 @@ public sealed partial class SchemaCompareViewModel : ViewModelBase, IDisposable
         await ScriptTask;
         if (_targetSession is not { } session || _comparedTarget is not { } endpoint)
             return;
+        if (ReadOnlyEngine.Reason(session.Profile.Dialect) is { } readOnly)
+        {
+            ExecuteError = readOnly;
+            await _dialogs.ShowErrorAsync(UiText.Get("compare.executeFailed"), readOnly);
+            return;
+        }
+
         var statements = Statements();
         if (statements.Count == 0)
             return;

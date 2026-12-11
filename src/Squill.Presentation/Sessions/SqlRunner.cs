@@ -75,9 +75,11 @@ internal static class SqlRunner
     /// <param name="tab">The title shown in the journal next to the statements.</param>
     /// <param name="ct">Cancels the begin or savepoint statement.</param>
     /// <returns>The scope.</returns>
-    /// <exception cref="InvalidOperationException">The session transaction has failed; nothing is sent.</exception>
+    /// <exception cref="InvalidOperationException">The engine is read-only, or the session transaction has failed; nothing is sent.</exception>
     public static async ValueTask<StatementScope> BeginScopeAsync(IDatabaseConnection connection, DatabaseDialect dialect, SessionTransaction? transaction, string tab, CancellationToken ct)
     {
+        if (ReadOnlyEngine.Reason(dialect) is { } readOnly)
+            throw new InvalidOperationException(readOnly);
         switch (transaction?.State)
         {
             case TransactionState.Failed:

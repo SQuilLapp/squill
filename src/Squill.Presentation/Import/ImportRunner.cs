@@ -45,6 +45,8 @@ public sealed class ImportRunner(IDialogService dialogs, TimeProvider? time = nu
         ArgumentNullException.ThrowIfNull(job);
         ArgumentNullException.ThrowIfNull(progress);
         var run = new Run(job, _time, progress, _time.GetTimestamp());
+        if (ReadOnlyEngine.Reason(run.Dialect) is { } readOnly)
+            return run.Result(ImportOutcome.Failed, readOnly);
         if (run.Active.Count == 0)
             return run.Result(ImportOutcome.Failed, UiText.Get("import.error.noColumns"));
         if (ImportValidator.GeneratedIssues(run.Active, run.Dialect).FirstOrDefault() is { } issue)

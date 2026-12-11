@@ -76,10 +76,10 @@ public sealed class RenameRefactoringViewModelTests
 
     private sealed class Fixture
     {
-        public Fixture(ConnectionEnvironment env = ConnectionEnvironment.None)
+        public Fixture(ConnectionEnvironment env = ConnectionEnvironment.None, DatabaseDialect dialect = DatabaseDialect.PostgreSql)
         {
             Session = new ConnectionSession(
-                new ConnectionProfile(Guid.NewGuid(), "p", DatabaseDialect.PostgreSql, "h", 1, "shop", "u", null, null, env),
+                new ConnectionProfile(Guid.NewGuid(), "p", dialect, "h", 1, "shop", "u", null, null, env),
                 Connection, new SchemaSnapshot("public", [People]), null);
             Editor = new StubSqlEditor { Text = TabText };
             Tab = new QueryTabViewModel(Session, Editor, new History(), new Settings(), new ImmediateDispatcher(), Dialogs) { Title = "Q1" };
@@ -233,5 +233,20 @@ public sealed class RenameRefactoringViewModelTests
         f.Tab.RenameCommand.Execute(null);
 
         Assert.Equal(column ? RenameTarget.ForColumn("public", "people", "name") : RenameTarget.ForTable("public", "people"), asked);
+    }
+
+    [Fact]
+    public async Task Apply_on_a_read_only_engine_sends_nothing_and_leaves_the_texts_alone()
+    {
+        var f = new Fixture(ConnectionEnvironment.Production, DatabaseDialect.ClickHouse);
+        var vm = f.Make(RenameTarget.ForTable("public", "people"));
+
+        await vm.ApplyAsync(TestContext.Current.CancellationToken);
+
+        Assert.NotEqual("", vm.Error);
+        Assert.False(vm.IsApplied);
+        Assert.Empty(f.Connection.Executed);
+        Assert.Empty(f.Dialogs.ProductionRequests);
+        Assert.Equal(TabText, f.Editor.Text);
     }
 }
