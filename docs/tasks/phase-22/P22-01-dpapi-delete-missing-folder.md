@@ -1,6 +1,6 @@
 # P22-01 - Platform: deleting a secret when the secrets folder does not exist
 
-Status: todo
+Status: done
 Depends on: none
 
 ## Goal
@@ -21,11 +21,11 @@ Exists today (checked in the code at `14f14d9`):
 - The possible WinUI native crash of P22-02 (separate card).
 
 ## Tasks
-- [ ] Test first in `DpapiSecretStoreTests.cs`: a store on a folder path that does not exist (`Path.Combine(<temp>, Guid.NewGuid().ToString("N"))`), `DeleteAsync("k", ct)` completes without exception and the folder still does not exist. See it fail with `DirectoryNotFoundException`.
-- [ ] Second test: `JsonProfileStoreTests` (`tests/Squill.Platform.Tests/JsonProfileStoreTests.cs`), on a fresh data folder with a `DpapiSecretStore` (Windows-gated like the other DPAPI tests): `SaveAsync(profile, "", "", ct)` then `DeleteAsync(profile.Id, ct)` do not throw.
-- [ ] Fix `DeleteAsync`.
-- [ ] Remove the "Bug: `DpapiSecretStore.DeleteAsync` crash" entry from `docs/ideas.md`; one `CHANGELOG.md` line under the unreleased section (fixed: saving a connection on a fresh install no longer crashes).
-- [ ] Recipe 2 acceptance ([phase 21 recipe](../phase-21/recipe.md)).
+- [x] Test first in `DpapiSecretStoreTests.cs`: a store on a folder path that does not exist (`Path.Combine(<temp>, Guid.NewGuid().ToString("N"))`), `DeleteAsync("k", ct)` completes without exception and the folder still does not exist. See it fail with `DirectoryNotFoundException`.
+- [x] Second test: `JsonProfileStoreTests` (`tests/Squill.Platform.Tests/JsonProfileStoreTests.cs`), on a fresh data folder with a `DpapiSecretStore` (Windows-gated like the other DPAPI tests): `SaveAsync(profile, "", "", ct)` then `DeleteAsync(profile.Id, ct)` do not throw.
+- [x] Fix `DeleteAsync`.
+- [x] Remove the "Bug: `DpapiSecretStore.DeleteAsync` crash" entry from `docs/ideas.md`; one `CHANGELOG.md` line under the unreleased section (fixed: saving a connection on a fresh install no longer crashes).
+- [x] Recipe 2 acceptance ([phase 21 recipe](../phase-21/recipe.md)).
 
 ## Acceptance criteria
 - `rtk dotnet build Squill.slnx -c Release -warnaserror` 0 warnings; `rtk bypass dotnet test --solution Squill.slnx -c Release` green; both new tests fail before the fix.

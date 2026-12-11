@@ -558,7 +558,7 @@ Depends on: <card ids, ranges allowed>
 | [P21-121](phase-21/P21-121-typed-foreign-key-follow-values.md) | Typed values for follow-a-foreign-key navigation (`integer = text` on PostgreSQL) | P21-41 | done |
 | [P21-122](phase-21/P21-122-editor-input-after-following-a-key.md) | Query tab editor stops accepting typed text after following a foreign key and coming back (investigation) | P21-119, P21-121 | done |
 | [P21-120](phase-21/P21-120-avalonia-foreign-key-cell-button.md) | Avalonia: a foreign key button inside the grid cell | P21-118, P21-119 | done |
-| [P22-01](phase-22/P22-01-dpapi-delete-missing-folder.md) | Platform: deleting a secret when the secrets folder does not exist | none | todo |
+| [P22-01](phase-22/P22-01-dpapi-delete-missing-folder.md) | Platform: deleting a secret when the secrets folder does not exist | none | done |
 | [P22-02](phase-22/P22-02-winui-connection-dialog-heap-crash.md) | WinUI: native crash after reopening the connection editor (investigation) | P22-01 | todo |
 | [P22-03](phase-22/P22-03-mysql-dump-view-bodies.md) | MySQL / MariaDB dump: unqualified names inside view bodies | P21-124 | todo |
 | [P22-04](phase-22/P22-04-query-toolbar-ai-button-overlap.md) | Query toolbar: the AI button no longer covers the transaction mode buttons | none | todo |

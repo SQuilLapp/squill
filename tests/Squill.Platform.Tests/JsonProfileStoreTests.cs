@@ -24,6 +24,17 @@ public sealed class JsonProfileStoreTests : IDisposable
     private static ConnectionProfile Profile(string name = "p") =>
         new(Guid.NewGuid(), name, DatabaseDialect.PostgreSql, "localhost", 5432, "db", "user", null, null);
 
+    [Fact(Skip = DpapiSecretStoreTests.SkipReason, SkipUnless = nameof(DpapiSecretStoreTests.IsWindows), SkipType = typeof(DpapiSecretStoreTests))]
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public async Task SaveAsync_ThenDeleteAsync_OnFreshDataFolderWithDpapi_DoNotThrow()
+    {
+        var store = new JsonProfileStore(new AppPaths(_dir), new DpapiSecretStore(Path.Combine(_dir, "secrets")));
+        var profile = Profile();
+
+        await store.SaveAsync(profile, "", "", _ct);
+        await store.DeleteAsync(profile.Id, _ct);
+    }
+
     [Fact]
     public async Task SaveAsync_ThenList_RoundTripsProfileAndSecrets()
     {
