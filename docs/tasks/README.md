@@ -581,7 +581,8 @@ Depends on: <card ids, ranges allowed>
 | [P22-18](phase-22/P22-18-sql-clickhouse-dialect.md) | Sql: ClickHouse dialect (tokenizer, splitter, keywords, quoting, types, functions, grammar) | P22-17a | done |
 | [P22-19](phase-22/P22-19-heads-clickhouse-tile-and-docs.md) | ClickHouse in both heads: editor tile, icon, drive and docs | P22-17b, P22-17c, P22-18 | done |
 | [P22-20](phase-22/P22-20-db2-odbc-probe.md) | DB2 LUW: proof of concept on the own ODBC layer (decision card) | P21-104 | todo |
-| [P22-22](phase-22/P22-22-winui-multi-delete-and-import-drive.md) | WinUI: drive the multi-delete checklist and the import wizard past step 1 | P22-21 | todo |
+| [P22-22](phase-22/P22-22-winui-multi-delete-and-import-drive.md) | WinUI: drive the multi-delete checklist and the import wizard past step 1 | P22-21 | partial |
+| [P22-26](phase-22/P22-26-winui-native-crash-explorer-filter.md) | WinUI: intermittent native crash in the explorer with a filter active | P22-22 | todo |
 | [P22-23](phase-22/P22-23-avalonia-multi-delete-drive.md) | Avalonia: drive the multi-delete checklist | P22-21, P22-22 | todo |
 | [P22-24](phase-22/P22-24-sql-clickhouse-parser-constructs.md) | Sql: ClickHouse constructs the parser rejects (FINAL, PREWHERE, ARRAY JOIN, SETTINGS, array literals) | P22-18 | done |
 | [P22-25](phase-22/P22-25-clickhouse-driver-format-json.md) | ClickHouse driver: SELECT ... FORMAT JSON fails at run time | P22-24 | done |
@@ -695,9 +696,9 @@ Everything below was **not driven or not verified**; nothing here is claimed as 
 
 1. Bugs carded: P20-22 done, P20-23 done: (untouched SQLite table reports changes in the designer).
 2. Bug without a card: possible WinUI native crash (`0xc0000374`) after opening the connection edit dialog twice or right-clicking the explorer right after saving it (P20-14) (P22-02: not reproduced on 09d0df4).
-3. Multi-delete: the Avalonia multi-select was never driven in the published exe; on WinUI no agent drove `Delete`, the confirmation, cancel or the light theme; Production, open transaction, MySQL and SQLite rows are only covered by tests ([checklist](../verification/multi-delete.md), all boxes empty).
+3. Multi-delete: the Avalonia multi-select was never driven in the published exe; on WinUI (WinUI driven by P22-22) Delete, confirmation, cancel, Production and light are now driven on SQLite; still open: single-table Production menu (row 11), designer tab closing (row 17), MySQL/PostgreSQL rows; Production, open transaction, MySQL and SQLite rows are only covered by tests ([checklist](../verification/multi-delete.md), all boxes empty).
 4. English and light theme: not driven on most screens (P20-03, P20-10 ... P20-20); dark theme not driven on the Avalonia PostgreSQL screens (P20-17), the Avalonia grid filter and palette (P20-18) and the Avalonia home (P20-20).
-5. P20-10: the WinUI import wizard (M10) past step 1 (the native file picker did not accept input); the 37 / 3 outcome on WinUI; re-ticking the startup check through the UI.
+5. P20-10: the WinUI import wizard (M10) past step 1 and the 37 / 3 outcome (WinUI driven by P22-22, English light; dark/French not driven); re-ticking the startup check through the UI.
 6. P20-13 (WinUI): the ER diagram (M08), the designer issue badges, `Appliquer`, pressed and menu pointer-over states. P20-19 (Avalonia): `Appliquer`, the `MODIFIEE` tag, the `Exporter` and context menus (popups are invisible to the capture tools), pressed and hover states.
 7. PostgreSQL screens (P20-14, P20-17): the Avalonia privilege matrix, toggle and apply, the `archive` cut notice, Production dialogs of Apply and `Terminer la session`, `Annuler la requête`, session sort and filter, plan rows (`Expliquer` / `Analyser`), the `Failed` transaction variant, comparison with the M11 / M12 PNGs, `visual-spec.md` sections 17 and 18.
 8. Grid filter, palette, completion (P20-11, P20-12, P20-18): WinUI filter steps 11, 12, 19 ... 25; Avalonia filter steps 3 ... 6, 9, 11 ... 14 and palette steps 18 ... 25; completion Tab, Escape, snippets, keyword case, other engines, 5,000 tables.

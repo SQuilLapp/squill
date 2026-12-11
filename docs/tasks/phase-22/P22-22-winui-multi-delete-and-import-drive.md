@@ -1,6 +1,6 @@
 # P22-22 - WinUI: drive the multi-delete checklist and the import wizard past step 1
 
-Status: todo
+Status: partial
 Depends on: P22-21
 
 ## Goal
@@ -20,9 +20,9 @@ Exists today:
 - Avalonia (P22-23), MySQL / PostgreSQL rows (covered by tests; write `not driven (engine)`).
 
 ## Tasks
-- [ ] Publish, prepare the scenario, drive, fill the `Result` columns, write the Done notes (what was driven, what was not and why).
-- [ ] Update the task index "Left open by phase 20" items 3 and 5 with `(WinUI driven by P22-22)` or what remains.
-- [ ] Close the app; `rtk dotnet build-server shutdown`.
+- [x] Publish, prepare the scenario, drive, fill the `Result` columns, write the Done notes (what was driven, what was not and why).
+- [x] Update the task index "Left open by phase 20" items 3 and 5 with `(WinUI driven by P22-22)` or what remains.
+- [x] Close the app; `rtk dotnet build-server shutdown`.
 
 ## Acceptance criteria
 - Every applicable row has an `agent:` result; nothing ticked in the owner's boxes; any code fix passes recipe 2 and 3 acceptance.
@@ -32,3 +32,7 @@ Exists today:
 
 ## Suggested commit message
 Drive the WinUI multi-table delete and the import wizard steps left open by phase 20
+
+## Done notes
+Driven on the published AOT WinUI exe, SQLite scenario (dark/French first, then light/English). Multi-delete rows 1-10, 12, 16, 18-20 driven (results in docs/verification/multi-delete.md); 13-15 
+ot driven (engine); 11 and 17 not reached because the app crashed natively three times (Microsoft.UI.Xaml.Controls.dll 0xc0000005, see P22-26). M10: picker driven with -Picker, steps 2-5 reached, 37 inserted / 3 rejected, rows 12, 25, 33 rejected with their reasons. Dark/French variant of the wizard not driven; captures not committed. Status stays partial because rows 11, 17 and the dark/French wizard were not run. Other observations, not carded (not root-caused): History panel stays empty after drops and select 1; status bar once showed STAGING with local-sqlite; views offer Masquer la table; Apply in the production dialog looks enabled with a wrong name. No code changed, so no build was needed.
