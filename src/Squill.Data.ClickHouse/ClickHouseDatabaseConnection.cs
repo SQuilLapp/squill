@@ -91,8 +91,7 @@ public sealed class ClickHouseDatabaseConnection : IDatabaseConnection
 
     /// <inheritdoc />
     public ValueTask<SchemaSnapshot> ReadSchemaAsync(CancellationToken cancellationToken) =>
-        // shortcut: no schema reader yet, P22-16 reads system.tables and system.columns.
-        throw new NotSupportedException("The ClickHouse schema reader is not implemented yet.");
+        ClickHouseSchemaReader.ReadAsync(this, cancellationToken);
 
     /// <inheritdoc />
     public async ValueTask<IReadOnlyList<string>> ListDatabasesAsync(CancellationToken cancellationToken)

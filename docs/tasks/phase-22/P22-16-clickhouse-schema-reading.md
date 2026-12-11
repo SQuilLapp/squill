@@ -1,6 +1,6 @@
 # P22-16 - Data.ClickHouse: schema reading
 
-Status: todo
+Status: done
 Depends on: P22-15
 
 ## Goal
@@ -21,10 +21,10 @@ Exists today (checked in the code):
 - Other databases than the connected one, dictionaries, projections, materialized view targets.
 
 ## Tasks
-- [ ] Tests first, Docker-gated `ClickHouseSchemaTests`: a `MergeTree` table with `ORDER BY id`, `Nullable(String)`, `LowCardinality(String)`, `Decimal(18,3)`, `DateTime64(3)`, `Array(Int32)`, a `DEFAULT`, a `MATERIALIZED` column, a data-skipping index, a view and a materialized view; assert the snapshot; `IsPrimaryKey` false everywhere.
-- [ ] Implement, replacing the P22-15 shortcut.
-- [ ] Run `rtk pwsh eng/run-docker-tests.ps1 -Engine clickhouse`.
-- [ ] Recipe 2 acceptance; remove the container.
+- [x] Tests first, Docker-gated `ClickHouseSchemaTests`: a `MergeTree` table with `ORDER BY id`, `Nullable(String)`, `LowCardinality(String)`, `Decimal(18,3)`, `DateTime64(3)`, `Array(Int32)`, a `DEFAULT`, a `MATERIALIZED` column, a data-skipping index, a view and a materialized view; assert the snapshot; `IsPrimaryKey` false everywhere.
+- [x] Implement, replacing the P22-15 shortcut.
+- [x] Run `rtk pwsh eng/run-docker-tests.ps1 -Engine clickhouse`.
+- [x] Recipe 2 acceptance; remove the container.
 
 ## Acceptance criteria
 - Recipe 2 and 4 acceptance ([phase 21 recipe](../phase-21/recipe.md)); Docker tests pass for real.
@@ -34,3 +34,8 @@ Exists today (checked in the code):
 
 ## Suggested commit message
 Read ClickHouse tables, columns, views and indexes from the system tables
+
+## Notes
+- Docker tests ran for real (21/21 pass, clickhouse-server:26.11 under Podman, container removed by the harness). ClickHouse reports `Decimal(18, 3)` with a space in `system.columns`.
+- `MATERIALIZED` and `ALIAS` columns get `IsGenerated` with no `DefaultExpression`; temporary tables are skipped; dictionaries would show as tables (out of scope).
+- Not run: Native AOT publish (not asked by the card); the explorer/properties panel was not exercised in a head (no registration until P22-17).

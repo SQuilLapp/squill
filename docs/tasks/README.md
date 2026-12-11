@@ -574,7 +574,7 @@ Depends on: <card ids, ranges allowed>
 | [P22-13](phase-22/P22-13-sql-mysql-to-postgres-migration-script.md) | Sql: PostgreSQL migration script from a MySQL comparison | P22-12 | done |
 | [P22-14](phase-22/P22-14-presentation-mysql-to-postgres-compare.md) | Presentation: offer the MySQL to PostgreSQL pair in schema compare, proof and docs | P22-13 | done |
 | [P22-15](phase-22/P22-15-clickhouse-connection.md) | Data.ClickHouse: connection, execute and stream (read-mostly) | P21-13 | done |
-| [P22-16](phase-22/P22-16-clickhouse-schema-reading.md) | Data.ClickHouse: schema reading | P22-15 | todo |
+| [P22-16](phase-22/P22-16-clickhouse-schema-reading.md) | Data.ClickHouse: schema reading | P22-15 | done |
 | [P22-17](phase-22/P22-17-clickhouse-registration-and-read-only-gates.md) | ClickHouse: dialect, provider registration and the read-only gates | P22-16 | todo |
 | [P22-18](phase-22/P22-18-sql-clickhouse-dialect.md) | Sql: ClickHouse dialect (tokenizer, splitter, keywords, quoting, types, functions, grammar) | P22-17 | todo |
 | [P22-19](phase-22/P22-19-heads-clickhouse-tile-and-docs.md) | ClickHouse in both heads: editor tile, icon, drive and docs | P22-17, P22-18 | todo |
