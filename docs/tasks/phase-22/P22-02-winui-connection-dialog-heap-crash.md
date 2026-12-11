@@ -1,6 +1,6 @@
 # P22-02 - WinUI: native crash after reopening the connection editor (investigation)
 
-Status: todo
+Status: done
 Depends on: P22-01
 
 ## Goal
@@ -22,10 +22,10 @@ Exists today (starting points, not conclusions):
 - The Avalonia head (never reported), redesign of the connection editor.
 
 ## Tasks
-- [ ] Publish, run the matrix, record the table.
-- [ ] Fix with a failing-first test, or close as not reproduced (see above).
-- [ ] Recipe 2 and 3 acceptance (WinUI, `Squill.Windows.slnx`) when code changed.
-- [ ] Close the app, the container and `rtk dotnet build-server shutdown`.
+- [x] Publish, run the matrix, record the table.
+- [x] Fix with a failing-first test, or close as not reproduced (see above).
+- [x] Recipe 2 and 3 acceptance (WinUI, `Squill.Windows.slnx`) when code changed.
+- [x] Close the app, the container and `rtk dotnet build-server shutdown`.
 
 ## Acceptance criteria
 - The Done notes hold the reproduction matrix with evidence for each row.
@@ -36,3 +36,16 @@ Exists today (starting points, not conclusions):
 
 ## Suggested commit message
 Investigate the WinUI native crash after reopening the connection editor
+
+## Done notes
+Published exe (`dotnet publish src/Squill.App.WinUI -c Release -r win-x64`, commit 09d0df4, `SQUILL_DATA_DIR` with the Basic visual profile), driven with `tools/visual/Drive-Window.ps1` (right-click node, `Edit` menu item, `Cancel` / `Save`). After every step the process was checked alive; the Application event log (ids 1000/1001) was read after the PostgreSQL run: only unrelated Podman entries.
+
+| Variant | Tries | Crashed | Evidence |
+|---|---|---|---|
+| 1. SQLite profile: open editor, Cancel, open again | 5 | no | process alive, editor reopened (`TestButton` found) each time |
+| 2. SQLite profile: open editor, Save, open again | 6 | no | process alive, editor closed after Save, reopened next try |
+| 3. SQLite profile: Save, then right-click the explorer at once | 6 | no | process alive, context menu opened |
+| 4. PostgreSQL profile (`pg-visual`, Podman container): variants 1 and 3, 3 Cancel + 3 Save tries, each followed by an explorer right-click | 6 | no | process alive, no 1000/1001 event |
+| 5. Variant 1, ten in a row | 10 | no | process alive, editor reopened each time |
+
+Not reproduced; no code change. The PostgreSQL profile had no stored password and no connection was opened (the P20-03 scenario was not a live connection). Likely the crash seen in P20-14 was the managed fail-fast fixed by P22-01 (missing secrets folder on the save path), seen from outside as a crash.

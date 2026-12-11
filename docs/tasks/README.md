@@ -559,7 +559,7 @@ Depends on: <card ids, ranges allowed>
 | [P21-122](phase-21/P21-122-editor-input-after-following-a-key.md) | Query tab editor stops accepting typed text after following a foreign key and coming back (investigation) | P21-119, P21-121 | done |
 | [P21-120](phase-21/P21-120-avalonia-foreign-key-cell-button.md) | Avalonia: a foreign key button inside the grid cell | P21-118, P21-119 | done |
 | [P22-01](phase-22/P22-01-dpapi-delete-missing-folder.md) | Platform: deleting a secret when the secrets folder does not exist | none | done |
-| [P22-02](phase-22/P22-02-winui-connection-dialog-heap-crash.md) | WinUI: native crash after reopening the connection editor (investigation) | P22-01 | todo |
+| [P22-02](phase-22/P22-02-winui-connection-dialog-heap-crash.md) | WinUI: native crash after reopening the connection editor (investigation) | P22-01 | done |
 | [P22-03](phase-22/P22-03-mysql-dump-view-bodies.md) | MySQL / MariaDB dump: unqualified names inside view bodies | P21-124 | todo |
 | [P22-04](phase-22/P22-04-query-toolbar-ai-button-overlap.md) | Query toolbar: the AI button no longer covers the transaction mode buttons | none | todo |
 | [P22-21](phase-22/P22-21-drive-window-picker-and-modifier-click.md) | Tooling: file picker windows and modifier clicks in Drive-Window.ps1 | none | todo |
@@ -690,7 +690,7 @@ Goal: **finish the verification and the fixes that phase 19 left open** (phase 1
 Everything below was **not driven or not verified**; nothing here is claimed as working. Details per card are in each card's Done notes and in [ADR 0017](../adr/0017-verification-and-multi-delete.md).
 
 1. Bugs carded: P20-22 done, P20-23 done: (untouched SQLite table reports changes in the designer).
-2. Bug without a card: possible WinUI native crash (`0xc0000374`) after opening the connection edit dialog twice or right-clicking the explorer right after saving it (P20-14).
+2. Bug without a card: possible WinUI native crash (`0xc0000374`) after opening the connection edit dialog twice or right-clicking the explorer right after saving it (P20-14) (P22-02: not reproduced on 09d0df4).
 3. Multi-delete: the Avalonia multi-select was never driven in the published exe; on WinUI no agent drove `Delete`, the confirmation, cancel or the light theme; Production, open transaction, MySQL and SQLite rows are only covered by tests ([checklist](../verification/multi-delete.md), all boxes empty).
 4. English and light theme: not driven on most screens (P20-03, P20-10 ... P20-20); dark theme not driven on the Avalonia PostgreSQL screens (P20-17), the Avalonia grid filter and palette (P20-18) and the Avalonia home (P20-20).
 5. P20-10: the WinUI import wizard (M10) past step 1 (the native file picker did not accept input); the 37 / 3 outcome on WinUI; re-ticking the startup check through the UI.
