@@ -1,6 +1,6 @@
 # P22-08 - Platform: read DBeaver connection profiles (.dbp, data-sources.json)
 
-Status: todo
+Status: done
 Depends on: none
 
 ## Goal
@@ -25,10 +25,10 @@ Exists today (checked in the code at `14f14d9`):
 - Saving, duplicates, UI (P22-09 ... P22-11); DBeaver's encrypted credentials; TLS certificates; DBeaver workspaces folder scan; other tools' formats.
 
 ## Tasks
-- [ ] Hand-written fixtures under `tests/Squill.Platform.Tests/Import/DBeaver/` following the documented `data-sources.json` shape (one per engine, MariaDB, SQLite by `database` and by `url`, SSH password and key, SOCKS proxy, `prod` / `test` / `dev`, nested folder, unknown driver, `save-password`, a numeric and a string port) and a `.dbp` fixture built by the test itself with `ZipArchive` (`meta.xml` + `projects/Main/.dbeaver/data-sources.json` + a `credentials-config.json` that must not be read). If the owner provides a real export, add it as a fixture; otherwise write "not verified against a real DBeaver export" in the Done notes.
-- [ ] Tests first (`DBeaverProfileReaderTests`): each mapping above, notes and reasons, invalid file -> exception, credentials file never read (a stream wrapper that throws on that entry).
-- [ ] Implement; XML doc on every public member, one-line summary on internal types.
-- [ ] Recipe 2 acceptance.
+- [x] Hand-written fixtures under `tests/Squill.Platform.Tests/Import/DBeaver/` following the documented `data-sources.json` shape (one per engine, MariaDB, SQLite by `database` and by `url`, SSH password and key, SOCKS proxy, `prod` / `test` / `dev`, nested folder, unknown driver, `save-password`, a numeric and a string port) and a `.dbp` fixture built by the test itself with `ZipArchive` (`meta.xml` + `projects/Main/.dbeaver/data-sources.json` + a `credentials-config.json` that must not be read). If the owner provides a real export, add it as a fixture; otherwise write "not verified against a real DBeaver export" in the Done notes.
+- [x] Tests first (`DBeaverProfileReaderTests`): each mapping above, notes and reasons, invalid file -> exception, credentials file never read (a stream wrapper that throws on that entry).
+- [x] Implement; XML doc on every public member, one-line summary on internal types.
+- [x] Recipe 2 acceptance.
 
 ## Acceptance criteria
 - Recipe 2 acceptance ([phase 21 recipe](../phase-21/recipe.md)); no new package; the reader never touches the network or the disk beyond the given stream.
@@ -38,3 +38,9 @@ Exists today (checked in the code at `14f14d9`):
 
 ## Suggested commit message
 Read DBeaver connection profiles into SQuilL profile candidates
+
+## Done notes
+- Not verified against a real DBeaver export: fixtures are hand-written inline in `DBeaverProfileReaderTests`. The provider / driver ids of the mapping table were NOT checked against the `plugin.xml` files of `dbeaver/dbeaver` (no network check done in this pass; mapping follows the card). Open item for a later pass or when the owner supplies an export.
+- Unreadable entries: a connection whose value is not a JSON object becomes unmapped with `invalidEntry`; wrong-typed fields are read as missing.
+- The "credentials never read" test corrupts the credentials entry in the zip central directory so that opening it would throw.
+- Notes with detail use `code:detail` (`unknownHandler:weird`, `provider:x`, `driver:y`).
