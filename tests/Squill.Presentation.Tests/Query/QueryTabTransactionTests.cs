@@ -142,6 +142,21 @@ public sealed class QueryTabTransactionTests
     }
 
     [Fact]
+    public async Task A_continued_script_skips_the_statements_after_a_failure_in_a_failed_transaction()
+    {
+        var r = new Rig();
+        await Manual(r);
+        r.Connection.Fail = sql => sql.Contains("bad", StringComparison.Ordinal) ? new InvalidOperationException("nope") : null;
+        r.Tab.ScriptPolicy = ScriptRunPolicy.Continue;
+
+        await r.RunAsync("insert into a values (1); insert into bad values (2); insert into c values (3)");
+
+        var report = r.Tab.Results[^1].Report!;
+        Assert.Equal([ScriptStatementStatus.Ok, ScriptStatementStatus.Failed, ScriptStatementStatus.Skipped], report.Rows.Select(x => x.Status));
+        Assert.DoesNotContain(r.Connection.Sql, s => s.Contains("into c", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task A_postgres_error_fails_the_transaction_then_refuses_statements_until_a_typed_rollback()
     {
         var r = new Rig();
@@ -295,12 +310,5 @@ public sealed class QueryTabTransactionTests
         await r.Tab.RollbackCommand.ExecuteAsync(null);
         await r.Tab.SetModeCommand.ExecuteAsync(TransactionMode.AutoCommit);
         Assert.Equal(TransactionMode.AutoCommit, r.Session.Transaction.Mode);
-    }
-
-    [Fact]
-    public void Shortcuts_are_the_documented_ones()
-    {
-        Assert.Equal("Ctrl+Alt+C", QueryTabViewModel.CommitShortcut);
-        Assert.Equal("Ctrl+Alt+Z", QueryTabViewModel.RollbackShortcut);
     }
 }

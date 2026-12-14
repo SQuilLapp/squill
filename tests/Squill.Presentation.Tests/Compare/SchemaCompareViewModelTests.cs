@@ -168,11 +168,13 @@ public sealed class SchemaCompareViewModelTests
     public async Task StaleScriptBuild_NeverWins()
     {
         using var gate = new ManualResetEventSlim();
+        using var firstStarted = new ManualResetEventSlim();
         var calls = 0;
         MigrationScript Build(DatabaseDialect d, SchemaSnapshot s, SchemaSnapshot t, SchemaComparison c, IReadOnlySet<ObjectKey> included, MigrationOptions o)
         {
             if (Interlocked.Increment(ref calls) == 1)
             {
+                firstStarted.Set();
                 gate.Wait();
                 return new MigrationScript("first", 1, []);
             }
@@ -183,6 +185,8 @@ public sealed class SchemaCompareViewModelTests
         var f = new Fixture(build: Build);
         await f.Vm.CompareCommand.ExecuteAsync(null);
         var first = f.Vm.ScriptTask;
+        // Both builds run on the pool: without this the second could take call number 1 and block on the gate forever.
+        Assert.True(firstStarted.Wait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
         f.Vm.Groups[0].Items[2].IsIncluded = true;
         await f.Vm.ScriptTask;
         Assert.Equal("second", f.Vm.Script);
@@ -453,5 +457,22 @@ public sealed class SchemaCompareViewModelTests
         tab.CloseCommand.Execute(null);
         Assert.Empty(workspace.Compares);
         Assert.Null(workspace.ActiveCompare);
+    }
+
+    [Fact]
+    public async Task Execute_OnAReadOnlyTarget_IsRefusedBeforeTheConfirmationAndAnyStatement()
+    {
+        var f = new Fixture(ConnectionEnvironment.Production, DatabaseDialect.ClickHouse);
+        f.Vm.Source = new CompareEndpoint(f.Source, null);
+        f.Vm.Target = new CompareEndpoint(f.Target, null);
+        await f.CompareAsync();
+        f.Vm.Script = "ALTER TABLE a ADD COLUMN x integer;";
+
+        await f.Vm.ExecuteScriptCommand.ExecuteAsync(null);
+
+        Assert.Empty(f.Dialogs.ProductionRequests);
+        Assert.Empty(f.TargetConnection.Executed);
+        Assert.Equal(ReadOnlyEngine.Reason(DatabaseDialect.ClickHouse), f.Vm.ExecuteError);
+        Assert.Equal(ReadOnlyEngine.Reason(DatabaseDialect.ClickHouse), Assert.Single(f.Dialogs.Errors).Message);
     }
 }

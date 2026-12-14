@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Squill.Core;
 using Squill.Presentation.Editing;
 using Squill.Presentation.Localization;
 using Squill.Presentation.Results;
@@ -34,6 +35,8 @@ public sealed partial class ResultViewModel : ViewModelBase
     /// <summary>Gets the filters, search and sort of a grid result, or <see langword="null"/> for a message.</summary>
     public ResultViewState? View { get; }
 
+    internal IDialogService Dialogs => _dialogs;
+
     /// <summary>Gets the preview of the selected cell's full value, or <see langword="null"/> for a message.</summary>
     public CellPreviewViewModel? Preview { get; }
 
@@ -41,7 +44,7 @@ public sealed partial class ResultViewModel : ViewModelBase
     [ObservableProperty]
     public partial string Header { get; private set; }
 
-    /// <summary>Gets the loaded row count shown after the title in a result tab: grouped digits and a <c>+</c> when the row limit truncated the result; empty for a message.</summary>
+    /// <summary>Gets the loaded row count shown after the title in a result tab ("2 rows"; the number has grouped digits and a <c>+</c> when the row limit truncated the result); empty for a message.</summary>
     [ObservableProperty]
     public partial string CountText { get; private set; } = "";
 
@@ -130,17 +133,72 @@ public sealed partial class ResultViewModel : ViewModelBase
 
     private void UpdateHeader()
     {
-        CountText = Grid is null ? "" : DisplayFormat.Count(Grid.RowCount) + (Grid.IsTruncated ? "+" : "");
+        CountText = Grid is null ? "" : UiText.FormatPlural("results.rowCount", (int)Math.Min(Grid.RowCount, int.MaxValue), DisplayFormat.Count(Grid.RowCount) + (Grid.IsTruncated ? "+" : ""));
         Header = Grid is null
             ? Title
-            : $"{Title} ({CountText} rows){(HasPendingChanges ? " *" : "")}";
+            : $"{Title} ({CountText}){(HasPendingChanges ? " *" : "")}";
     }
 
     internal static ResultViewModel ForGrid(string title, StreamingGridDataSource grid, IDialogService dialogs, IUiDispatcher? dispatcher = null) => new(ResultKind.Grid, title, grid, "", dialogs, dispatcher);
 
     internal static ResultViewModel ForMessage(string title, string text, IDialogService dialogs) => new(ResultKind.Message, title, null, text, dialogs);
 
+    internal static ResultViewModel ForScript(string title, ScriptReportViewModel report, IDialogService dialogs) => new(ResultKind.Script, title, null, "", dialogs) { Report = report };
+
+    /// <summary>Gets the report of a <see cref="ResultKind.Script"/> result, otherwise <see langword="null"/>.</summary>
+    public ScriptReportViewModel? Report { get; private init; }
+
     internal static ResultViewModel ForMessages(string title, string text, IDialogService dialogs) => new(ResultKind.Messages, title, null, text, dialogs);
+
+    /// <summary>Raised by <see cref="CopyAsCommand"/>; the head puts the text on the clipboard and shows the notice, if any.</summary>
+    public event Action<CopyAsRequest>? CopyRequested;
+
+    internal DatabaseDialect Dialect { get; set; }
+
+    /// <summary>Gets whether the selected rows can be copied in a format: there is a selection, and the SQL formats that key on the table have one.</summary>
+    /// <param name="format">The format.</param>
+    /// <returns><see langword="true"/> when <see cref="CopyAsCommand"/> would copy.</returns>
+    public bool CanCopyAs(RowTextFormat format) =>
+        Selection is { HasSelection: true } && DisplayGrid is not null && RowTextFormats.IsAvailable(format, Editor?.Target);
+
+    /// <summary>Copies the selected rows to the clipboard in a format (formatted off the UI thread above 1,000 rows).</summary>
+    /// <param name="format">The <see cref="RowTextFormat"/>.</param>
+    /// <returns>A task finishing when <see cref="CopyRequested"/> has been raised.</returns>
+    [RelayCommand]
+    private async Task CopyAsAsync(RowTextFormat format)
+    {
+        if (!CanCopyAs(format) || Selection is not { } selection || DisplayGrid is not { } grid)
+            return;
+        var dialect = Dialect;
+        var target = Editor?.Target;
+        var rows = selection.LastRow(grid.RowCount) - selection.FirstRow(grid.RowCount) + 1;
+        var result = rows > 1000
+            ? await Task.Run(() => RowTextFormats.Format(format, selection, grid, dialect, target))
+            : RowTextFormats.Format(format, selection, grid, dialect, target);
+        if (result.Text.Length == 0)
+            return;
+        CopyRequested?.Invoke(new CopyAsRequest(result.Text, result.Capped ? UiText.Format("results.copyAs.capped", RowTextFormats.MaxRows) : null));
+    }
+
+    /// <summary>Gets the shapes of the last <see cref="ShowGeometryCommand"/>, or <see langword="null"/>; the head draws them.</summary>
+    [ObservableProperty]
+    public partial GeometryPreviewViewModel? Geometry { get; private set; }
+
+    /// <summary>Reads the loaded values of a column as GeoJSON or WKT, one item per row (the row number is its id), into <see cref="Geometry"/>.</summary>
+    /// <param name="column">The zero-based column index.</param>
+    /// <returns>A task finishing when <see cref="Geometry"/> is set.</returns>
+    [RelayCommand]
+    private async Task ShowGeometryAsync(int column)
+    {
+        if (DisplayGrid is not { } grid || column < 0 || column >= grid.Columns.Count)
+            return;
+        var info = grid.Columns[column];
+        var sources = new List<KeyValuePair<string, string>>();
+        for (var row = 0L; row < grid.RowCount; row++)
+            if (grid.GetCell(row, column) is { } cell && CellFormatter.Format(cell, info) is { Length: > 0 } text)
+                sources.Add(new((row + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), text));
+        Geometry = await GeometryPreviewViewModel.CreateAsync(sources);
+    }
 
     [RelayCommand]
     private async Task ExportAsync(IResultExporter exporter)

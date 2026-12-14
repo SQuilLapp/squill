@@ -6,7 +6,9 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
+using Squill.App.WinUI.Services;
 using Squill.App.WinUI.Views;
+using Squill.Presentation.Keymap;
 using Squill.Presentation.Localization;
 using Squill.Presentation.Query;
 using Squill.Presentation.Workspace;
@@ -83,6 +85,9 @@ public sealed partial class MainWindow
         Icons.SetStroke(_commandSearchIcon, Tokens.Brush(Root, "SquillFg3Brush"));
         ActivityRail.Background = Tokens.Brush(Root, "SquillBgSurfaceBrush");
         ActivityRail.BorderBrush = Tokens.Brush(Root, "SquillBorderSubtleBrush");
+        PropertiesRail.Background = Tokens.Brush(Root, "SquillBgSurfaceBrush");
+        PropertiesRail.BorderBrush = Tokens.Brush(Root, "SquillBorderSubtleBrush");
+        Icons.SetStroke(_railProperties, Tokens.Brush(Root, "SquillFg2Brush"));
         PaintRail();
         TabStripBar.Background = Tokens.Brush(Root, "SquillBgSurfaceBrush");
         TabStripBar.BorderBrush = Tokens.Brush(Root, "SquillBorderSubtleBrush");
@@ -120,14 +125,10 @@ public sealed partial class MainWindow
             palette.Toggle(() => Workspace.OpenPaletteCommand.Execute(null));
     }
 
-    // Ctrl+K is caught on the tunnelling event at the root, before the editor, the grid or the explorer can see it.
+    // The palette shortcut is caught on the tunnelling event at the root, before the editor, the grid or the explorer can see it.
     private void OnRootPreviewKeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
     {
-        var down = Windows.UI.Core.CoreVirtualKeyStates.Down;
-        if (e.Key == VirtualKey.K
-            && Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(down)
-            && !Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Shift).HasFlag(down)
-            && !Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Menu).HasFlag(down))
+        if (KeymapInput.Matches("palette.open", e, KeymapScope.Global))
         {
             TogglePalette();
             e.Handled = true;
@@ -139,18 +140,19 @@ public sealed partial class MainWindow
         _palette = new Controls.CommandPalette(workspace.Palette);
         Root.Children.Add(_palette);
         Root.PreviewKeyDown += OnRootPreviewKeyDown;
-        var accelerator = new Microsoft.UI.Xaml.Input.KeyboardAccelerator { Key = VirtualKey.K, Modifiers = VirtualKeyModifiers.Control };
-        accelerator.Invoked += (_, args) => Accelerate(args, TogglePalette);
-        Root.KeyboardAccelerators.Add(accelerator);
+        _accelerators.Add("palette.open", TogglePalette);
         var registry = workspace.Palette.Registry;
+        registry.ShortcutOf = KeymapInput.Service.Display;
         void Head(string id, string title, string category, string? shortcut, string icon, Action run) =>
             registry.Add(new Squill.Presentation.Palette.PaletteAction(id, title, category, shortcut, icon, () => true, _ =>
             {
                 run();
                 return ValueTask.CompletedTask;
             }));
-        Head("app.settings", "palette.action.app.settings", "menu.tools", "Ctrl+,", "action", () => OnSettingsClicked(null!, null!));
+        Head("app.settings", "palette.action.app.settings", "menu.tools", null, "action", () => OnSettingsClicked(null!, null!));
+        Head("workspace.toggleProperties", "palette.action.workspace.toggleProperties", "menu.view", null, "action", () => workspace.TogglePropertiesPanelCommand.Execute(null));
         Head("app.newConnection", "palette.action.app.newConnection", "menu.database", null, "action", () => workspace.ConnectionList.NewCommand.Execute(null));
+        Head("app.importDBeaver", "palette.action.app.importDBeaver", "menu.database", null, "action", () => workspace.ConnectionList.ImportDBeaverCommand.Execute(null));
         Head("app.checkUpdates", "palette.action.app.checkUpdates", "menu.help", null, "action", () => OnCheckForUpdatesClicked(null!, null!));
         Head("app.about", "palette.action.app.about", "menu.help", null, "action", () => OnAboutClicked(null!, null!));
         Head("app.openDataFolder", "palette.action.app.openDataFolder", "menu.file", null, "action", () => OnOpenDataFolder(null!, null!));
@@ -159,29 +161,36 @@ public sealed partial class MainWindow
     private void BuildMenu()
     {
         MainMenu.Items.Add(Menu("menu.file",
-            Item("menu.newTab", () => Workspace.NewTabCommand, null, OnNewTabClicked, VirtualKey.T, VirtualKeyModifiers.Control),
-            Item("menu.closeTab", () => Workspace.CloseTabCommand, () => Workspace.ActiveTab, OnCloseTabClicked, VirtualKey.W, VirtualKeyModifiers.Control),
+            Item("menu.newTab", () => Workspace.NewTabCommand, null, OnNewTabClicked, "workspace.newTab"),
+            Item("menu.closeTab", () => Workspace.CloseTabCommand, () => Workspace.ActiveTab, OnCloseTabClicked, "workspace.closeTab"),
             new MenuFlyoutSeparator(),
-            Plain("menu.settings", OnSettingsClicked, (VirtualKey)188, VirtualKeyModifiers.Control),
+            Item("menu.openScript", () => Workspace.OpenScriptCommand, null, OnOpenScriptClicked, "script.open"),
+            _recentMenu,
+            Item("menu.save", () => Workspace.ActiveTab?.SaveCommand, null, OnSaveClicked, "script.save"),
+            Item("menu.saveAs", () => Workspace.ActiveTab?.SaveAsCommand, null, OnSaveAsClicked, "script.saveAs"),
+            new MenuFlyoutSeparator(),
+            Plain("menu.settings", OnSettingsClicked, "app.settings"),
             Plain("menu.openDataFolder", OnOpenDataFolder)));
         MainMenu.Items.Add(Menu("menu.edit", Disabled("menu.undo"), Disabled("menu.redo")));
         MainMenu.Items.Add(Menu("menu.view", Item("menu.erDiagram", () => Workspace.OpenDiagramCommand, null, OnDiagramClicked)));
         MainMenu.Items.Add(Menu("menu.query",
-            Item("editor.run", () => Workspace.ActiveTab?.RunCommand, null, OnRunClicked, VirtualKey.Enter, VirtualKeyModifiers.Control),
-            Item("menu.runScript", () => Workspace.ActiveTab?.RunAllCommand, null, OnRunAllClicked),
-            Item("editor.stop", () => Workspace.ActiveTab?.CancelCommand, null, OnCancelClicked, VirtualKey.Escape, VirtualKeyModifiers.None),
+            Item("editor.run", () => Workspace.ActiveTab?.RunCommand, null, OnRunClicked, "query.run"),
+            Item("menu.runScript", () => Workspace.ActiveTab?.RunAllCommand, null, OnRunAllClicked, "query.runAll"),
+            Item("editor.stop", () => Workspace.ActiveTab?.CancelCommand, null, OnCancelClicked, "query.cancel"),
             new MenuFlyoutSeparator(),
-            Item("menu.format", () => Workspace.ActiveTab?.FormatDocumentCommand, null, OnFormatClicked, VirtualKey.F, VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift)));
+            Item("menu.format", () => Workspace.ActiveTab?.FormatDocumentCommand, null, OnFormatClicked, "query.format")));
         _compareItem = Item("menu.compareSchemas", () => Workspace.OpenSchemaCompareCommand, null, OnCompareClicked);
         _monitorItem = Item("menu.sessionsMonitor", () => Workspace.OpenSessionsMonitorCommand, null, OnMonitorClicked);
         _securityItem = Item("menu.security", () => Workspace.OpenSecurityCommand, null, OnSecurityClicked);
-        MainMenu.Items.Add(Menu("menu.database", Item("menu.newTable", () => Workspace.NewTableCommand, null, OnNewTableClicked), _compareItem, _monitorItem, _securityItem));
-        ToolsMenu = Menu("menu.tools", Plain("menu.settings", OnSettingsClicked));
+        MainMenu.Items.Add(Menu("menu.database", Plain("menu.importDBeaver", (_, _) => Workspace.ConnectionList.ImportDBeaverCommand.Execute(null)), Item("menu.newTable", () => Workspace.NewTableCommand, null, OnNewTableClicked), _compareItem, _monitorItem, _securityItem));
+        ToolsMenu = Menu("menu.tools", Plain("menu.settings", OnSettingsClicked, "app.settings"));
         MainMenu.Items.Add(ToolsMenu);
-        MainMenu.Items.Add(Menu("menu.help", Plain("menu.checkForUpdates", OnCheckForUpdatesClicked), Plain("menu.about", OnAboutClicked)));
+        MainMenu.Items.Add(Menu("menu.help", Plain("menu.checkForUpdates", OnCheckForUpdatesClicked), Plain("menu.reportIssue", OnReportIssueClicked), Plain("menu.about", OnAboutClicked)));
     }
 
     private MenuBarItem ToolsMenu { get; set; } = null!;
+
+    private readonly MenuFlyoutSubItem _recentMenu = new() { Text = UiText.Get("menu.openRecent") };
 
     private MenuFlyoutItem? _compareItem;
 
@@ -256,38 +265,33 @@ public sealed partial class MainWindow
 
     private static MenuFlyoutItem Disabled(string key) => new() { Text = UiText.Get(key), IsEnabled = false };
 
+    private readonly List<(MenuFlyoutItem Item, string ActionId)> _hinted = [];
+
     // Shortcuts are shown through KeyboardAcceleratorTextOverride only: the accelerators themselves live on the root grid.
-    private static MenuFlyoutItem Plain(string key, RoutedEventHandler click, VirtualKey? hint = null, VirtualKeyModifiers modifiers = VirtualKeyModifiers.None)
+    private MenuFlyoutItem Plain(string key, RoutedEventHandler click, string? actionId = null)
     {
         var item = new MenuFlyoutItem { Text = UiText.Get(key) };
         item.Click += click;
-        if (hint is { } virtualKey)
-            item.KeyboardAcceleratorTextOverride = Hint(virtualKey, modifiers);
+        if (actionId is not null)
+        {
+            item.KeyboardAcceleratorTextOverride = KeymapInput.Display(actionId);
+            _hinted.Add((item, actionId));
+        }
+
         return item;
     }
 
-    private MenuFlyoutItem Item(string key, Func<ICommand?> command, Func<object?>? parameter, RoutedEventHandler click, VirtualKey? hint = null, VirtualKeyModifiers modifiers = VirtualKeyModifiers.None)
+    private MenuFlyoutItem Item(string key, Func<ICommand?> command, Func<object?>? parameter, RoutedEventHandler click, string? actionId = null)
     {
-        var item = Plain(key, click, hint, modifiers);
+        var item = Plain(key, click, actionId);
         _commandItems.Add((item, command, parameter ?? (() => null)));
         return item;
     }
 
-    private static string Hint(VirtualKey key, VirtualKeyModifiers modifiers)
+    private void RefreshHints()
     {
-        var parts = new List<string>();
-        if (modifiers.HasFlag(VirtualKeyModifiers.Control))
-            parts.Add("Ctrl");
-        if (modifiers.HasFlag(VirtualKeyModifiers.Shift))
-            parts.Add("Maj");
-        parts.Add(key switch
-        {
-            VirtualKey.Enter => "Entrée",
-            VirtualKey.Escape => "Échap",
-            (VirtualKey)188 => ",",
-            _ => key.ToString(),
-        });
-        return string.Join('+', parts);
+        foreach (var (item, id) in _hinted)
+            item.KeyboardAcceleratorTextOverride = KeymapInput.Display(id);
     }
 
     // Item enabled states follow the commands, so the menu is refreshed when the workspace or the active tab changes.
@@ -303,9 +307,25 @@ public sealed partial class MainWindow
             ToolTipService.SetToolTip(_securityItem, _securityItem.IsEnabled ? null : Workspace.SecurityDisabledReason);
     }
 
+    private void RebuildRecentMenu()
+    {
+        _recentMenu.Items.Clear();
+        foreach (var path in Workspace.RecentFiles)
+        {
+            var item = new MenuFlyoutItem { Text = path };
+            item.Click += (_, _) => Workspace.OpenRecentFileCommand.Execute(path);
+            _recentMenu.Items.Add(item);
+        }
+
+        if (_recentMenu.Items.Count == 0)
+            _recentMenu.Items.Add(Disabled("menu.noRecent"));
+    }
+
     private void AttachMenu(WorkspaceViewModel workspace)
     {
         workspace.PropertyChanged += (_, _) => WatchMenuTab();
+        workspace.RecentFiles.CollectionChanged += (_, _) => RebuildRecentMenu();
+        RebuildRecentMenu();
         workspace.OpenDiagramCommand.CanExecuteChanged += (_, _) => SyncMenu();
         workspace.NewTableCommand.CanExecuteChanged += (_, _) => SyncMenu();
         workspace.OpenSchemaCompareCommand.CanExecuteChanged += (_, _) => SyncMenu();
@@ -343,14 +363,20 @@ public sealed partial class MainWindow
         AddRail(RailExplorer, BarExplorer, "SquillIconExplorer", SidebarPanel.Explorer, "rail.explorer");
         AddRail(RailHistory, BarHistory, "SquillIconHistory", SidebarPanel.History, "editor.history");
         AddRail(RailSnippets, BarSnippets, "SquillIconSnippets", SidebarPanel.Snippets, "editor.snippets");
+        AddRail(RailFiles, BarFiles, "SquillIconFolder", SidebarPanel.Files, "files.title");
         _railDiagram = Icons.Create("SquillIconDiagram", 20, Tokens.Brush(Root, "SquillFg2Brush"));
         _railSettings = Icons.Create("SquillIconSettings", 20, Tokens.Brush(Root, "SquillFg2Brush"));
         RailDiagram.Content = _railDiagram;
         RailSettings.Content = _railSettings;
         ToolTipService.SetToolTip(RailDiagram, UiText.Get("menu.erDiagram"));
         ToolTipService.SetToolTip(RailSettings, UiText.Get("menu.settings"));
+        _railProperties = Icons.Create("SquillIconTable", 20, Tokens.Brush(Root, "SquillFg2Brush"));
+        RailProperties.Content = _railProperties;
+        ToolTipService.SetToolTip(RailProperties, UiText.Get("properties.open"));
         ShowRailPanel(SidebarPanel.Explorer);
     }
+
+    private FrameworkElement _railProperties = null!;
 
     private void AddRail(Button button, Rectangle bar, string icon, SidebarPanel panel, string tooltipKey)
     {

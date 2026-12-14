@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Squill.App.Avalonia.Services;
 using Squill.Core.Plans;
 using Squill.Presentation.Plans;
 
@@ -21,6 +22,7 @@ public sealed partial class PlanTabView : UserControl
         Grid.SetRow(_table, 2);
         PlanBody.Children.Add(_table);
         ActualThemeVariantChanged += (_, _) => Refresh();
+        KeymapInput.Follow(this, () => KeymapInput.Show(RerunChipText, "query.analyze"));
     }
 
     /// <inheritdoc />

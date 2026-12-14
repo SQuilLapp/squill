@@ -103,6 +103,7 @@
     </Grid>
       <v:HistoryView x:Name="HistoryPanel" Visibility="Collapsed" />
       <v:SnippetsView x:Name="SnippetsPanel" Visibility="Collapsed" />
+      <v:FilesView x:Name="FilesPanel" Visibility="Collapsed" />
     </Grid>
   </Grid>
 </UserControl>

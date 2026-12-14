@@ -35,6 +35,16 @@ public static class RunTarget
         return SplitText(editor.Text, d);
     }
 
+    /// <summary>Returns the position of every statement of the script, as the splitter reports it.</summary>
+    /// <param name="editor">The editor holding the script.</param>
+    /// <param name="d">The database engine, used to split statements.</param>
+    /// <returns>The statement spans, in the same order as <see cref="RunAll"/>.</returns>
+    public static IReadOnlyList<TextRange> RunAllSpans(ISqlEditor editor, DatabaseDialect d)
+    {
+        ArgumentNullException.ThrowIfNull(editor);
+        return [.. SqlStatementSplitter.Split(editor.Text, d).Select(s => new TextRange(s.Start, s.Length))];
+    }
+
     private static List<string> SplitText(string text, DatabaseDialect d) =>
         [.. SqlStatementSplitter.Split(text, d).Select(s => text.Substring(s.Start, s.Length))];
 }

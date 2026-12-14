@@ -61,5 +61,14 @@ public sealed partial class MainWindow
         Sidebar.Visibility = rest;
         MainArea.Visibility = rest;
         _sidebarSplitter!.Visibility = rest;
+        SyncPropertiesPanel();
+    }
+
+    // The user's choice (closed to the rail) and the selected node both decide whether the panel shows; the panel combines them.
+    private void SyncPropertiesPanel()
+    {
+        var closed = Workspace.IsPropertiesPanelClosed;
+        Properties.UserClosed = closed;
+        PropertiesRail.Visibility = closed && !(Workspace.IsHomeVisible && !_homeDismissed) ? Visibility.Visible : Visibility.Collapsed;
     }
 }

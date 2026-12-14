@@ -117,12 +117,13 @@ public sealed class JsonSettingsStoreTests : IDisposable
         Assert.True(loaded.ShowHomeAtStartup);
         Assert.Equal(0, loaded.HomeTipIndex);
         Assert.False(loaded.HomeTipsHidden);
+        Assert.False(loaded.PropertiesPanelClosed);
     }
 
     [Fact]
     public async Task SaveAsync_HomeSettings_RoundTrip()
     {
-        var settings = AppSettings.Default with { ShowHomeAtStartup = false, HomeTipIndex = 3, HomeTipsHidden = true };
+        var settings = AppSettings.Default with { ShowHomeAtStartup = false, HomeTipIndex = 3, HomeTipsHidden = true, PropertiesPanelClosed = true };
         await NewStore().SaveAsync(settings, _ct);
 
         Assert.Equal(settings, await NewStore().LoadAsync(_ct));

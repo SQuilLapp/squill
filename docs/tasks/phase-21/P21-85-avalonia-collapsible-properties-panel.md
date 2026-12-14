@@ -1,6 +1,6 @@
 # P21-85 - Avalonia: collapsible right properties panel with an icon rail
 
-Status: todo
+Status: done
 Depends on: P21-84
 
 ## Goal
@@ -15,8 +15,8 @@ Exists today: Avalonia `MainWindow.axaml` `RadioButton` rail with `OnRailChecked
 - WinUI.
 
 ## Tasks
-- [ ] Headless tests; publish and drive (recipe 3).
-- [ ] README line, `CHANGELOG.md` line, `docs/ideas.md` entry marked done.
+- [x] Headless tests; publish and drive (recipe 3).
+- [x] README line, `CHANGELOG.md` line, `docs/ideas.md` entry marked done.
 
 ## Acceptance criteria
 - Recipe 2 and 3 acceptance (Avalonia).

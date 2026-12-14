@@ -1,6 +1,6 @@
 # P21-70 - Presentation: cross-engine mode of the schema compare tab (pair picker, mapping review)
 
-Status: todo
+Status: done
 Depends on: P21-69
 
 ## Goal
@@ -17,7 +17,7 @@ Exists today: `SchemaCompareViewModel` (same dialect; pickers refuse different d
 - Heads (P21-71, P21-72), other pairs.
 
 ## Tasks
-- [ ] Tests: pair allowed, other pairs refused with the message, review gating, override changes the script, production confirmation on run.
+- [x] Tests: pair allowed, other pairs refused with the message, review gating, override changes the script, production confirmation on run.
 
 ## Acceptance criteria
 - Recipe 2 common acceptance.
@@ -30,3 +30,9 @@ Exists today: `SchemaCompareViewModel` (same dialect; pickers refuse different d
 
 ## Suggested commit message
 Add the SQLite to PostgreSQL mode with a mapping review to the schema compare tab
+
+## Done notes
+- Code: `SchemaCompareViewModel.CrossEngine.cs` (partial; `Review` rows, `CrossRows`, `IsCrossEngine`, `PairMessage`), new state `CompareState.Reviewing`; tests `SchemaCompareCrossEngineTests`. Same-dialect code path unchanged.
+- First `Compare` reads both schemas; lossy columns (type mapping with a `Loss`) stop in `Reviewing` until each is accepted or overridden, the next `Compare` uses the schemas already read. Earlier decisions are remembered per table, column and type.
+- Override: one of `MappingReviewRowViewModel.OverrideChoices`, applied by rewriting the source column type (shortcut: integer widths and `timestamptz` cannot be overridden). The result rows are `CrossRows` (`IsMuted` for Equal and Equivalent); heads render them in P21-71 / P21-72.
+- Script is written in the target dialect (`Statements()` now classifies with the target dialect).

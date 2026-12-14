@@ -85,14 +85,14 @@ public sealed class DdlCreateDropTests
     [InlineData(DatabaseDialect.PostgreSql, "CREATE INDEX \"ix\" ON \"s\".\"t\" (\"a\")")]
     [InlineData(DatabaseDialect.SqlServer, "CREATE INDEX [ix] ON [s].[t] ([a])")]
     [InlineData(DatabaseDialect.MySql, "CREATE INDEX `ix` ON `s`.`t` (`a`)")]
-    [InlineData(DatabaseDialect.Sqlite, "CREATE INDEX \"s\".\"ix\" ON \"s\".\"t\" (\"a\")")]
+    [InlineData(DatabaseDialect.Sqlite, "CREATE INDEX \"s\".\"ix\" ON \"t\" (\"a\")")]
     public void CreateTable_IndexOnSchemaTable_QualifiesNameByDialect(DatabaseDialect d, string expected) =>
         Assert.Equal(expected, Create(d, Table("s", [Col("a", "int")], indexes: [new IndexDesign(null, "ix", false, ["a"])]))[1]);
 
     [Fact]
     public void CreateTable_SqliteMainSchema_LeavesIndexNameUnqualified() =>
         Assert.Equal(
-            "CREATE INDEX \"ix\" ON \"main\".\"t\" (\"a\")",
+            "CREATE INDEX \"ix\" ON \"t\" (\"a\")",
             Create(DatabaseDialect.Sqlite, Table("main", [Col("a", "int")], indexes: [new IndexDesign(null, "ix", false, ["a"])]))[1]);
 
     [Fact]
@@ -136,6 +136,26 @@ public sealed class DdlCreateDropTests
     [InlineData(DatabaseDialect.SqlServer, true)]
     [InlineData(DatabaseDialect.Sqlite, true)]
     [InlineData(DatabaseDialect.MySql, false)]
+    [InlineData(DatabaseDialect.Oracle, false)]
+    [InlineData(DatabaseDialect.ClickHouse, false)]
     public void UsesTransactionalDdl_ByDialect(DatabaseDialect d, bool expected) =>
         Assert.Equal(expected, DdlGenerators.UsesTransactionalDdl(d));
+
+    [Fact]
+    public void ClickHouse_HasNoTransactionsAndNoDesigner()
+    {
+        Assert.All(Enum.GetValues<DatabaseDialect>(), d => Assert.Equal(d != DatabaseDialect.ClickHouse, DdlGenerators.SupportsTransactions(d)));
+        Assert.False(DdlGenerators.CanDesign(DatabaseDialect.ClickHouse));
+    }
+
+    [Fact]
+    public void ClickHouse_Generator_RefusesEveryStatement()
+    {
+        var g = DdlGenerators.For(DatabaseDialect.ClickHouse);
+        var design = new Squill.Core.Design.TableDesign(null, "t", [], [], null, [], []);
+
+        Assert.Throws<NotSupportedException>(() => g.CreateTable(design));
+        Assert.Throws<NotSupportedException>(() => g.DropTable(null, "t"));
+        Assert.Throws<NotSupportedException>(() => g.Alter(design, design));
+    }
 }

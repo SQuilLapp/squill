@@ -136,7 +136,8 @@ public sealed partial class QueryTabViewModel
     // The staged results get the view of the old ones before they are shown, so the heads never see an unfiltered grid.
     private async Task SwapAsync(List<ResultViewModel> staged)
     {
-        var old = Results.ToList();
+        var all = Results.ToList();
+        var old = all.Where(r => r.Kind != ResultKind.Script).ToList(); // a refresh never produces a script report
         var index = SelectedResult is null ? -1 : old.IndexOf(SelectedResult);
         var keep = SameShape(old, staged);
         if (keep)
@@ -153,7 +154,7 @@ public sealed partial class QueryTabViewModel
         }
 
         ResultsReplacing?.Invoke();
-        foreach (var result in old)
+        foreach (var result in all)
             result.Release();
         Results.Clear();
         foreach (var result in staged)

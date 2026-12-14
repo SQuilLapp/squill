@@ -93,7 +93,7 @@ public sealed partial class PlanTabView : UserControl
         var label = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
         label.Children.Add(new TextBlock { Text = UiText.Get("plan.action.rerun"), VerticalAlignment = VerticalAlignment.Center });
         if (tab.Mode == PlanMode.Actual)
-            label.Children.Add(new ContentControl { Content = UiText.Get("plan.analyzeShortcut"), Style = (Style)Application.Current.Resources["KeyboardChipStyle"], VerticalAlignment = VerticalAlignment.Center });
+            label.Children.Add(new ContentControl { Content = Squill.App.WinUI.Services.KeymapInput.Display("query.analyze"), Style = (Style)Application.Current.Resources["KeyboardChipStyle"], VerticalAlignment = VerticalAlignment.Center });
         RerunButton.Content = label;
         RerunButton.IsEnabled = !tab.IsBusy;
 

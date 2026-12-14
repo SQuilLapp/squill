@@ -42,6 +42,22 @@ public sealed partial class ExplorerTreeViewModelTests
     private static IEnumerable<ExplorerNode> Descendants(ExplorerNode node) => node.Children.SelectMany(c => Descendants(c).Prepend(c));
 
     [Fact]
+    public void GenerateTestData_RaisesForATableAndNotForAView()
+    {
+        var profile = Profile("p");
+        _list.Profiles.Add(profile);
+        var connection = Connect(profile, Table(null, "t"), Table(null, "v", TableKind.View));
+        var nodes = Descendants(connection).Where(n => n.Kind is ExplorerNodeKind.Table or ExplorerNodeKind.View).ToList();
+        var requests = new List<TableRequest>();
+        _tree.TestDataRequested += (_, r) => requests.Add(r);
+
+        _tree.GenerateTestDataCommand.Execute(nodes.Single(n => n.Table!.Name == "v"));
+        Assert.Empty(requests);
+        _tree.GenerateTestDataCommand.Execute(nodes.Single(n => n.Table!.Name == "t"));
+        Assert.Equal("t", Assert.Single(requests).Table.Name);
+    }
+
+    [Fact]
     public void Roots_GroupByFolder_UngroupedLast_ItemsByName()
     {
         _list.Profiles.Add(Profile("z"));
@@ -280,6 +296,23 @@ public sealed partial class ExplorerTreeViewModelTests
 
         Assert.Equal(["users"], design);
         Assert.Equal(["users"], drop);
+    }
+
+    [Fact]
+    public void RenameCommand_RaisesForATableAndItsColumnsButNotForAView()
+    {
+        var profile = Profile("p");
+        _list.Profiles.Add(profile);
+        var node = Connect(profile, Table("public", "users"), Table("public", "v", TableKind.View));
+        var raised = new List<Squill.Sql.Refactoring.RenameTarget>();
+        _tree.RenameRequested += (_, r) => raised.Add(r.Target);
+
+        foreach (var n in Descendants(node))
+            _tree.RenameCommand.Execute(n);
+
+        Assert.Contains(Squill.Sql.Refactoring.RenameTarget.ForTable("public", "users"), raised);
+        Assert.All(raised, t => Assert.NotEqual("v", t.Kind == Squill.Sql.Refactoring.RenameTargetKind.Table ? t.Name : t.Table));
+        Assert.Equal(raised.Count(t => t.Kind == Squill.Sql.Refactoring.RenameTargetKind.Column), Table("public", "users").Columns.Count);
     }
 
     [Theory]
@@ -621,5 +654,30 @@ public sealed partial class ExplorerTreeViewModelTests
         _tree.ScriptRequested += (_, r) => text = r.Text;
         _tree.ScriptCreateTableCommand.Execute(Descendants(connection).First(n => n.Kind == ExplorerNodeKind.Table));
         Assert.Contains("CREATE TABLE", text);
+    }
+
+    [Fact]
+    public void ScriptAs_Table_RaisesOneTemplatePerKind()
+    {
+        var connection = ConnectWithObjects(Profile("c"));
+        var scripts = new List<string>();
+        _tree.ScriptRequested += (_, r) => scripts.Add(r.Text);
+        var table = Descendants(connection).First(n => n.Kind == ExplorerNodeKind.Table);
+        foreach (var kind in Enum.GetValues<DmlTemplateKind>())
+            _tree.ScriptAsCommand.Execute(new ScriptAsParameter(table, kind));
+        Assert.Collection(scripts,
+            s => Assert.StartsWith("SELECT ", s),
+            s => Assert.StartsWith("INSERT INTO \"public\".\"person\"", s),
+            s => Assert.StartsWith("UPDATE \"public\".\"person\"", s),
+            s => Assert.StartsWith("DELETE FROM \"public\".\"person\"", s));
+    }
+
+    [Fact]
+    public void ScriptAs_View_OnlySelect()
+    {
+        var connection = ConnectWithObjects(Profile("c"));
+        var view = Descendants(connection).First(n => n.Kind == ExplorerNodeKind.View);
+        Assert.True(ExplorerTreeViewModel.CanScriptAs(view, DmlTemplateKind.Select));
+        Assert.False(ExplorerTreeViewModel.CanScriptAs(view, DmlTemplateKind.Insert));
     }
 }

@@ -1,6 +1,6 @@
 # P21-44 - Sql: data sync script from the row differences
 
-Status: todo
+Status: done
 Depends on: P21-43
 
 ## Goal
@@ -16,7 +16,7 @@ Exists today: `DmlGenerator` (INSERT, UPDATE, DELETE with key `WHERE`, quoting, 
 - Running the script (the compare tab uses the statement runner, P21-45).
 
 ## Tasks
-- [ ] Golden tests per dialect (quoting, NULL, dates, binary, identity insert, batching).
+- [x] Golden tests per dialect (quoting, NULL, dates, binary, identity insert, batching).
 
 ## Acceptance criteria
 - Recipe 2 common acceptance.

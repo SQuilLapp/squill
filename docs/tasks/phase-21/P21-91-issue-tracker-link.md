@@ -1,6 +1,6 @@
 # P21-91 - Help menu: report an issue (link to the issue tracker)
 
-Status: todo
+Status: done
 Depends on: none
 
 ## Goal
@@ -17,7 +17,12 @@ Exists today: the About dialog (P12-12, P12-13, P12-15) with the version (`AppVe
 - In-app bug submission, telemetry.
 
 ## Tasks
-- [ ] Tests of the URL builder (encoding, no personal data); both heads; drive (recipe 3) up to the confirmation (do not open the browser in the drive, record `not driven (browser)`).
+- [x] Tests of the URL builder (encoding, no personal data); both heads; drive (recipe 3) up to the confirmation (do not open the browser in the drive, record `not driven (browser)`).
+
+## Done notes
+- `IssueReport` (Presentation/Updates) builds the URL and the confirmation text; WinUI `IssueReportDialog` and Avalonia `IssueReportWindow`; `Help > Report an issue...` in both heads. Cancel is the default button. WinUI shows the `logs/crash.log` path; Avalonia has no crash log, so no path.
+- Driven on the published exes (WinUI English, Avalonia French): menu item, confirmation text and buttons read. `not driven (browser)`: opening the page. Light theme not captured.
+- Keys use the prefix `reportIssue.*` (`issue.*` is reserved by `IssueTextTests`).
 
 ## Acceptance criteria
 - Recipe 2 and 3 acceptance for both heads.

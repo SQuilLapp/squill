@@ -1,6 +1,6 @@
 # P21-84 - Presentation and WinUI: collapsible right properties panel with an icon rail
 
-Status: todo
+Status: done
 Depends on: none
 
 ## Goal
@@ -16,7 +16,7 @@ Exists today (from the idea's own analysis): the left `ActivityRail` (WinUI `Mai
 - Avalonia (P21-85), more panels on the right rail.
 
 ## Tasks
-- [ ] Presentation tests (setting round trip, command); WinUI text-check tests; publish and drive (recipe 3): close, restart (stays closed), reopen from the rail, narrow window.
+- [x] Presentation tests (setting round trip, command); WinUI text-check tests; publish and drive (recipe 3): close, restart (stays closed), reopen from the rail, narrow window.
 
 ## Acceptance criteria
 - Recipe 2 and 3 acceptance (WinUI).

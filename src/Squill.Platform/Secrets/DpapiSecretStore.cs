@@ -39,7 +39,11 @@ public sealed class DpapiSecretStore : ISecretStore
     public ValueTask DeleteAsync(string key, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        File.Delete(PathOf(key));
+        if (Directory.Exists(_directory))
+        {
+            File.Delete(PathOf(key));
+        }
+
         return ValueTask.CompletedTask;
     }
 

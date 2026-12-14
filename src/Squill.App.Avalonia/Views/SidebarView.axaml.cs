@@ -18,6 +18,9 @@ public enum SidebarPanel
 
     /// <summary>The saved snippets.</summary>
     Snippets,
+
+    /// <summary>The script folders and favorites.</summary>
+    Files,
 }
 
 /// <summary>The explorer tree of connections and objects, the history and the snippets, one at a time.</summary>
@@ -63,8 +66,10 @@ public sealed partial class SidebarView : UserControl
     /// <summary>Gives the history and snippets panels their view-models.</summary>
     /// <param name="history">The history view-model.</param>
     /// <param name="snippets">The snippets view-model.</param>
-    public void Attach(HistoryViewModel history, SnippetsViewModel snippets)
+    /// <param name="files">The Files panel view-model.</param>
+    public void Attach(HistoryViewModel history, SnippetsViewModel snippets, FilesPanelViewModel files)
     {
+        FilesPanel.DataContext = files;
         HistoryPanel.DataContext = history;
         SnippetsPanel.DataContext = snippets;
     }
@@ -76,10 +81,13 @@ public sealed partial class SidebarView : UserControl
         ExplorerPanel.IsVisible = panel == SidebarPanel.Explorer;
         HistoryPanel.IsVisible = panel == SidebarPanel.History;
         SnippetsPanel.IsVisible = panel == SidebarPanel.Snippets;
+        FilesPanel.IsVisible = panel == SidebarPanel.Files;
         if (panel == SidebarPanel.History)
             (HistoryPanel.DataContext as HistoryViewModel)?.LoadCommand.Execute(null);
         else if (panel == SidebarPanel.Snippets)
             (SnippetsPanel.DataContext as SnippetsViewModel)?.LoadCommand.Execute(null);
+        else if (panel == SidebarPanel.Files)
+            FilesPanel.Reload();
     }
 
     private async void OnEditRequested(object? sender, ConnectionEditorViewModel editor)

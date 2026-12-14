@@ -1,3 +1,4 @@
+using Squill.App.Avalonia.Services;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Windows.Input;
@@ -41,6 +42,12 @@ public sealed class SecurityView : UserControl
     private readonly Button _discard = new();
     private readonly Button _apply = new();
     private readonly List<Border> _panels = [];
+    private readonly Button _newUser = new();
+    private readonly Button _newRole = new();
+    private readonly Button _edit = new();
+    private readonly Button _drop = new();
+    private readonly Border _editorHost = new() { IsVisible = false };
+    private RoleEditorViewModel? _shownEditor;
 
     private SecurityViewModel? _vm;
     private bool _syncQueued;
@@ -50,13 +57,17 @@ public sealed class SecurityView : UserControl
     {
         Content = BuildLayout();
         ActualThemeVariantChanged += (_, _) => Paint();
-        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.S, KeyModifiers.Control), Command = new DelegateCommand(() => Run(_vm?.ApplyCommand)) });
+        new KeyBindingSet(this).Add("script.save", () => Run(_vm?.ApplyCommand));
         _roleFilter.TextChanged += (_, _) => { if (_vm is { } vm && vm.RoleFilter != (_roleFilter.Text ?? "")) vm.RoleFilter = _roleFilter.Text ?? ""; };
         _showInherited.IsCheckedChanged += (_, _) => { if (_vm is { } vm && vm.ShowInherited != (_showInherited.IsChecked == true)) vm.ShowInherited = _showInherited.IsChecked == true; };
         ((Flyout)_schemas.Flyout!).Opening += (_, _) => BuildSchemaFlyout();
         _copy.Click += (_, _) => Run(_vm?.CopyScriptCommand);
         _discard.Click += (_, _) => Run(_vm?.DiscardChangesCommand);
         _apply.Click += (_, _) => Run(_vm?.ApplyCommand);
+        _newUser.Click += (_, _) => Run(_vm?.NewUserCommand);
+        _newRole.Click += (_, _) => Run(_vm?.NewRoleCommand);
+        _edit.Click += (_, _) => Run(_vm?.EditRoleCommand);
+        _drop.Click += (_, _) => Run(_vm?.DropRoleCommand);
         Texts();
     }
 
@@ -124,7 +135,7 @@ public sealed class SecurityView : UserControl
     private Grid BuildLayout()
     {
         var main = new Grid { ColumnDefinitions = new ColumnDefinitions("260,*,360") };
-        var center = BuildCenter();
+        var center = new Grid { Children = { BuildCenter(), _editorHost } };
         var sql = BuildSql();
         Grid.SetColumn(center, 1);
         Grid.SetColumn(sql, 2);
@@ -137,8 +148,11 @@ public sealed class SecurityView : UserControl
     private Border BuildRoles()
     {
         var list = new ScrollViewer { Content = _roleList, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(8, 0, 8, 8) };
-        var grid = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
-        Grid.SetRow(list, 1);
+        var grid = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*") };
+        var tools = new UniformGrid { Columns = 2, Margin = new Thickness(12, 12, 12, 0), Children = { _newUser, _newRole, _edit, _drop } };
+        Grid.SetRow(_roleFilter, 1);
+        Grid.SetRow(list, 2);
+        grid.Children.Add(tools);
         grid.Children.Add(_roleFilter);
         grid.Children.Add(list);
         return Panel(grid, new Thickness(0, 0, 1, 0));
@@ -192,6 +206,10 @@ public sealed class SecurityView : UserControl
         _roleFilter.PlaceholderText = UiText.Get("security.filterPlaceholder");
         ToolTip.SetTip(_roleFilter, UiText.Get("security.filterPlaceholder"));
         _showInherited.Content = UiText.Get("security.showInherited");
+        _newUser.Content = UiText.Get("security.new.user");
+        _newRole.Content = UiText.Get("security.new.role");
+        _edit.Content = UiText.Get("security.edit");
+        _drop.Content = UiText.Get("security.drop");
         _sqlTitle.Text = UiText.Get("security.sql");
         _copy.Content = UiText.Get("security.copy");
         _discard.Content = UiText.Get("security.discard");
@@ -222,6 +240,10 @@ public sealed class SecurityView : UserControl
         if (_vm is not { } vm)
             return;
         Texts();
+        _editorHost.Background = Brush("SquillBgSurfaceBrush");
+        _edit.IsEnabled = vm.EditRoleCommand.CanExecute(null);
+        _drop.IsEnabled = vm.DropRoleCommand.CanExecute(null);
+        SyncEditor(vm);
         _topLine.Background = vm.Environment == ConnectionEnvironment.Production ? Brush("SquillDangerBrush") : null;
         if ((_roleFilter.Text ?? "") != vm.RoleFilter)
             _roleFilter.Text = vm.RoleFilter;
@@ -232,6 +254,18 @@ public sealed class SecurityView : UserControl
         _rowsCut.Foreground = Brush("SquillFg3Brush");
         _rowsCut.IsVisible = vm.HiddenRowCount > 0;
         SyncSql(vm);
+    }
+
+    // The editor replaces the matrix while open; the panel is built once per editor, so typing is not disturbed by the redraws.
+    private void SyncEditor(SecurityViewModel vm)
+    {
+        if (!ReferenceEquals(_shownEditor, vm.Editor))
+        {
+            _shownEditor = vm.Editor;
+            _editorHost.Child = vm.Editor is { } editor ? new SecurityEditorPanel(editor, vm.RoleNames) : null;
+        }
+
+        _editorHost.IsVisible = vm.Editor is not null;
     }
 
     private void SyncRoles(SecurityViewModel vm)

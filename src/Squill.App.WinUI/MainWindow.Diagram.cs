@@ -6,6 +6,7 @@ using Squill.Presentation.Designer;
 using Squill.Presentation.Activity;
 using Squill.Presentation.Compare;
 using Squill.Presentation.Diagram;
+using Squill.Presentation.Panels;
 using Squill.Presentation.Plans;
 using Squill.Presentation.Security;
 using Squill.Presentation.Workspace;
@@ -23,8 +24,10 @@ public sealed partial class MainWindow
         workspace.Designers.CollectionChanged += OnExtraTabsChanged;
         workspace.Plans.CollectionChanged += OnExtraTabsChanged;
         workspace.Compares.CollectionChanged += OnExtraTabsChanged;
+        workspace.DataCompares.CollectionChanged += OnExtraTabsChanged;
         workspace.Monitors.CollectionChanged += OnExtraTabsChanged;
         workspace.SecurityTabs.CollectionChanged += OnExtraTabsChanged;
+        workspace.GitDiffs.CollectionChanged += OnExtraTabsChanged;
     }
 
     private void OnExtraTabsChanged(object? sender, NotifyCollectionChangedEventArgs e)
@@ -71,8 +74,10 @@ public sealed partial class MainWindow
         DesignerArea.Visibility = Visibility.Collapsed;
         PlanArea.Visibility = Visibility.Collapsed;
         CompareArea.Visibility = Visibility.Collapsed;
+        DataCompareArea.Visibility = Visibility.Collapsed;
         MonitorArea.Visibility = Visibility.Collapsed;
         SecurityArea.Visibility = Visibility.Collapsed;
+        GitDiffArea.Visibility = Visibility.Collapsed;
         Status.ShowPlan(null);
         Status.ShowCompare(null);
         Status.ShowMonitor(null);
@@ -97,6 +102,18 @@ public sealed partial class MainWindow
         ShowOnly(CompareArea);
         CompareArea.ViewModel = compare;
         Status.ShowCompare(compare);
+    }
+
+    private void ShowDataCompare(DataCompareViewModel compare)
+    {
+        ShowOnly(DataCompareArea);
+        DataCompareArea.ViewModel = compare;
+    }
+
+    private void ShowGitDiff(GitDiffViewModel diff)
+    {
+        ShowOnly(GitDiffArea);
+        GitDiffArea.ViewModel = diff;
     }
 
     private void ShowMonitor(SessionsMonitorViewModel monitor)

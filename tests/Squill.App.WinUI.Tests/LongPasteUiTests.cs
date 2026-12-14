@@ -24,7 +24,7 @@ public class LongPasteUiTests
     public void The_grid_paste_is_asynchronous_when_long()
     {
         var code = Read("DataGridCanvas.cs");
-        Assert.Contains("LongPaste.IsLong", code);
+        Assert.Contains("GridPaste.RunAsync", code);
         Assert.Contains("PasteAsync(", code);
     }
 

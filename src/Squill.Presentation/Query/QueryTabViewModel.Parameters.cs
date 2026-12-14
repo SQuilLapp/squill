@@ -10,6 +10,9 @@ public sealed partial class QueryTabViewModel
 {
     private TaskCompletionSource<bool>? _parametersPrompt;
 
+    /// <summary>Gets or sets values bound without a prompt for the parameters they name; <see langword="null"/> asks as usual.</summary>
+    internal Dictionary<string, ParameterValue>? PresetValues { get; set; }
+
     /// <summary>Gets the rows of the parameters panel, one per parameter of the statements about to run.</summary>
     public ObservableCollection<ParameterRowViewModel> ParameterRows { get; } = [];
 
@@ -30,11 +33,14 @@ public sealed partial class QueryTabViewModel
     [RelayCommand]
     private void IgnoreParameters() => _parametersPrompt?.TrySetResult(false);
 
+    private List<string> ExpandVariables(IReadOnlyList<string> statements, Dictionary<string, ParameterValue> values) =>
+        statements.Select(s => ParameterScanner.Substitute(s, _session.Profile.Dialect, values)).ToList();
+
     private async Task<Dictionary<string, ParameterValue>?> PromptValuesAsync(IReadOnlyList<string> statements, CancellationToken ct)
     {
         var dialect = _session.Profile.Dialect;
         List<string> names = [];
-        foreach (var name in statements.SelectMany(s => ParameterScanner.Scan(s, dialect)))
+        foreach (var name in statements.SelectMany(s => ParameterScanner.Variables(s, dialect).Select(v => "${" + v + "}").Concat(ParameterScanner.Scan(s, dialect))))
         {
             if (!names.Contains(name))
                 names.Add(name);
@@ -42,11 +48,14 @@ public sealed partial class QueryTabViewModel
 
         if (names.Count == 0)
             return [];
+        // Values given by the opener (a followed foreign key) run directly, without the panel and without touching the remembered values.
+        if (PresetValues is { } preset && names.All(preset.ContainsKey))
+            return preset;
         ParameterRows.Clear();
         foreach (var name in names)
         {
-            _lastValues.TryGetValue(name, out var previous);
-            var row = new ParameterRowViewModel(name, previous?.Text, previous?.IsNull ?? false);
+            _session.ParameterValues.TryGetValue(name, out var previous);
+            var row = new ParameterRowViewModel(name, previous?.Text, previous?.IsNull ?? false, ParameterRowViewModel.HintOf(previous?.Value));
             row.PropertyChanged += (_, _) => RunParametersCommand.NotifyCanExecuteChanged();
             ParameterRows.Add(row);
         }
@@ -62,7 +71,7 @@ public sealed partial class QueryTabViewModel
                 return null;
             var entered = ParameterRows.Select(r => r.ToValue()).ToList();
             foreach (var value in entered)
-                _lastValues[value.Name] = value;
+                _session.ParameterValues[value.Name] = value;
             return entered.ToDictionary(v => v.Name);
         }
         finally

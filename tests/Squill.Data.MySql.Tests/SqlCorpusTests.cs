@@ -23,7 +23,9 @@ public sealed class SqlCorpusTests(MySqlFixture server) : IClassFixture<MySqlFix
             var script = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "SampleSchema", "mysql.sql"), TestContext.Current.CancellationToken);
             await MultiResultScenario.RunAsync(connection, script);
 
-            var failures = await SqlCorpusScenario.RunAsync(connection, DatabaseDialect.MySql, "mysql", "start transaction", "rollback");
+            var failures = await SqlCorpusScenario.RunAsync(connection, DatabaseDialect.MySql, "mysql", "start transaction", "rollback",
+                // MariaDB has no -> and ->> JSON operators (only json_extract): those MySQL-only entries are not run there, so they are not verified on MariaDB.
+                e => MySqlFixture.IsMariaDb && (e.Sql.Contains(" -> ", StringComparison.Ordinal) || e.Sql.Contains(" ->> ", StringComparison.Ordinal)));
             Assert.True(failures.Count == 0, string.Join("\n", failures));
         }
         finally

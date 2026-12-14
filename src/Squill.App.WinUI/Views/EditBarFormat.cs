@@ -47,17 +47,6 @@ internal static class EditBarFormat
         }
     }
 
-    /// <summary>Builds the read/write marker next to the result tabs.</summary>
-    /// <param name="keyColumns">The key columns of an editable result, or <see langword="null"/> when the result is read-only.</param>
-    /// <param name="readOnlyReason">The reason a result is read-only; <see langword="null"/> or <c>loading</c> shows no marker.</param>
-    /// <returns>The marker text and whether it marks an editable result, or <see langword="null"/> for no marker.</returns>
-    public static (string Text, bool Editable)? Marker(IReadOnlyList<string>? keyColumns, string? readOnlyReason)
-    {
-        if (keyColumns is not null)
-            return (UiText.Format("results.editable", string.Join(", ", keyColumns)), true);
-        return readOnlyReason is null or "loading" ? null : (UiText.Format("results.readOnly", readOnlyReason), false);
-    }
-
     /// <summary>Formats a loaded row count with grouped digits, as in the mockups.</summary>
     /// <param name="rows">The row count.</param>
     /// <returns>The count in the culture of the current language.</returns>

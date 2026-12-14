@@ -1,6 +1,6 @@
 # P21-51 - Presentation: JSON value as a collapsible, searchable tree
 
-Status: todo
+Status: done
 Depends on: none
 
 ## Goal
@@ -20,8 +20,8 @@ Exists today: `CellPreviewViewModel` (preview pane): JSON detection (`IsJson`, `
 - Heads (P21-52, P21-53), editing in the tree, JSONPath queries.
 
 ## Tests and tasks
-- [ ] Tests: lazy creation (child count created on expand only), paging, search hits and expansion, 50 MB guard, invalid JSON falls back to text, the P20-43 tests unchanged.
-- [ ] Performance test: a 20 MB GeoJSON parses off the UI thread and the first level is ready under 1 s on the test machine (record the time).
+- [x] Tests: lazy creation (child count created on expand only), paging, search hits and expansion, 50 MB guard, invalid JSON falls back to text, the P20-43 tests unchanged.
+- [x] Performance test: a 20 MB GeoJSON parses off the UI thread and the first level is ready under 1 s on the test machine (record the time).
 
 ## Acceptance criteria
 - Recipe 2 common acceptance.
@@ -34,3 +34,8 @@ Exists today: `CellPreviewViewModel` (preview pane): JSON detection (`IsJson`, `
 
 ## Suggested commit message
 Show JSON values as a lazy, searchable tree in the preview pane view-model
+
+## Done notes
+- `JsonTreeViewModel` / `JsonTreeNode` added; `CellPreviewViewModel` exposes `ViewMode` (default `Tree`), `Tree` and `IsTreeShown`. Node kinds are named `ObjectValue`, `ArrayValue`, ... (CA1720 forbids `Object`/`String`). Copy commands raise `CopyRequested`; the heads (P21-52, P21-53) put the text on the clipboard.
+- Performance: a 20 MB GeoJSON (about 130,000 features) parses off the calling thread and the first level is ready in well under 1 s (the whole test, including building the 20 MB string, takes about 0.55 s); the test asserts under 1 s.
+- Nothing head-related to drive: no head file changed.

@@ -20,7 +20,10 @@ public static class DefinitionScript
         ArgumentNullException.ThrowIfNull(view);
         if (string.IsNullOrWhiteSpace(view.Definition))
             return null;
-        if (dialect is not (DatabaseDialect.PostgreSql or DatabaseDialect.MySql))
+        // The SQLite reader keeps only the SELECT of a view.
+        var bodyOnly = dialect is DatabaseDialect.PostgreSql or DatabaseDialect.MySql
+            || (dialect == DatabaseDialect.Sqlite && !view.Definition.TrimStart().StartsWith("CREATE", StringComparison.OrdinalIgnoreCase));
+        if (!bodyOnly)
             return view.Definition;
         var keyword = view.Kind == TableKind.MaterializedView ? "CREATE MATERIALIZED VIEW" : "CREATE VIEW";
         return $"{keyword} {SqlQuoting.QualifiedName(view.Schema, view.Name, dialect)} AS\n{view.Definition.Trim()}";

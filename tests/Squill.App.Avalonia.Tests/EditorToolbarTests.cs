@@ -46,7 +46,7 @@ public sealed class EditorToolbarTests
             var profile = new ConnectionProfile(Guid.NewGuid(), "p", DatabaseDialect.Sqlite, null, null, null, null, file, null);
             await using var connection = await new SqliteDatabaseProvider().OpenAsync(profile, null, CancellationToken.None);
             var schema = await connection.ReadSchemaAsync(CancellationToken.None);
-            var tab = new QueryTabViewModel(new ConnectionSession(profile, connection, schema, null), new AvaloniaSqlEditor(), new History(), new Settings(), new ImmediateDispatcher(), new Dialogs());
+            var tab = new QueryTabViewModel(new ConnectionSession(profile, connection, schema, null), new AvaloniaSqlEditor(), new History(), new Settings(), new UiThreadDispatcher(), new Dialogs());
             var view = new QueryTabView { DataContext = tab };
             var window = new Window { Width = 900, Height = 500, Content = view };
             window.Show();
@@ -166,7 +166,7 @@ public sealed class EditorToolbarTests
         await Headless.Session.Dispatch(async () =>
         {
             var profile = new ConnectionProfile(Guid.NewGuid(), "p", DatabaseDialect.Sqlite, null, null, null, null, "x.db", null);
-            var tab = new QueryTabViewModel(new ConnectionSession(profile, new NoProbeConnection(), new SchemaSnapshot("main", []), null), new AvaloniaSqlEditor(), new History(), new Settings(), new ImmediateDispatcher(), new Dialogs());
+            var tab = new QueryTabViewModel(new ConnectionSession(profile, new NoProbeConnection(), new SchemaSnapshot("main", []), null), new AvaloniaSqlEditor(), new History(), new Settings(), new UiThreadDispatcher(), new Dialogs());
             var view = new QueryTabView { DataContext = tab };
             var window = new Window { Width = 900, Height = 500, Content = view };
             window.Show();
@@ -224,6 +224,23 @@ public sealed class EditorToolbarTests
         view.FindControl<Button>("IgnoreParametersButton")!.Command!.Execute(null);
         await run;
         Assert.False(tab.IsParametersPanelOpen);
+    });
+
+    [Fact]
+    public Task ParametersPanel_TextVariableRow_ShowsTheBadgeAndNoTypeCombo() => WithViewAsync(async (view, tab) =>
+    {
+        ((AvaloniaSqlEditor)tab.Editor).Text = "select * from ${t} where a = :b";
+        var run = tab.RunCommand.ExecuteAsync(null);
+        for (var i = 0; i < 100 && !tab.IsParametersPanelOpen; i++)
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        Dispatcher.UIThread.RunJobs();
+        var rows = view.FindControl<ItemsControl>("ParameterRows")!;
+        Assert.Equal(2, tab.ParameterRows.Count);
+        Assert.Contains(rows.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "${t}");
+        Assert.Contains(rows.GetVisualDescendants().OfType<TextBlock>(), t => t.IsVisible && t.Text == UiText.Get("editor.textVariable"));
+        Assert.Single(rows.GetVisualDescendants().OfType<ComboBox>(), c => c.IsVisible);
+        view.FindControl<Button>("IgnoreParametersButton")!.Command!.Execute(null);
+        await run;
     });
 
     [Fact]

@@ -19,7 +19,8 @@ namespace Squill.App.Avalonia.Views;
 internal sealed class ColumnMenu
 {
     private const double MenuWidth = 320;
-    private const double MenuHeight = 400;
+    private const double MenuHeight = 436;
+    private const double StatisticsHeight = 220;
     private readonly Flyout _flyout = new() { Placement = PlacementMode.BottomEdgeAlignedLeft };
     private DataGridView? _grid;
     private ColumnMenuViewModel? _vm;
@@ -38,13 +39,14 @@ internal sealed class ColumnMenu
     /// <param name="vm">The menu state; disposed when the flyout closes.</param>
     /// <param name="hasFilter">Whether the column carries a filter (shows the clear entry).</param>
     /// <param name="anchor">The anchor point in the grid canvas' coordinates.</param>
-    public void Show(DataGridView grid, ColumnMenuViewModel vm, bool hasFilter, Point anchor)
+    /// <param name="viewAsMap">Draws the column as shapes; the menu closes first.</param>
+    public void Show(DataGridView grid, ColumnMenuViewModel vm, bool hasFilter, Point anchor, Action viewAsMap)
     {
         _vm?.Dispose();
         _grid = grid;
         _vm = vm;
         grid.Canvas.MenuColumn = vm.Column;
-        _flyout.Content = Build(grid, vm, hasFilter);
+        _flyout.Content = Build(grid, vm, hasFilter, viewAsMap);
         _flyout.ShowAt(grid.AnchorAt(anchor));
     }
 
@@ -99,7 +101,7 @@ internal sealed class ColumnMenu
         grid.Children.Add(child);
     }
 
-    private Grid Build(Control owner, ColumnMenuViewModel vm, bool hasFilter)
+    private Grid Build(Control owner, ColumnMenuViewModel vm, bool hasFilter, Action viewAsMap)
     {
         var canChange = vm.CanSort;
         var muted = Brush(owner, "SquillFg3Brush");
@@ -153,6 +155,12 @@ internal sealed class ColumnMenu
         ToolTip.SetTip(apply, vm.BlockedReason);
         var clear = new Button { Name = "ClearFilter", Content = UiText.Get("results.columnMenu.clearFilter"), Height = 28, MinHeight = 28, HorizontalAlignment = HorizontalAlignment.Left, IsVisible = hasFilter, IsEnabled = canChange };
         Grid.SetColumn(apply, 1);
+        var map = new Button { Name = "ViewAsMap", Content = UiText.Get("geometry.viewAsMap"), Height = 28, MinHeight = 28, HorizontalAlignment = HorizontalAlignment.Left };
+        map.Click += (_, _) =>
+        {
+            _flyout.Hide();
+            viewAsMap();
+        };
         var footer = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { clear, apply } };
 
         void SyncAll()
@@ -201,17 +209,103 @@ internal sealed class ColumnMenu
         };
 
         // The popup keeps one size whatever the list holds: only the list scrolls.
-        var panel = new Grid { Width = MenuWidth, Height = MenuHeight, RowSpacing = 8, RowDefinitions = new RowDefinitions("Auto,Auto,Auto,*,Auto,Auto") };
+        var panel = new Grid { Width = MenuWidth, Height = MenuHeight, RowSpacing = 8, RowDefinitions = new RowDefinitions("Auto,Auto,Auto,*,Auto,Auto,Auto,Auto") };
         Place(panel, titleRow, 0);
         Place(panel, searchRow, 1);
         Place(panel, headerBox, 2);
         Place(panel, list, 3);
         Place(panel, new Grid { Height = 18, Children = { hint, loading } }, 4);
         Place(panel, footer, 5);
+        Place(panel, map, 6);
+        Place(panel, BuildStatistics(owner, vm, panel), 7);
 
         // Tunnelling, so Enter applies before a focused control turns it into something else.
         panel.AddHandler(InputElement.KeyDownEvent, (_, e) => OnKey(e, vm, apply), RoutingStrategies.Tunnel);
         return panel;
+    }
+
+    // The Statistics expander: label / value rows, a bar histogram on a canvas and the server computation.
+    private static Expander BuildStatistics(Control owner, ColumnMenuViewModel vm, Grid panel)
+    {
+        var muted = Brush(owner, "SquillFg3Brush");
+        var accent = Brush(owner, "SquillAccentBrush");
+        var header = new TextBlock { Text = vm.StatisticsHeader, Foreground = muted, FontSize = 11, TextWrapping = TextWrapping.Wrap };
+        var rows = new StackPanel();
+        var bars = new Canvas { Name = "Histogram", Height = 40 };
+        var serverButton = new Button { Name = "ComputeOnServer", Content = UiText.Get("results.columnMenu.computeOnServer"), Height = 28, MinHeight = 28, IsVisible = vm.CanComputeOnServer };
+        var serverHeader = new TextBlock { Text = UiText.Get("results.columnMenu.serverHeader"), Foreground = muted, FontSize = 11, IsVisible = false };
+        var serverRows = new StackPanel();
+        var serverError = new TextBlock { Foreground = Brush(owner, "SquillDangerBrush"), TextWrapping = TextWrapping.Wrap, IsVisible = false };
+        var body = new StackPanel { Spacing = 6, Children = { header, bars, rows, serverButton, serverHeader, serverRows, serverError } };
+
+        void FillRows(StackPanel target, IReadOnlyList<StatisticRow> data)
+        {
+            target.Children.Clear();
+            foreach (var row in data)
+            {
+                var label = new TextBlock { Text = row.Label, Foreground = muted };
+                var value = new TextBlock { Text = row.Value, TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Right };
+                value.Bind(TextBlock.FontFamilyProperty, value.GetResourceObservable("SquillFontMono"));
+                Grid.SetColumn(value, 1);
+                target.Children.Add(new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), Children = { label, value } });
+            }
+        }
+
+        void DrawBars()
+        {
+            bars.Children.Clear();
+            var counts = vm.HistogramCounts;
+            if (counts.Count == 0 || bars.Bounds.Width <= 0)
+            {
+                return;
+            }
+
+            var max = Math.Max(1, counts.Max());
+            var width = bars.Bounds.Width / counts.Count;
+            for (var i = 0; i < counts.Count; i++)
+            {
+                var h = bars.Height * counts[i] / max;
+                var bar = new global::Avalonia.Controls.Shapes.Rectangle { Width = Math.Max(1, width - 1), Height = h, Fill = accent };
+                Canvas.SetLeft(bar, i * width);
+                Canvas.SetTop(bar, bars.Height - h);
+                bars.Children.Add(bar);
+            }
+        }
+
+        bars.SizeChanged += (_, _) => DrawBars();
+        serverButton.Click += (_, _) => vm.ComputeOnServerCommand.Execute(null);
+        vm.PropertyChanged += (_, e) =>
+        {
+            switch (e.PropertyName)
+            {
+                case nameof(ColumnMenuViewModel.StatisticsRows):
+                    FillRows(rows, vm.StatisticsRows);
+                    break;
+                case nameof(ColumnMenuViewModel.HistogramCounts):
+                    DrawBars();
+                    break;
+                case nameof(ColumnMenuViewModel.ServerRows):
+                    FillRows(serverRows, vm.ServerRows);
+                    serverHeader.IsVisible = vm.ServerRows.Count > 0;
+                    break;
+                case nameof(ColumnMenuViewModel.ServerError):
+                    serverError.Text = vm.ServerError;
+                    serverError.IsVisible = vm.ServerError is not null;
+                    break;
+                case nameof(ColumnMenuViewModel.IsComputingOnServer):
+                    serverButton.IsEnabled = !vm.IsComputingOnServer;
+                    break;
+            }
+        };
+
+        var expander = new Expander { Name = "Statistics", Header = UiText.Get("results.columnMenu.statistics"), HorizontalAlignment = HorizontalAlignment.Stretch, Content = new ScrollViewer { MaxHeight = StatisticsHeight, Content = body } };
+        expander.Expanded += (_, _) =>
+        {
+            panel.Height = MenuHeight + StatisticsHeight;
+            _ = vm.LoadStatisticsAsync();
+        };
+        expander.Collapsed += (_, _) => panel.Height = MenuHeight;
+        return expander;
     }
 
     private void OnKey(KeyEventArgs e, ColumnMenuViewModel vm, Button apply)

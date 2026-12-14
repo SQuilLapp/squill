@@ -13,4 +13,9 @@ public sealed class ImportEndToEndTests(ITestOutputHelper output)
         output.WriteLine($"100,000 rows imported in {elapsed.TotalSeconds:F1} s");
         Assert.True(elapsed < TimeSpan.FromSeconds(60), $"took {elapsed}");
     }
+
+    [Fact]
+    public async Task GeneratedTestDataReachesTheDatabase() =>
+        Assert.Null(await Record.ExceptionAsync(() =>
+            TestDataScenario.RunAsync(new SqliteDatabaseProvider(), new ConnectionProfile(Guid.NewGuid(), "t", DatabaseDialect.Sqlite, null, null, null, null, ":memory:", null), null)));
 }

@@ -31,10 +31,10 @@ public class SessionsMonitorViewTests
 
         Assert.DoesNotContain("ItemsSource", code);
         Assert.Contains("SelectSession(id)", code);
-        Assert.Contains("VirtualKey.P", code);
-        Assert.Contains("VirtualKey.Delete", code);
+        Assert.Contains("monitor.pause", code);
+        Assert.Contains("monitor.terminate", code);
         Assert.Contains("TerminateSessionCommand", code);
-        Assert.Contains("VirtualKey.F, VirtualKeyModifiers.Control", code);
+        Assert.Contains("grid.find", code);
     }
 
     [Fact]

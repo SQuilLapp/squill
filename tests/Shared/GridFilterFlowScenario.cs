@@ -41,19 +41,17 @@ public static class GridFilterFlowScenario
     public static async Task RunAsync(IDatabaseProvider provider, ConnectionProfile profile, string? password, GridFilterSpec spec)
     {
         var d = profile.Dialect;
-        var registry = new ProviderRegistry();
-        registry.Register(provider);
-        var manager = new SessionManager(registry, new ScenarioProfileStore(password), new ScenarioTunnelFactory());
-        var session = await manager.OpenAsync(profile, Ct);
+        var (manager, session) = await ScenarioSessions.OpenAsync(provider, profile, password);
         try
         {
-            var schema = d switch { DatabaseDialect.Sqlite => "main", DatabaseDialect.PostgreSql => "public", DatabaseDialect.SqlServer => "dbo", _ => profile.Database };
+            var schema = ScenarioSessions.SchemaOf(profile);
             var rig = new Rig(session, SqlQuoting.QualifiedName(schema, "gf_t", d));
             await Seed(rig, spec);
             await session.RefreshSchemaAsync(Ct); // the editor of a single-table result needs the key
 
             await TypedFilters(rig);
             await ValueListAndIn(rig);
+            await ServerStatisticsOfAColumn(rig);
             await Sorts(rig);
             await Search(rig);
             await ExportIgnoresTheFilter(rig);
@@ -107,6 +105,19 @@ public static class GridFilterFlowScenario
         r.View.ClearFilters();
         Assert.False(r.View.IsActive);
         Assert.Same(r.Editor!.Grid, r.DisplayGrid); // the unfiltered grid is the editor's
+    }
+
+    // The whole-table aggregates of the column menu, through the real session.
+    private static async Task ServerStatisticsOfAColumn(Rig rig)
+    {
+        var r = await rig.RunAsync($"select * from {rig.T}");
+        using var menu = r.View!.OpenColumnMenu(Col(r, "name"))!;
+        Assert.True(menu.CanComputeOnServer);
+        await menu.ComputeOnServerCommand.ExecuteAsync(null).WaitAsync(Bound, Ct);
+        Assert.Null(menu.ServerError);
+        Assert.Equal("5", menu.ServerRows.Single(x => x.Label == UiText.Get("results.stats.rows")).Value);
+        Assert.Equal("1", menu.ServerRows.Single(x => x.Label == UiText.Get("results.stats.nulls")).Value);
+        Assert.Equal("3", menu.ServerRows.Single(x => x.Label == UiText.Get("results.stats.distinct")).Value);
     }
 
     private static async Task ValueListAndIn(Rig rig)
@@ -327,7 +338,7 @@ public static class GridFilterFlowScenario
 
         public string T { get; }
 
-        public Dialogs Dialogs { get; } = new();
+        public ScenarioDialogs Dialogs { get; } = new();
 
         public async Task<ResultViewModel> RunAsync(string sql)
         {
@@ -336,19 +347,12 @@ public static class GridFilterFlowScenario
             return _tab.Results[0];
         }
 
-        public async Task ExecAsync(string sql)
-        {
-            await using var reader = await _session.Connection.ExecuteAsync(sql, [], Ct);
-            await reader.ReadAllAsync(10, Ct);
-        }
+        public Task ExecAsync(string sql)
+            => ScenarioSessions.ExecAsync(_session, sql);
 
         // Each row as its cells joined by '|' (NULL is empty).
-        public async Task<string[]> QueryAsync(string sql)
-        {
-            await using var reader = await _session.Connection.ExecuteAsync(sql, [], Ct);
-            var rows = await reader.ReadAllAsync(100, Ct);
-            return [.. rows.Select(r => string.Join('|', r.Select(c => c is null or DBNull ? "" : Convert.ToString(c, CultureInfo.InvariantCulture))))];
-        }
+        public Task<string[]> QueryAsync(string sql)
+            => ScenarioSessions.QueryAsync(_session, sql);
     }
 
     private sealed class History : IQueryHistoryStore
@@ -360,30 +364,4 @@ public static class GridFilterFlowScenario
         public ValueTask ClearAsync(CancellationToken ct) => ValueTask.CompletedTask;
     }
 
-    private sealed class Dialogs : IDialogService
-    {
-        public List<(string Title, string Message)> Errors { get; } = [];
-
-        public string? SavePath { get; set; }
-
-        public ValueTask<bool> ConfirmSshHostKeyAsync(Squill.Platform.Ssh.SshHostKeyRequest request) => ValueTask.FromResult(false);
-
-        public ValueTask<Squill.Presentation.Safety.ProductionConfirmationResult> ConfirmProductionAsync(Squill.Presentation.Safety.ProductionConfirmationRequest request) =>
-            ValueTask.FromResult(new Squill.Presentation.Safety.ProductionConfirmationResult(true, false));
-
-        public ValueTask<Squill.Presentation.Safety.TransactionChoice> AskTransactionAsync(Squill.Presentation.Safety.TransactionCloseRequest request) =>
-            ValueTask.FromResult(Squill.Presentation.Safety.TransactionChoice.Rollback);
-
-        public ValueTask<bool> ConfirmAsync(string title, string message) => ValueTask.FromResult(true);
-
-        public ValueTask<string?> PromptAsync(string title, string message, string? initial) => ValueTask.FromResult(initial);
-
-        public ValueTask<string?> PickSaveFileAsync(string suggestedName, string extension) => ValueTask.FromResult(SavePath);
-
-        public ValueTask ShowErrorAsync(string title, string message)
-        {
-            Errors.Add((title, message));
-            return ValueTask.CompletedTask;
-        }
-    }
 }

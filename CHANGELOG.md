@@ -8,11 +8,72 @@
 
 ### Added
 
-- Explorer filter popup, opened from an `n of m` badge on connection, database and schema rows or from the context menu: choose which databases, schemas and tables are shown, with wildcard patterns. It replaces the "Tables to show" dialog, is saved per connection, and filters saved by earlier versions are kept.
-- Auto-refresh of a query tab: a clock menu before `Stop` re-runs the last read-only query every 5 s, 10 s, 30 s, 1 m, 5 m or a custom interval; it keeps the sort, filters, scroll and column widths, pauses on pending edits and stops on error.
+- ClickHouse is a supported engine, read-only: its own tile and icon in the connection editor (default port 8123), explorer, query tabs with ClickHouse highlighting and completion; grid editing, transactions and the table designer are refused with a message.
+- Cross-engine schema compare now also accepts a MySQL or MariaDB source with a PostgreSQL target (same type mapping review, equivalent rows and PostgreSQL migration script).
 
 ### Fixed
 
+- A MySQL / MariaDB schema dump no longer qualifies view bodies with the source database, so a restored view reads the tables of the database it was restored into.
+- Saving a connection on a fresh install no longer crashes (deleting a secret when the secrets folder did not exist yet threw an unhandled error).
+
+### Added
+
+- Import connections from DBeaver, both heads: `Database > Import from DBeaver...` reads a `.dbp` export or a `data-sources.json`, previews each connection with its engine and target, and creates the ticked ones. Saved passwords are never imported; unsupported engines are listed as not importable.
+- AI assistant, both heads: an `Include sample rows (5)` check box (shown only when `Allow sample rows` is on in the settings) adds the first rows of the current result to one request, visible in the preview, and a fix reply shows the failed and the proposed statement in two linked diff panes.
+- AI assistant (optional, off by default), both heads: a panel under the editor to generate SQL, explain a statement and fix a failed one with an OpenAI-compatible or Anthropic provider (a local Ollama or LM Studio works too). Every request is shown in full and sent only when you press `Send`; table structure only, no rows; the API key stays in the system secret store. See `Settings > AI assistant`.
+
+## [0.6.0] - 2026-12-04
+
+### Added
+
+- Grid, both heads: a small arrow button inside foreign key cells opens the referenced row (a menu when the column belongs to several keys); `Ctrl+B` does the same.
+- `Help > Report an issue...` in both heads: shows the exact text (app version, head, OS, language; nothing else) and opens the GitHub new-issue page with it after you confirm.
+- Local history of scripts, in both heads: saves and a 5-minute snapshot of unsaved or scratch tabs are kept on disk (30 days, 200 MB); `Local history...` in the palette lists the versions, opens a diff against the current text and `Restore this version` puts it back.
+- Collapsible properties panel, in both heads: a close button in the header of the right panel (or `Ctrl+Alt+P`, `Show or hide the properties panel` in the palette) folds it to a narrow right rail whose table button opens it again; the choice is kept in the settings.
+- Custom themes, in both heads: Settings, Appearance has a `Custom theme` list (presets and the JSON files of the themes folder) that overrides colour tokens over the light or dark theme without a restart, with colour chips, `Import...`, `Open themes folder`, and a note for import errors or low text contrast.
+- Keyboard shortcuts you can change, in both heads: Settings has a `Keyboard shortcuts` page listing every action with its key; click a key, press the new one (`Esc` cancels), see a warning when another action of the same view already uses it, and reset one or all. `Enter`, `Esc`, `Ctrl+C` and `Ctrl+V` are reserved. Menus, chips, tooltips and the command palette show the current keys.
+- Users and roles in the security tab, in both heads: the privilege matrix now also reads MySQL and SQL Server, and `New user`, `New role`, `Edit` and `Drop` open an editor (login, masked password typed twice, engine options, member lists) that adds `CREATE` / `ALTER` / `DROP` statements to the script you review before applying.
+- Test data generator, in both heads: `Generate test data...` on a table opens a window with the row count, a seed, a generator and a NULL share per column and a 10-row preview, then fills the table through the import runner (identity and generated columns skipped, foreign keys drawn from existing parent rows).
+- Column statistics, in both heads: a `Statistics` section in the column menu shows rows, nulls, distinct values, min, max, mean, median, deviation or text length range and a histogram over the loaded rows, and `Compute on server` runs one read-only aggregate query on the source table when the result comes from one table.
+- Charts of a result, in both heads: a `Grid | Chart` switch in the result header draws bars, lines, areas, scatter or a pie from the loaded rows (X column, one or more numeric Y columns, optional aggregation, legend, hover tooltip) and exports the chart as SVG or its data as CSV.
+- GeoJSON and WKT values in the cell preview pane, in both heads: a `Map` switch draws the shapes (polygons with holes, lines, points, a scale bar for longitude / latitude data) with wheel zoom, drag to pan, `Fit` and a click to list the properties of an item; `View as map` in the column menu draws every loaded value of a column; very large collections are thinned to 100,000 points.
+- Binary values in the cell preview pane, in both heads: a `Hex | Image` switch, a virtualized hex dump (offset, bytes, ASCII, 4,096 rows per page) and, for a PNG, JPEG, GIF, BMP or WebP picture, the image fitted to the pane or at `1:1`, plus `Save to file...` and `Load from file...`; a picture that cannot be decoded falls back to the hex dump and says so.
+- JSON tree in the cell preview pane, in both heads: a lazy, searchable tree over the whole value (500 children at a time, search with next / previous match, copy value, path or subtree as JSON) next to the existing text view, with a `Text | Tree` switch; values above 50 MB stay as text.
+- Backup and restore, in both heads: `Export DDL...`, `Dump...` and `Restore...` in the explorer (generated SQL, `VACUUM INTO` on SQLite, or the engine tool `pg_dump` / `mysqldump` when found), with a progress log and `Cancel`; a SQL file restores through the script runner and the production confirmation.
+- Data compare, in both heads: compare one table between two connections (`Compare data` in the palette), see the changed, only-in-source and only-in-target rows side by side, filter them with the summary chips, and generate a sync script to save as `.sql` or run on the target (with the production confirmation).
+- Files panel on the left rail, in both heads: script folders with favorites, a filter and a context menu (open, new, rename, delete to the recycle bin, reveal), and `F11` / `Shift+F11` editor line bookmarks drawn in the gutter.
+- `Copy as` in the grid context menu (CSV, JSON, Markdown, SQL `INSERT` / `UPDATE` / `DELETE`, SQL `IN` list; `Ctrl+Shift+C` repeats the last format) and `Script as` `SELECT` / `INSERT` / `UPDATE` / `DELETE` templates on explorer tables, in both heads.
+- Git for script folders, in both heads: status letters on Files panel rows, `Compare with HEAD` in a read-only diff tab and a `Commit...` dialog (needs `git` on `PATH`).
+- Script files: `Ctrl+O` opens a `.sql` file in a query tab, `Ctrl+S` / `Ctrl+Shift+S` save it, the tab shows a dirty dot, closing or quitting asks `Save` / `Don't save` / `Cancel`, a file changed on disk reloads or offers `Reload` / `Keep mine`, and the File menu lists the last 20 files.
+
+- Cross-engine schema compare, in both heads: pick a SQLite source and a PostgreSQL target in the schema compare tab, review the type mapping of lossy columns (accept or choose another type), see equal and equivalent objects muted next to the differences, and get a PostgreSQL migration script; other engine pairs are refused with a message.
+- Script report: running a whole script shows one row per statement (status, line, rows, time, error with its position; a click selects the statement), and the `Script` button menu chooses `Stop`, `Continue` or `Ask` after a failed statement, with a default in the settings, in both heads.
+- `${name}` text variables in queries (a table name, a schema, a list) are asked in the parameters panel and inserted as typed, a value with `;` or a line break is refused; parameter values are remembered per connection across tabs, and a row can carry a type hint (text, number, date, bool) that checks the input.
+- Rename a table or column with a preview, in both heads: `Rename...` in the explorer, `Shift+F6` in the query tab and the table designer; the dialog lists the DDL and the edited lines of the open query tabs and snippets before anything is changed.
+- Go to definition and find usages in the query tab, in both heads: `F12` / `Ctrl+click` (declaration, or the table in the explorer), `Ctrl+Shift+B` (table designer), `Shift+F12` / `Alt+F7` (usages highlighted and listed), `Esc` clears the highlights.
+- Password source in the connection editor: saved in the system keychain, asked at each connect (masked prompt, kept in memory only) or read from an external command (confirmation showing the exact command line, `Test command`), in both heads.
+- Proxy in the connection editor (`SSH` tab > `Proxy`): SOCKS5 or HTTP CONNECT with host, port, user and password (stored in the OS secret store), used by the connection test, by sessions and by the SSH tunnel.
+- TLS certificate files in the connection editor (`Advanced` > `Advanced TLS`): CA file, client certificate and key with `Browse...` buttons, server name and key passphrase (stored in the OS secret store), enabled per engine.
+- Informix is a supported engine (Windows x64): connect over the DRDA listener, explorer from the system catalogue, queries, grid, cancel and transactions, through IBM's `clidriver`, which the app ships in `clidriver/` with its licence text (`clidriver/license`). Grid editing, the designer, plans and the terminal are not done yet.
+- Oracle is a supported engine through a bridge process (the .NET runtime is required): several result sets, manual transactions, cancel, grid editing with generated keys, table designer, execution plans, `sqlplus` terminal and TCPS, verified end to end on an Oracle Free container.
+- MariaDB: `Explain` and `Analyze` show the execution plan (`EXPLAIN FORMAT=JSON` and `ANALYZE FORMAT=JSON`), the manual transaction state is read from the server, and MariaDB 11.4 joins the support matrix of the engine-parity record.
+- Explorer filter popup, opened from an `n of m` badge on connection, database and schema rows or from the context menu: choose which databases, schemas and tables are shown, with wildcard patterns. It replaces the "Tables to show" dialog, is saved per connection, and filters saved by earlier versions are kept.
+- Auto-refresh of a query tab: a clock menu before `Stop` re-runs the last read-only query every 5 s, 10 s, 30 s, 1 m, 5 m or a custom interval; it keeps the sort, filters, scroll and column widths, pauses on pending edits and stops on error.
+
+### Changed
+
+- Result header, in both heads: two rows (view, then edit) with labelled edit buttons, the row count and the pending changes; on a narrow window labels fold to icons in a fixed order and never wrap.
+
+### Fixed
+
+- Following a foreign key on PostgreSQL no longer fails with `operator does not exist: integer = text`: the followed value is bound with its column type.
+- WinUI: opening the parameters panel (any query with `@name`, `:name` or `${name}`) no longer crashes the app; typed hints (number, date, boolean) now bind typed values.
+- WinUI: the first query tab's editor no longer stops accepting typed text after another tab is added.
+- MySQL / MariaDB schema dumps now restore into the connected database (names of the dumped database are no longer qualified); dumps made before still point at the source database.
+- Avalonia explorer context menu showed every entry for every node and its clicks found no node (the menu did not get the node as data context before opening).
+- Foreign keys in the grid, in both heads: a key glyph on foreign key column headers, `Go to referenced row` (`Ctrl+B`) and `Referencing rows` in the cell context menu, each opening the matching rows in a new query tab.
+- WinUI Git commit dialog colours were not repainted on a theme change.
+- Connecting to Informix no longer crashes the WinUI window on a machine whose locale uses a decimal comma: IBM's driver switched the whole process to the user locale while connecting, and the native tab control then failed to parse its own geometry. The "C" locale is restored right after the connect.
 - Pasting a very long text (100,000 characters or more) into a result grid, a cell editor or the value pane shows a `Pasting…` popup with a progress bar instead of freezing the window with no sign of life.
 
 ## [0.5.2] - 2026-11-20
@@ -31,6 +92,8 @@
 
 ### Added
 
+- Script files: `Ctrl+O` opens a `.sql` file in a query tab, `Ctrl+S` / `Ctrl+Shift+S` save it, the tab shows a dirty dot, closing or quitting asks `Save` / `Don't save` / `Cancel`, a file changed on disk reloads or offers `Reload` / `Keep mine`, and the File menu lists the last 20 files.
+
 - Explorer: select several tables (Ctrl+click, Shift+click) and drop them in one action from the context menu or with `Delete`. The confirmation lists the tables, referencing tables are dropped first, a table outside the selection that still references one blocks the drop, and PostgreSQL, SQL Server and SQLite drop them all or none (MySQL stops at the first failure and says what was dropped).
 
 ### Fixed
@@ -48,11 +111,15 @@
 
 ### Added
 
+- Script files: `Ctrl+O` opens a `.sql` file in a query tab, `Ctrl+S` / `Ctrl+Shift+S` save it, the tab shows a dirty dot, closing or quitting asks `Save` / `Don't save` / `Cancel`, a file changed on disk reloads or offers `Reload` / `Keep mine`, and the File menu lists the last 20 files.
+
 - Settings > Updates: a new choice, At start and every hour, checks for a new version at start (without delaying it) and then every hour while SQuilL stays open. The daily and weekly choices now also check while the app stays open.
 
 ## [0.4.0] - 2026-11-18
 
 ### Added
+
+- Script files: `Ctrl+O` opens a `.sql` file in a query tab, `Ctrl+S` / `Ctrl+Shift+S` save it, the tab shows a dirty dot, closing or quitting asks `Save` / `Don't save` / `Cancel`, a file changed on disk reloads or offers `Reload` / `Keep mine`, and the File menu lists the last 20 files.
 
 - Home page: when no tab is open and no connection is active, the main area shows the recent connections (`Ctrl+1` to `Ctrl+6`), quick actions, a tip and a search box that opens the command palette. A setting decides whether it shows at startup.
 - Schema compare: compare the structure of two connected databases of the same dialect, see the differences side by side, and get an editable migration script to copy, save, open in the editor or run on the target (with the production confirmation).
@@ -87,6 +154,8 @@
 
 ### Added
 
+- Script files: `Ctrl+O` opens a `.sql` file in a query tab, `Ctrl+S` / `Ctrl+Shift+S` save it, the tab shows a dirty dot, closing or quitting asks `Save` / `Don't save` / `Cancel`, a file changed on disk reloads or offers `Reload` / `Keep mine`, and the File menu lists the last 20 files.
+
 - Transactions: an Auto-commit / Manual toggle, a pending-changes pill, Commit and Rollback (`Ctrl+Alt+C`, `Ctrl+Alt+Z`) and a status bar segment, on SQLite, PostgreSQL, MySQL / MariaDB and SQL Server. Grid commits and designer applies run inside your open transaction, and closing, disconnecting or quitting asks what to do with it.
 - Production confirmation: statements that modify data or schema on a Production connection ask first, with the estimated number of rows touched, and the same applies to Commit, grid commits and designer applies.
 - Explorer: every database of a connection can be opened, each one can be refreshed from its context menu, and a Keys folder lists the primary and unique keys.
@@ -113,6 +182,8 @@
 
 ### Added
 
+- Script files: `Ctrl+O` opens a `.sql` file in a query tab, `Ctrl+S` / `Ctrl+Shift+S` save it, the tab shows a dirty dot, closing or quitting asks `Save` / `Don't save` / `Cancel`, a file changed on disk reloads or offers `Reload` / `Keep mine`, and the File menu lists the last 20 files.
+
 - Query execution plan: Explain and Analyze open a plan tab (tree, graph and text views, relative cost, estimated and actual rows, warnings) on SQLite, PostgreSQL, MySQL and SQL Server.
 - SQL completion: after `JOIN` the popup offers each related table with its alias and the `ON` condition built from the foreign keys (one row per key, composite keys, self joins), and the popup opens by itself after `JOIN `.
 - SQL completion: statement snippets (`sel`, `ins`, `upd`, `del`, `cte`, `crt`), documentation text on items, functions in the popup, and the keyword case setting is followed.
@@ -132,6 +203,8 @@
 ## [0.1.0] - 2026-11-09
 
 ### Added
+
+- Script files: `Ctrl+O` opens a `.sql` file in a query tab, `Ctrl+S` / `Ctrl+Shift+S` save it, the tab shows a dirty dot, closing or quitting asks `Save` / `Don't save` / `Cancel`, a file changed on disk reloads or offers `Reload` / `Keep mine`, and the File menu lists the last 20 files.
 
 - SQL client for SQLite, PostgreSQL, MySQL / MariaDB and SQL Server, built on .NET 11 with Native AOT.
 - WinUI 3 head for Windows and Avalonia head for macOS and Linux, sharing one view-model layer.

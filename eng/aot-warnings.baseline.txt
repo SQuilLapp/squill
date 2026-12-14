@@ -4,3 +4,5 @@ IL2104 Microsoft.Data.SqlClient.dll
 IL2104 Microsoft.Data.SqlClient.Internal.Logging.dll
 IL2104 System.Configuration.ConfigurationManager.dll
 IL3053 Microsoft.Data.SqlClient.dll
+IL2104 ClickHouse.Client.dll
+IL3053 ClickHouse.Client.dll

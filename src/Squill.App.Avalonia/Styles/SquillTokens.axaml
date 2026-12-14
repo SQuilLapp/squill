@@ -28,6 +28,14 @@
       <SolidColorBrush x:Key="SquillWarningBrush" Color="#FFF09A4A"/>
       <SolidColorBrush x:Key="SquillDangerBrush" Color="#FFF26D63"/>
       <SolidColorBrush x:Key="SquillInfoBrush" Color="#FF62A9F2"/>
+      <SolidColorBrush x:Key="SquillChart1Brush" Color="#FF5B4CD6"/>
+      <SolidColorBrush x:Key="SquillChart2Brush" Color="#FFE07A1F"/>
+      <SolidColorBrush x:Key="SquillChart3Brush" Color="#FF1F9E89"/>
+      <SolidColorBrush x:Key="SquillChart4Brush" Color="#FFD6455D"/>
+      <SolidColorBrush x:Key="SquillChart5Brush" Color="#FF3B82C4"/>
+      <SolidColorBrush x:Key="SquillChart6Brush" Color="#FF8A9A1F"/>
+      <SolidColorBrush x:Key="SquillChart7Brush" Color="#FFB04FB0"/>
+      <SolidColorBrush x:Key="SquillChart8Brush" Color="#FF7A7F8E"/>
       <SolidColorBrush x:Key="SquillSuccessSoftBrush" Color="#244FBF86"/>
       <SolidColorBrush x:Key="SquillWarningSoftBrush" Color="#24F09A4A"/>
       <SolidColorBrush x:Key="SquillDangerSoftBrush" Color="#24F26D63"/>
@@ -92,6 +100,14 @@
       <SolidColorBrush x:Key="SquillWarningBrush" Color="#FFB4580C"/>
       <SolidColorBrush x:Key="SquillDangerBrush" Color="#FFC93A31"/>
       <SolidColorBrush x:Key="SquillInfoBrush" Color="#FF1F68BF"/>
+      <SolidColorBrush x:Key="SquillChart1Brush" Color="#FF5B4CD6"/>
+      <SolidColorBrush x:Key="SquillChart2Brush" Color="#FFE07A1F"/>
+      <SolidColorBrush x:Key="SquillChart3Brush" Color="#FF1F9E89"/>
+      <SolidColorBrush x:Key="SquillChart4Brush" Color="#FFD6455D"/>
+      <SolidColorBrush x:Key="SquillChart5Brush" Color="#FF3B82C4"/>
+      <SolidColorBrush x:Key="SquillChart6Brush" Color="#FF8A9A1F"/>
+      <SolidColorBrush x:Key="SquillChart7Brush" Color="#FFB04FB0"/>
+      <SolidColorBrush x:Key="SquillChart8Brush" Color="#FF7A7F8E"/>
       <SolidColorBrush x:Key="SquillSuccessSoftBrush" Color="#1A1F7A4D"/>
       <SolidColorBrush x:Key="SquillWarningSoftBrush" Color="#1AB4580C"/>
       <SolidColorBrush x:Key="SquillDangerSoftBrush" Color="#1AC93A31"/>

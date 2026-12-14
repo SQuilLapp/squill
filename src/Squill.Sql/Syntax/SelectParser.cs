@@ -67,6 +67,14 @@ internal sealed class SelectParser(SqlParserCore core)
             core.Match("RECURSIVE");
             do
             {
+                if (core.Dialect == DatabaseDialect.ClickHouse && !IsCteStart())
+                {
+                    // WITH <expression> AS <name>: a scalar alias, not modeled (shortcut: the alias is not resolved in later clauses)
+                    _expressions.ParseExpression();
+                    ParseAlias(allowStringAfterAs: false);
+                    continue;
+                }
+
                 ctes.Add(ParseCte());
             }
             while (core.MatchPunct(','));
@@ -75,6 +83,10 @@ internal sealed class SelectParser(SqlParserCore core)
         var body = ParseSetOperations();
         return ctes.Count == 0 ? body : AttachCtes(body, ctes, start, core.LastEnd);
     }
+
+    // name AS ( or name (cols) AS (: a CTE; anything else after WITH is a ClickHouse expression alias.
+    private bool IsCteStart() =>
+        core.Peek().Kind is TokenKind.Identifier or TokenKind.QuotedIdentifier && (core.IsPunct(core.Peek(1), '(') || (core.IsWord(core.Peek(1), "AS") && core.IsPunct(core.Peek(2), '(')));
 
     private static Statement AttachCtes(Statement body, List<CommonTableExpr> ctes, int start, int end) => body switch
     {
@@ -186,11 +198,33 @@ internal sealed class SelectParser(SqlParserCore core)
         return new UnknownStatement(null, core.LastEnd, 0);
     }
 
+    // Informix SKIP n / FIRST n after SELECT; only when a count follows, so a column named first still parses.
+    private bool IsRowCountClause(out bool isSkip)
+    {
+        isSkip = core.IsWord(core.Peek(), "SKIP");
+        return (isSkip || core.IsWord(core.Peek(), "FIRST")) && core.Peek(1).Kind is TokenKind.NumberLiteral or TokenKind.Parameter;
+    }
+
     private SelectStatement ParseSelect()
     {
         var start = core.Next().Start;
+        Expression? top = null, skip = null;
+        while (core.Dialect == DatabaseDialect.Informix && IsRowCountClause(out var isSkip))
+        {
+            core.Next();
+            var count = _expressions.ParseOperand();
+            if (isSkip)
+            {
+                skip = count;
+            }
+            else
+            {
+                top = count;
+            }
+        }
+
         var distinct = false;
-        if (core.Match("DISTINCT"))
+        if (core.Match("DISTINCT") || (core.Dialect == DatabaseDialect.Informix && core.Match("UNIQUE")))
         {
             distinct = true;
             if (core.Match("ON") && core.MatchPunct('('))
@@ -209,7 +243,6 @@ internal sealed class SelectParser(SqlParserCore core)
         {
         }
 
-        Expression? top = null;
         if (core.Dialect == DatabaseDialect.SqlServer && core.Match("TOP"))
         {
             top = _expressions.ParseOperand();
@@ -228,7 +261,14 @@ internal sealed class SelectParser(SqlParserCore core)
         }
 
         var from = core.Match("FROM") ? ParseFrom() : null;
+        var prewhere = core.Dialect == DatabaseDialect.ClickHouse && core.Match("PREWHERE") ? _expressions.ParseExpression() : null;
         var where = core.Match("WHERE") ? _expressions.ParseExpression() : null;
+        if (prewhere is not null)
+        {
+            // PREWHERE filters like WHERE, so both are kept as one condition
+            where = where is null ? prewhere : new BinaryExpr("AND", prewhere, where, prewhere.Start, where.End - prewhere.Start);
+        }
+
         var groupBy = new List<Expression>();
         if (core.Match("GROUP"))
         {
@@ -264,7 +304,7 @@ internal sealed class SelectParser(SqlParserCore core)
             ParseOrderItems(orderBy);
         }
 
-        Expression? limit = null, offset = null;
+        Expression? limit = null, offset = skip;
         if (core.Match("LIMIT"))
         {
             limit = _expressions.ParseExpression();
@@ -277,6 +317,27 @@ internal sealed class SelectParser(SqlParserCore core)
                 // MySQL: LIMIT offset, count
                 offset = limit;
                 limit = _expressions.ParseExpression();
+            }
+        }
+
+        if (core.Dialect == DatabaseDialect.ClickHouse && core.Match("BY"))
+        {
+            // LIMIT n [OFFSET m] BY exprs [LIMIT n]: the per-group limit is not modeled, a following LIMIT is the row limit
+            limit = null;
+            offset = skip;
+            do
+            {
+                _expressions.ParseExpression();
+            }
+            while (core.MatchPunct(','));
+
+            if (core.Match("LIMIT"))
+            {
+                limit = _expressions.ParseExpression();
+                if (core.Match("OFFSET"))
+                {
+                    offset = _expressions.ParseExpression();
+                }
             }
         }
 
@@ -323,7 +384,8 @@ internal sealed class SelectParser(SqlParserCore core)
                 core.SkipToCloseParen();
                 core.Expect(')');
             }
-            else if (core.IsWord(core.Peek(), "FOR") || core.IsWord(core.Peek(), "LOCK"))
+            else if (core.IsWord(core.Peek(), "FOR") || core.IsWord(core.Peek(), "LOCK")
+                || (core.Dialect == DatabaseDialect.ClickHouse && (core.IsWord(core.Peek(), "SETTINGS") || core.IsWord(core.Peek(), "FORMAT"))))
             {
                 core.Next();
                 var depth = 0;
@@ -442,6 +504,12 @@ internal sealed class SelectParser(SqlParserCore core)
     {
         while (true)
         {
+            if (core.Dialect == DatabaseDialect.ClickHouse && ParseArrayJoin(left) is { } arrayJoin)
+            {
+                left = arrayJoin;
+                continue;
+            }
+
             var kind = PeekJoin(out var tokens);
             if (kind is null)
             {
@@ -467,6 +535,31 @@ internal sealed class SelectParser(SqlParserCore core)
 
             left = new JoinSource(left, kind.Value, right, on, left.Start, Math.Max(core.LastEnd, right.End) - left.Start);
         }
+    }
+
+    // ClickHouse [LEFT] ARRAY JOIN expr [AS alias], ...: joined as an opaque table (shortcut: the array columns are not analyzed).
+    private JoinSource? ParseArrayJoin(TableSource left)
+    {
+        var count = core.IsWord(core.Peek(), "LEFT") ? 1 : 0;
+        if (!core.IsWord(core.Peek(count), "ARRAY") || !core.IsWord(core.Peek(count + 1), "JOIN"))
+        {
+            return null;
+        }
+
+        var start = core.Peek().Start;
+        for (var i = 0; i < count + 2; i++)
+        {
+            core.Next();
+        }
+
+        do
+        {
+            _expressions.ParseExpression();
+            ParseAlias(allowStringAfterAs: false);
+        }
+        while (core.MatchPunct(','));
+        var right = new TableRef(null, "arrayJoin", null, start, core.LastEnd - start, true);
+        return new JoinSource(left, count == 1 ? JoinKind.Left : JoinKind.Cross, right, null, left.Start, core.LastEnd - left.Start);
     }
 
     /// <summary>Recognizes the tokens that introduce the next join, up to and including <c>JOIN</c> or the comma.</summary>
@@ -635,6 +728,11 @@ internal sealed class SelectParser(SqlParserCore core)
             opaque = true;
         }
 
+        if (allowAlias && core.Dialect == DatabaseDialect.ClickHouse && parts[^1].Length > 0)
+        {
+            core.Match("FINAL");
+        }
+
         var sqliteIndexHint = core.Dialect == DatabaseDialect.Sqlite && core.IsWord(core.Peek(), "INDEXED") && core.IsWord(core.Peek(1), "BY");
         var alias = allowAlias && parts[^1].Length > 0 && !sqliteIndexHint ? ParseAlias(allowStringAfterAs: false) : null;
         if (alias is not null && core.IsPunct(core.Peek(), '('))
@@ -643,6 +741,11 @@ internal sealed class SelectParser(SqlParserCore core)
             core.Next();
             core.SkipToCloseParen();
             core.Expect(')');
+        }
+
+        if (allowAlias && core.Dialect == DatabaseDialect.ClickHouse && parts[^1].Length > 0)
+        {
+            core.Match("FINAL");
         }
 
         if (allowAlias)

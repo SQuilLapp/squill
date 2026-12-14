@@ -23,7 +23,15 @@ internal static class SqliteSchemaReader
         foreach (var (name, kind) in await ReadAsync(connection, """SELECT name, type FROM pragma_table_list WHERE schema = 'main' AND type IN ('table','view','virtual') AND name NOT LIKE 'sqlite\_%' ESCAPE '\' ORDER BY name""",
                      r => (r.GetString(0), r.GetString(1) == "view" ? TableKind.View : TableKind.Table), cancellationToken))
         {
-            var columns = await ReadColumnsAsync(connection, name, cancellationToken);
+            IReadOnlyList<ColumnDefinition> columns;
+            try
+            {
+                columns = await ReadColumnsAsync(connection, name, cancellationToken);
+            }
+            catch (SqliteException) when (kind == TableKind.View)
+            {
+                columns = []; // a view reading a dropped table cannot be introspected; list it empty rather than fail the whole read
+            }
             var indexes = kind == TableKind.Table ? await ReadIndexesAsync(connection, name, cancellationToken) : [];
             var foreignKeys = kind == TableKind.Table ? await ReadForeignKeysAsync(connection, name, cancellationToken) : [];
             var definition = kind == TableKind.View && viewSql.TryGetValue(name, out var sql) && sql is not null ? ViewBody(sql) : null;

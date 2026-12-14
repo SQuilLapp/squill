@@ -65,6 +65,13 @@ public sealed class EditableSourceAnalyzerTests
     }
 
     [Fact]
+    public void ClickHouse_IsReadOnlyWhateverTheQuery()
+    {
+        Assert.Equal(EditableSourceReasons.EngineReadOnly, Run("SELECT * FROM Users", DatabaseDialect.ClickHouse, "Id", "Name", "Odd Name").Reason);
+        Assert.Null(Run("SELECT * FROM Users", DatabaseDialect.PostgreSql, "Id", "Name", "Odd Name").Reason);
+    }
+
+    [Fact]
     public void QualifiedStar_WithAlias_IsEditable()
     {
         var r = Run("SELECT u.* FROM Users u", DatabaseDialect.Sqlite, "Id", "Name", "Odd Name");
@@ -95,20 +102,20 @@ public sealed class EditableSourceAnalyzerTests
     }
 
     [Theory]
-    [InlineData("SELECT * FROM Users; SELECT * FROM Users", "not a single statement")]
-    [InlineData("SELECT * FROM", "not a single statement")]
-    [InlineData("DELETE FROM Users", "not a plain SELECT")]
-    [InlineData("SELECT Id FROM Users UNION SELECT Id FROM Users", "not a plain SELECT")]
-    [InlineData("WITH c AS (SELECT 1) SELECT * FROM Users", "query is aggregated or uses WITH/DISTINCT")]
-    [InlineData("SELECT DISTINCT Id FROM Users", "query is aggregated or uses WITH/DISTINCT")]
-    [InlineData("SELECT Id FROM Users GROUP BY Id", "query is aggregated or uses WITH/DISTINCT")]
-    [InlineData("SELECT Id FROM Users GROUP BY Id HAVING Id > 1", "query is aggregated or uses WITH/DISTINCT")]
-    [InlineData("SELECT 1", "query does not read a single table")]
-    [InlineData("SELECT * FROM Users a JOIN Pairs b ON a.Id = b.A", "query does not read a single table")]
-    [InlineData("SELECT * FROM (SELECT * FROM Users) s", "query does not read a single table")]
-    [InlineData("SELECT * FROM Missing", "source is not a table")]
-    [InlineData("SELECT * FROM V", "source is not a table")]
-    [InlineData("SELECT * FROM NoKey", "table has no primary key")]
+    [InlineData("SELECT * FROM Users; SELECT * FROM Users", EditableSourceReasons.NotSingleStatement)]
+    [InlineData("SELECT * FROM", EditableSourceReasons.NotSingleStatement)]
+    [InlineData("DELETE FROM Users", EditableSourceReasons.NotPlainSelect)]
+    [InlineData("SELECT Id FROM Users UNION SELECT Id FROM Users", EditableSourceReasons.NotPlainSelect)]
+    [InlineData("WITH c AS (SELECT 1) SELECT * FROM Users", EditableSourceReasons.Aggregated)]
+    [InlineData("SELECT DISTINCT Id FROM Users", EditableSourceReasons.Aggregated)]
+    [InlineData("SELECT Id FROM Users GROUP BY Id", EditableSourceReasons.Aggregated)]
+    [InlineData("SELECT Id FROM Users GROUP BY Id HAVING Id > 1", EditableSourceReasons.Aggregated)]
+    [InlineData("SELECT 1", EditableSourceReasons.NotSingleTable)]
+    [InlineData("SELECT * FROM Users a JOIN Pairs b ON a.Id = b.A", EditableSourceReasons.NotSingleTable)]
+    [InlineData("SELECT * FROM (SELECT * FROM Users) s", EditableSourceReasons.NotSingleTable)]
+    [InlineData("SELECT * FROM Missing", EditableSourceReasons.NotTable)]
+    [InlineData("SELECT * FROM V", EditableSourceReasons.NotTable)]
+    [InlineData("SELECT * FROM NoKey", EditableSourceReasons.NoPrimaryKey)]
     public void ReadOnlyReasons(string sql, string reason)
     {
         var r = Run(sql, DatabaseDialect.Sqlite, "Id", "Name");
@@ -120,15 +127,17 @@ public sealed class EditableSourceAnalyzerTests
     public void DuplicateColumnNames_AreReadOnly()
     {
         var r = Run("SELECT Id, Id FROM Users", DatabaseDialect.Sqlite, "Id", "id");
-        Assert.Equal("duplicate column names", r.Reason);
+        Assert.Equal(EditableSourceReasons.DuplicateColumns, r.Reason);
     }
 
     [Fact]
     public void MissingKeyColumn_IsReadOnly()
     {
         var r = Run("SELECT Name FROM Users", DatabaseDialect.Sqlite, "Name");
-        Assert.Equal("primary key column Id is not selected", r.Reason);
+        Assert.Equal(EditableSourceReasons.KeyNotSelected, r.Reason);
+        Assert.Equal("Id", r.Argument);
         var composite = Run("SELECT A, C FROM Pairs", DatabaseDialect.Sqlite, "A", "C");
-        Assert.Equal("primary key column B is not selected", composite.Reason);
+        Assert.Equal(EditableSourceReasons.KeyNotSelected, composite.Reason);
+        Assert.Equal("B", composite.Argument);
     }
 }

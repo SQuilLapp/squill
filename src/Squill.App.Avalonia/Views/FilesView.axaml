@@ -1,0 +1,53 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pn="using:Squill.Presentation.Panels"
+             xmlns:loc="using:Squill.App.Avalonia.Localization"
+             xmlns:v="using:Squill.App.Avalonia.Views"
+             x:Class="Squill.App.Avalonia.Views.FilesView"
+             x:DataType="pn:FilesPanelViewModel">
+  <UserControl.Resources>
+    <!-- One row for the tree, the favorites and the filter matches; the context menu is filled in code when it opens. -->
+    <TreeDataTemplate x:Key="Row" x:DataType="pn:ScriptNode" ItemsSource="{Binding Children}">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto" Height="24" Background="Transparent" DoubleTapped="OnRowDoubleTapped">
+        <Grid.ContextMenu>
+          <ContextMenu Opening="OnMenuOpening" />
+        </Grid.ContextMenu>
+        <Path Classes="icon" Width="14" Height="14" Margin="0,0,6,0" Data="{StaticResource SquillIconFolder}"
+              Stroke="{DynamicResource SquillAccentTextBrush}" IsVisible="{Binding IsFolder}" />
+        <Path Classes="icon" Width="14" Height="14" Margin="0,0,6,0" Data="{StaticResource SquillIconFormat}"
+              Stroke="{DynamicResource SquillFg2Brush}" IsVisible="{Binding !IsFolder}" />
+        <TextBlock Grid.Column="1" Text="{Binding Name}" Foreground="{DynamicResource SquillFgBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        <TextBlock Grid.Column="2" Name="GitMark" Margin="6,0,0,0" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"
+                   Text="{Binding GitLetter, Converter={x:Static v:FilesView.LetterText}}"
+                   Foreground="{Binding GitLetter, Converter={x:Static v:FilesView.LetterBrush}}" />
+        <Path Grid.Column="3" Width="12" Height="12" Margin="6,0,0,0" Stretch="Uniform" Data="M12,3 L14.6,9 L21,9.6 L16.2,13.9 L17.6,20.3 L12,17 L6.4,20.3 L7.8,13.9 L3,9.6 L9.4,9 Z"
+              Fill="{DynamicResource SquillAccentTextBrush}" IsVisible="{Binding IsFavorite}" />
+      </Grid>
+    </TreeDataTemplate>
+  </UserControl.Resources>
+  <Grid RowDefinitions="Auto,Auto,Auto,*">
+    <Grid ColumnDefinitions="*,Auto" Margin="14,8,8,4">
+      <TextBlock Name="TitleText" Text="{loc:Text files.title}" Foreground="{DynamicResource SquillFg3Brush}" FontSize="11" VerticalAlignment="Center" />
+      <Button Grid.Column="1" Name="AddFolderButton" Classes="ghost" Width="24" Height="24" Padding="0" Command="{Binding AddFolderCommand}"
+              ToolTip.Tip="{loc:Text files.addFolder}">
+        <Path Classes="icon" Width="14" Height="14" Data="{StaticResource SquillIconPlus}" />
+      </Button>
+    </Grid>
+    <TextBox Grid.Row="1" Name="FilterBox" Classes="search" Text="{Binding Filter, Mode=TwoWay}" PlaceholderText="{loc:Text files.filter}"
+             Margin="10,0,10,6" MinHeight="27" Height="27" />
+    <StackPanel Grid.Row="2" Name="FavoritesHost">
+      <TextBlock Text="{loc:Text files.favorites}" Foreground="{DynamicResource SquillFg3Brush}" FontSize="11" Margin="14,4,8,2" />
+      <ListBox Name="FavoritesList" ItemsSource="{Binding Favorites}" ItemTemplate="{StaticResource Row}" Background="Transparent" Margin="6,0,6,6" />
+    </StackPanel>
+    <TreeView Grid.Row="3" Name="Tree" ItemsSource="{Binding Roots}" ItemTemplate="{StaticResource Row}" Background="Transparent" Padding="4,0"
+              ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionMode="Single">
+      <TreeView.Styles>
+        <Style Selector="TreeViewItem" x:DataType="pn:ScriptNode">
+          <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+          <Setter Property="MinHeight" Value="24" />
+        </Style>
+      </TreeView.Styles>
+    </TreeView>
+    <ListBox Grid.Row="3" Name="MatchesList" ItemsSource="{Binding Matches}" ItemTemplate="{StaticResource Row}" Background="Transparent" Margin="6,0" IsVisible="False" />
+  </Grid>
+</UserControl>

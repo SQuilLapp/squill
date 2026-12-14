@@ -7,6 +7,7 @@ using Squill.Core;
 using Squill.Platform.Storage;
 using Squill.Presentation.Connections;
 using Squill.Presentation.Localization;
+using Squill.Presentation.Dump;
 using Squill.Presentation.Results;
 using Squill.Presentation.Sessions;
 
@@ -17,6 +18,16 @@ namespace Squill.Presentation.Explorer;
 /// <param name="Table">The table or view.</param>
 public sealed record TableRequest(ConnectionSession Session, TableInfo Table);
 
+/// <summary>A request to dump a database, a schema or a table, or to export its DDL.</summary>
+/// <param name="Session">The session of the node's connection.</param>
+/// <param name="Scope">What the dialog opens on.</param>
+public sealed record DumpRequest(ConnectionSession Session, DumpScope Scope);
+
+/// <summary>A request to rename a table or a column of a session.</summary>
+/// <param name="Session">The session the object lives in.</param>
+/// <param name="Target">The table or column.</param>
+public sealed record RenameRequest(ConnectionSession Session, Squill.Sql.Refactoring.RenameTarget Target);
+
 /// <summary>Several tables picked in the explorer, all of one session.</summary>
 /// <param name="Session">The session of the tables' connection.</param>
 /// <param name="Tables">The tables, in tree order.</param>
@@ -26,6 +37,11 @@ public sealed record TablesRequest(ConnectionSession Session, IReadOnlyList<Tabl
 /// <param name="Session">The session of the node's connection.</param>
 /// <param name="Text">The SQL text; it is only opened, never run.</param>
 public sealed record ScriptRequest(ConnectionSession Session, string Text);
+
+/// <summary>The parameter of <see cref="ExplorerTreeViewModel.ScriptAsCommand"/>.</summary>
+/// <param name="Node">The table or view node.</param>
+/// <param name="Kind">The statement to script.</param>
+public sealed record ScriptAsParameter(ExplorerNode? Node, DmlTemplateKind Kind);
 
 /// <summary>
 /// The explorer as one filterable tree: saved connections (grouped by folder) at the top, and under each connected one
@@ -82,8 +98,20 @@ public sealed partial class ExplorerTreeViewModel : ViewModelBase
     /// <summary>Raised when the user asks to import a CSV file into a table.</summary>
     public event EventHandler<TableRequest>? ImportTableRequested;
 
+    /// <summary>Raised when the user asks to generate test data for a table.</summary>
+    public event EventHandler<TableRequest>? TestDataRequested;
+
     /// <summary>Raised when the user asks to drop a table.</summary>
     public event EventHandler<TableRequest>? DropTableRequested;
+
+    /// <summary>Raised when the user asks to dump a database, a schema or a table, or to export its DDL.</summary>
+    public event EventHandler<DumpRequest>? DumpRequested;
+
+    /// <summary>Raised when the user asks to restore a backup into a database.</summary>
+    public event EventHandler<ConnectionSession>? RestoreRequested;
+
+    /// <summary>Raised when the user asks to rename a table or a column.</summary>
+    public event EventHandler<RenameRequest>? RenameRequested;
 
     /// <summary>Raised when the user asks to drop the selected tables.</summary>
     public event EventHandler<TablesRequest>? DropTablesRequested;
@@ -128,6 +156,40 @@ public sealed partial class ExplorerTreeViewModel : ViewModelBase
         OnPropertyChanged(nameof(SelectedTables));
         OnPropertyChanged(nameof(SelectedTableCount));
         DropSelectedTablesCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>Expands the tree down to a table or view of a session and selects its node.</summary>
+    /// <param name="session">The session that owns the table.</param>
+    /// <param name="table">The table or view.</param>
+    /// <returns><see langword="true"/> when the node was found (the filter may hide it).</returns>
+    public bool RevealTable(ConnectionSession session, TableInfo table)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(table);
+        var path = PathTo(Roots, n => n.Session == session && n.Table is { } t
+            && string.Equals(t.Name, table.Name, StringComparison.OrdinalIgnoreCase) && string.Equals(t.Schema, table.Schema, StringComparison.OrdinalIgnoreCase));
+        if (path is null)
+            return false;
+        foreach (var node in path.SkipLast(1))
+            node.IsExpanded = true;
+        SelectedNode = path[^1];
+        return true;
+    }
+
+    private static List<ExplorerNode>? PathTo(IEnumerable<ExplorerNode> nodes, Func<ExplorerNode, bool> match)
+    {
+        foreach (var node in nodes)
+        {
+            if (match(node))
+                return [node];
+            if (PathTo(node.Children, match) is { } below)
+            {
+                below.Insert(0, node);
+                return below;
+            }
+        }
+
+        return null;
     }
 
     private static IEnumerable<ExplorerNode> Walk(IEnumerable<ExplorerNode> nodes) =>
@@ -188,6 +250,10 @@ public sealed partial class ExplorerTreeViewModel : ViewModelBase
         else if (session.Parent is null)
             Populate(node);
         ApplyFilter();
+        if (SelectedNode is { } selected && !Walk(Roots).Contains(selected))
+            SelectedNode = selected.Table is { } t && Walk(Roots).FirstOrDefault(n => n.Session == selected.Session && n.Kind == selected.Kind && n.Table is { } c && c.Name == t.Name && c.Schema == t.Schema) is { } same
+                ? same // the node was only rebuilt
+                : null; // its table was dropped: the Properties panel must not keep showing it
     }
 
     private void FillDatabase(ExplorerNode database, ConnectionSession session)
@@ -271,8 +337,23 @@ public sealed partial class ExplorerTreeViewModel : ViewModelBase
     [RelayCommand]
     private void ScriptCreateTable(ExplorerNode? node)
     {
-        if (node is { Kind: ExplorerNodeKind.Table, Table: { } table, Session: { } session })
+        if (node is { Kind: ExplorerNodeKind.Table, Table: { } table, Session: { } session } && Squill.Sql.Ddl.DdlGenerators.CanDesign(session.Profile.Dialect))
             ScriptRequested?.Invoke(this, new ScriptRequest(session, DefinitionScript.CreateTable(session.Profile.Dialect, table)));
+    }
+
+    /// <summary>Gets whether a node can be scripted as a statement template: a table, or a view for <see cref="DmlTemplateKind.Select"/>.</summary>
+    /// <param name="node">The node.</param>
+    /// <param name="kind">The statement.</param>
+    /// <returns><see langword="true"/> when <see cref="ScriptAsCommand"/> would script it.</returns>
+    public static bool CanScriptAs(ExplorerNode? node, DmlTemplateKind kind) =>
+        node is { Table: { } table, Session: not null, Kind: ExplorerNodeKind.Table or ExplorerNodeKind.View or ExplorerNodeKind.MaterializedView }
+        && (kind == DmlTemplateKind.Select || table.Kind == TableKind.Table);
+
+    [RelayCommand]
+    private void ScriptAs(ScriptAsParameter? parameter)
+    {
+        if (parameter is { Node: { Table: { } table, Session: { } session } node, Kind: var kind } && CanScriptAs(node, kind))
+            ScriptRequested?.Invoke(this, new ScriptRequest(session, DmlTemplateScript.Build(kind, session.Profile.Dialect, table)));
     }
 
     [RelayCommand]
@@ -282,11 +363,73 @@ public sealed partial class ExplorerTreeViewModel : ViewModelBase
             DesignTableRequested?.Invoke(this, new TableRequest(session, table));
     }
 
+    /// <summary>Gets whether a node is a table or a column of a table that can be renamed.</summary>
+    /// <param name="node">The node.</param>
+    /// <returns><see langword="true"/> for the node of a table or one of its columns.</returns>
+    public static bool CanRename(ExplorerNode? node) =>
+        node is { Kind: ExplorerNodeKind.Table or ExplorerNodeKind.Column, Table.Kind: TableKind.Table, Session: not null };
+
+    [RelayCommand]
+    private void Rename(ExplorerNode? node)
+    {
+        if (!CanRename(node) || node!.Table is not { } table)
+            return;
+        var target = node.Kind == ExplorerNodeKind.Table
+            ? Squill.Sql.Refactoring.RenameTarget.ForTable(table.Schema, table.Name)
+            : Squill.Sql.Refactoring.RenameTarget.ForColumn(table.Schema, table.Name, node.Title);
+        RenameRequested?.Invoke(this, new RenameRequest(node.Session!, target));
+    }
+
     [RelayCommand]
     private void Import(ExplorerNode? node)
     {
         if (node is { Kind: ExplorerNodeKind.Table, Table: { Kind: TableKind.Table } table, Session: { } session })
             ImportTableRequested?.Invoke(this, new TableRequest(session, table));
+    }
+
+    [RelayCommand]
+    private void GenerateTestData(ExplorerNode? node)
+    {
+        if (node is { Kind: ExplorerNodeKind.Table, Table: { Kind: TableKind.Table } table, Session: { } session })
+            TestDataRequested?.Invoke(this, new TableRequest(session, table));
+    }
+
+    /// <summary>Gets whether a node can start a dump or an export of its DDL: a table, a schema or a database of an open session.</summary>
+    /// <param name="node">The node.</param>
+    /// <returns><see langword="true"/> for those nodes.</returns>
+    public static bool CanDump(ExplorerNode? node) =>
+        node is { Kind: ExplorerNodeKind.Table or ExplorerNodeKind.Database or ExplorerNodeKind.Schema, Session: not null };
+
+    /// <summary>Gets whether a node can start a restore: a schema or a database of an open session.</summary>
+    /// <param name="node">The node.</param>
+    /// <returns><see langword="true"/> for those nodes.</returns>
+    public static bool CanRestore(ExplorerNode? node) =>
+        node is { Kind: ExplorerNodeKind.Database or ExplorerNodeKind.Schema, Session: not null };
+
+    [RelayCommand]
+    private void ExportDdl(ExplorerNode? node) => RequestDump(node, true);
+
+    [RelayCommand]
+    private void Dump(ExplorerNode? node) => RequestDump(node, false);
+
+    private void RequestDump(ExplorerNode? node, bool ddlOnly)
+    {
+        if (!CanDump(node) || node!.Session is not { } session)
+            return;
+        var scope = node.Kind switch
+        {
+            ExplorerNodeKind.Table => new DumpScope(node.Table?.Schema, node.Table, ddlOnly),
+            ExplorerNodeKind.Schema => new DumpScope(node.Title, null, ddlOnly),
+            _ => new DumpScope(null, null, ddlOnly),
+        };
+        DumpRequested?.Invoke(this, new DumpRequest(session, scope));
+    }
+
+    [RelayCommand]
+    private void Restore(ExplorerNode? node)
+    {
+        if (CanRestore(node) && node!.Session is { } session)
+            RestoreRequested?.Invoke(this, session);
     }
 
     [RelayCommand]
@@ -698,7 +841,7 @@ public sealed partial class ExplorerTreeViewModel : ViewModelBase
         foreach (var c in table.Columns)
         {
             var detail = c.DataType + (c.IsPrimaryKey ? " PK" : "") + (c.IsNullable ? " NULL" : "");
-            columns.Children.Add(Node(c.Name, ExplorerNodeKind.Column, session, detail));
+            columns.Children.Add(Node(c.Name, ExplorerNodeKind.Column, session, detail, table));
         }
         var indexes = Node(UiText.Get("explorer.indexes"), ExplorerNodeKind.Folder, session, count: table.Indexes.Count);
         foreach (var i in table.Indexes)

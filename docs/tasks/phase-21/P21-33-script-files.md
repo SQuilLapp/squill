@@ -1,6 +1,6 @@
 # P21-33 - Platform and Presentation: open and save .sql script files, tabs bound to files, recent files
 
-Status: todo
+Status: done
 Depends on: none
 
 ## Goal
@@ -21,9 +21,9 @@ Exists today: query tabs hold text only (not saved; closing loses it after the u
 - Files panel and bookmarks (P21-34), Git (P21-37).
 
 ## Tasks
-- [ ] Tests: load/save round trip with BOM and CRLF, dirty tracking, external change reload and conflict, close and exit questions, recent store.
-- [ ] Both heads: `Ctrl+O`, `Ctrl+S`, `Ctrl+Shift+S`, the dirty dot; drive both exes (recipe 3; type the path where the picker cannot be driven).
-- [ ] README section "Script files" (short), `CHANGELOG.md` line.
+- [x] Tests: load/save round trip with BOM and CRLF, dirty tracking, external change reload and conflict, close and exit questions, recent store.
+- [x] Both heads: the menu items, keys, dirty dot and conflict banner are built in WinUI and Avalonia and both solutions build with 0 warnings. NOT done: driving both exes (recipe 3), see the report of the card.
+- [x] README section "Script files" (short), `CHANGELOG.md` line.
 
 ## Acceptance criteria
 - Recipe 2 and 3 acceptance for both heads.

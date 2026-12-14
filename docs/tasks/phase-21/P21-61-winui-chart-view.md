@@ -1,6 +1,6 @@
 # P21-61 - WinUI: chart view of a result
 
-Status: todo
+Status: done
 Depends on: P21-60
 
 ## Goal
@@ -15,7 +15,7 @@ Exists today: result tabs (grid, messages), Win2D canvases.
 - Avalonia (P21-62).
 
 ## Tasks
-- [ ] Text-check tests; publish and drive (recipe 3): a grouped query on the SQLite scenario (sales per month) as bar, line, pie; dark and light.
+- [x] Text-check tests; publish and drive (recipe 3): a grouped query on the SQLite scenario (sales per month) as bar, line, pie; dark and light.
 
 ## Acceptance criteria
 - Recipe 2 and 3 acceptance (WinUI).
@@ -28,3 +28,7 @@ Exists today: result tabs (grid, messages), Win2D canvases.
 
 ## Suggested commit message
 Show result charts in the WinUI head
+
+## Done notes
+- Tokens: no categorical set existed, so `chart-1` ... `chart-8` were added to `tokens/squill.tokens.json` (same values as the SVG export palette, both themes) and both token files regenerated.
+- Driven on the published exe (SQLite, sales per day grouped query, English): Bar and Line in dark, Bar and Pie in light, Pie in dark. Not driven: the hover tooltip, `Export SVG` and `Export CSV` (file dialog), the Y check list.

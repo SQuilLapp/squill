@@ -11,4 +11,7 @@ public enum ResultKind
 
     /// <summary>The server messages of a statement (<c>PRINT</c>, <c>RAISE NOTICE</c>, warnings), one per line.</summary>
     Messages,
+
+    /// <summary>The report of a script run: one row per statement.</summary>
+    Script,
 }

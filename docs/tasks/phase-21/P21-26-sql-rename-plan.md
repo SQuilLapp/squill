@@ -1,6 +1,6 @@
 # P21-26 - Sql: rename plan for a table or a column in a script text
 
-Status: todo
+Status: done
 Depends on: P21-22
 
 ## Goal
@@ -18,7 +18,7 @@ Exists today: `SqlSymbolResolver` (P21-22) gives the symbol and its usages in a 
 - Where the texts come from and the preview (P21-27).
 
 ## Tasks
-- [ ] Table-driven tests per dialect: alias sharing the name, column of another table with the same name, string and comment occurrences untouched, quoted mixed case, `JOIN ... USING (col)`, CTE column lists.
+- [x] Table-driven tests per dialect: alias sharing the name, column of another table with the same name, string and comment occurrences untouched, quoted mixed case, `JOIN ... USING (col)`, CTE column lists.
 
 ## Acceptance criteria
 - Recipe 2 common acceptance.

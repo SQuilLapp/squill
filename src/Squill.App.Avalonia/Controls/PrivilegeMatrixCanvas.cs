@@ -158,7 +158,8 @@ public sealed class PrivilegeMatrixCanvas : Control
             for (var c = 0; c < Kinds.Length; c++)
             {
                 var cell = new Rect(NameWidth + (c * CellWidth), y, CellWidth, RowHeight);
-                DrawBox(context, cell.Center, row.Cells[c].Display);
+                if (vm.IsGrantable(row.Cells[c].Kind))
+                    DrawBox(context, cell.Center, row.Cells[c].Display);
                 if (IsFocused && r == _row && c == _column)
                     context.DrawRectangle(null, new Pen(Brush("SquillAccentBrush"), 2), cell.Deflate(new Thickness(24, 2)), 4, 4);
             }

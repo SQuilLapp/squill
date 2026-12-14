@@ -5,6 +5,7 @@ using Squill.Platform.Settings;
 using Squill.Platform.Storage;
 using Squill.Presentation.Editor;
 using Squill.Presentation.Explorer;
+using Squill.Presentation.Localization;
 using Squill.Presentation.Query;
 using Squill.Presentation.Sessions;
 using Xunit;
@@ -72,8 +73,14 @@ public sealed class QueryTabEditingTests : IAsyncLifetime
     [Fact]
     public async Task CountText_IsTheLoadedRowCount()
     {
+        using var _ = UiText.Override(UiLanguage.English);
         var result = await RunAsync("SELECT * FROM t");
-        Assert.Equal($"{result.Grid!.RowCount:N0}", result.CountText);
+        var count = result.Grid!.RowCount;
+        Assert.Equal(count == 1 ? "1 row" : $"{count:N0} rows", result.CountText);
+        Assert.Equal($"{result.Title} ({result.CountText})", result.Header);
+        using var __ = UiText.Override(UiLanguage.French);
+        Assert.Equal("1 ligne", UiText.FormatPlural("results.rowCount", 1, "1"));
+        Assert.Equal("1 000+ lignes", UiText.FormatPlural("results.rowCount", 1000, "1 000+"));
     }
 
     [Theory]

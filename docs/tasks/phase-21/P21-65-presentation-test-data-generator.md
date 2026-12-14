@@ -1,6 +1,6 @@
 # P21-65 - Presentation: test data generator for a table
 
-Status: todo
+Status: done
 Depends on: none
 
 ## Goal
@@ -17,7 +17,7 @@ Exists today: the import runner (`ImportRunner`: batched inserts per engine, sav
 - Heads (P21-66), filling several tables in FK order at once.
 
 ## Tasks
-- [ ] Tests: repeatable with a seed, lengths and ranges, uniqueness, FK values from parent, identity skipped, preview; Docker-gated insert of 10,000 rows on each server engine.
+- [x] Tests: repeatable with a seed, lengths and ranges, uniqueness, FK values from parent, identity skipped, preview; Docker-gated insert of 10,000 rows on each server engine.
 
 ## Acceptance criteria
 - Recipe 2 common acceptance.

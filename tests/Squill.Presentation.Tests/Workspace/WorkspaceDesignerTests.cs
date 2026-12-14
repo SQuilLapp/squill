@@ -73,6 +73,20 @@ public sealed class WorkspaceDesignerTests : IDisposable
     }
 
     [Fact]
+    public async Task ShownSession_FollowsTheTabNotTheExplorerSelection()
+    {
+        await ConnectAsync(Profile() with { Name = "first", Environment = ConnectionEnvironment.None });
+        var first = _workspace.ActiveSession;
+        await ConnectAsync(Profile() with { Name = "second", Environment = ConnectionEnvironment.Development });
+        _workspace.ShowTab(_workspace.ActiveTab);
+
+        _workspace.ActiveSession = first; // the explorer selection moves to the other connection
+
+        Assert.Equal("second", _workspace.ShownSession?.Profile.Name);
+        Assert.Equal(ConnectionEnvironment.Development, _workspace.ActiveEnvironment);
+    }
+
+    [Fact]
     public async Task NewTable_OpensDesignerOnActiveSession()
     {
         Assert.False(_workspace.NewTableCommand.CanExecute(null));
@@ -95,6 +109,25 @@ public sealed class WorkspaceDesignerTests : IDisposable
 
         Assert.Equal(2, _workspace.Designers.Count);
         Assert.Same(_workspace.Designers[0], _workspace.ActiveDesigner);
+    }
+
+    [Fact]
+    public async Task GoToDefinition_OnATableName_SelectsItInTheExplorer_AndTheDesignerVariantOpensTheDesigner()
+    {
+        _provider.Schema = new SchemaSnapshot(null, [Users]);
+        await ConnectAsync();
+        var tab = _workspace.ActiveTab!;
+        tab.Editor.Text = "select * from users";
+        tab.Editor.CaretOffset = 16;
+
+        tab.GoToDefinitionCommand.Execute(null);
+
+        Assert.Same(Users, _workspace.Explorer.SelectedNode?.Table);
+        Assert.Empty(_workspace.Designers);
+
+        tab.GoToDefinitionInDesignerCommand.Execute(null);
+
+        Assert.Single(_workspace.Designers);
     }
 
     [Fact]

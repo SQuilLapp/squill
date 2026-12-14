@@ -32,6 +32,8 @@ public sealed class DataGridView : Grid
     {
         RowDefinitions = new RowDefinitions("*,Auto");
         ColumnDefinitions = new ColumnDefinitions("*,Auto");
+        // A panel without a background is not hit-testable: the wheel handler would miss any area the canvas does not cover.
+        Background = Brushes.Transparent;
         SetColumn(_vertical, 1);
         SetRow(_horizontal, 1);
         Children.Add(_canvas);

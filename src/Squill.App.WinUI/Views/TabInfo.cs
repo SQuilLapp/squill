@@ -25,6 +25,8 @@ internal static class TabInfo
         SecurityViewModel s => (s.Title, s.Environment, false),
         SessionsMonitorViewModel m => (m.Title, m.Environment, false),
         SchemaCompareViewModel c => (c.Title, c.Environment, false),
+        DataCompareViewModel dc => (dc.Title, dc.Environment, false),
+        Squill.Presentation.Panels.GitDiffViewModel git => (git.Title, ConnectionEnvironment.None, false),
         TerminalTabViewModel t => (t.Title, ConnectionEnvironment.None, false),
         _ => ("", ConnectionEnvironment.None, false),
     };

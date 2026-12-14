@@ -40,7 +40,7 @@ public static class PlanFlowScenario
         var registry = new ProviderRegistry();
         registry.Register(provider);
         var store = new ScenarioProfileStore(password);
-        var dialogs = new Dialogs();
+        var dialogs = new ScenarioDialogs();
         var history = new Recorder();
         var manager = new SessionManager(registry, store, new ScenarioTunnelFactory());
         var workspace = new WorkspaceViewModel(
@@ -229,7 +229,7 @@ public static class PlanFlowScenario
         Assert.Null(rig.Workspace.ActivePlan);
     }
 
-    private sealed class Rig(WorkspaceViewModel workspace, QueryTabViewModel tab, Dialogs dialogs, Recorder history)
+    private sealed class Rig(WorkspaceViewModel workspace, QueryTabViewModel tab, ScenarioDialogs dialogs, Recorder history)
     {
         public WorkspaceViewModel Workspace { get; } = workspace;
 
@@ -237,7 +237,7 @@ public static class PlanFlowScenario
 
         public StubSqlEditor Editor => (StubSqlEditor)Tab.Editor;
 
-        public Dialogs Dialogs { get; } = dialogs;
+        public ScenarioDialogs Dialogs { get; } = dialogs;
 
         public Recorder History { get; } = history;
 
@@ -266,22 +266,4 @@ public static class PlanFlowScenario
         }
     }
 
-    private sealed class Dialogs : IDialogService
-    {
-        public ValueTask<bool> ConfirmSshHostKeyAsync(Squill.Platform.Ssh.SshHostKeyRequest request) => ValueTask.FromResult(false);
-
-        public ValueTask<Squill.Presentation.Safety.ProductionConfirmationResult> ConfirmProductionAsync(Squill.Presentation.Safety.ProductionConfirmationRequest request) =>
-            ValueTask.FromResult(new Squill.Presentation.Safety.ProductionConfirmationResult(true, false));
-
-        public ValueTask<Squill.Presentation.Safety.TransactionChoice> AskTransactionAsync(Squill.Presentation.Safety.TransactionCloseRequest request) =>
-            ValueTask.FromResult(Squill.Presentation.Safety.TransactionChoice.Rollback);
-
-        public ValueTask<bool> ConfirmAsync(string title, string message) => ValueTask.FromResult(true);
-
-        public ValueTask<string?> PromptAsync(string title, string message, string? initial) => ValueTask.FromResult(initial);
-
-        public ValueTask<string?> PickSaveFileAsync(string suggestedName, string extension) => ValueTask.FromResult<string?>(null);
-
-        public ValueTask ShowErrorAsync(string title, string message) => ValueTask.CompletedTask;
-    }
 }

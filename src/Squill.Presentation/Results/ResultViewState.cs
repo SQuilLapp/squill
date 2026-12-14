@@ -149,7 +149,9 @@ public sealed class ResultViewState : ViewModelBase, IDisposable
     /// <param name="column">The ordinal of the column.</param>
     /// <returns>The menu, or <see langword="null"/> when the result has no such column.</returns>
     public ColumnMenuViewModel? OpenColumnMenu(int column) =>
-        _owner.InnerGrid is { } grid && column >= 0 && column < grid.Columns.Count ? new ColumnMenuViewModel(this, grid, column, _dispatcher) : null;
+        _owner.InnerGrid is { } grid && column >= 0 && column < grid.Columns.Count
+            ? new ColumnMenuViewModel(this, grid, column, _dispatcher, _owner.ServerStats is { } run ? ct => run(column, ct) : null)
+            : null;
 
     /// <summary>Opens the <c>+ Filter</c> popup; dispose it when the popup closes.</summary>
     /// <returns>The editor, or <see langword="null"/> when the result has no grid.</returns>

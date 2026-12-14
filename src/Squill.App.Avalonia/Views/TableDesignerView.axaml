@@ -6,11 +6,6 @@
              xmlns:loc="using:Squill.App.Avalonia.Localization"
              x:Class="Squill.App.Avalonia.Views.TableDesignerView"
              x:DataType="dz:TableDesignerViewModel">
-  <UserControl.KeyBindings>
-    <KeyBinding Gesture="Ctrl+Insert" Command="{Binding AddColumnCommand}" />
-    <KeyBinding Gesture="Alt+Up" Command="{Binding MoveColumnUpCommand}" CommandParameter="{Binding SelectedColumn}" />
-    <KeyBinding Gesture="Alt+Down" Command="{Binding MoveColumnDownCommand}" CommandParameter="{Binding SelectedColumn}" />
-  </UserControl.KeyBindings>
   <UserControl.Styles>
     <Style Selector="TextBox.cell">
       <Setter Property="FontFamily" Value="{DynamicResource SquillFontMono}" />
@@ -120,7 +115,7 @@
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <Path Classes="icon" Width="14" Height="14" Data="{StaticResource SquillIconPlus}" />
                   <TextBlock Text="{loc:Text designer.addColumn}" />
-                  <Border Classes="kbd"><TextBlock Text="{loc:Text designer.addColumnShortcut}" /></Border>
+                  <Border Classes="kbd"><TextBlock Name="AddColumnChip" /></Border>
                 </StackPanel>
               </Button>
               <Button Grid.Column="1" Margin="6,0,0,0" Height="28" MinHeight="28" Content="{loc:Text designer.delete}"

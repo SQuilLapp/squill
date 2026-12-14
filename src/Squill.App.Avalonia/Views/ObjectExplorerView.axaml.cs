@@ -1,7 +1,11 @@
+using Squill.App.Avalonia.Services;
+using Squill.Presentation.Keymap;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
+using Squill.Core;
 using Squill.Presentation.Explorer;
 using Squill.Presentation.Workspace;
 
@@ -11,7 +15,24 @@ namespace Squill.App.Avalonia.Views;
 public sealed partial class ObjectExplorerView : UserControl
 {
     /// <summary>Creates the view.</summary>
-    public ObjectExplorerView() => InitializeComponent();
+    public ObjectExplorerView()
+    {
+        InitializeComponent();
+        // Avalonia 12 raises Opening before the menu inherits the node (every entry stayed visible and its clicks found no node): hand it over first.
+        Tree.AddHandler(ContextRequestedEvent, OnContextRequested, RoutingStrategies.Tunnel);
+    }
+
+    private static void OnContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        for (var visual = e.Source as Visual; visual is not null; visual = visual.GetVisualParent())
+        {
+            if (visual is Control { ContextMenu: { } menu, DataContext: ExplorerNode node })
+            {
+                menu.DataContext = node;
+                return;
+            }
+        }
+    }
 
     /// <summary>Gets or sets the workspace whose connection commands the context menu runs.</summary>
     public WorkspaceViewModel? Workspace { get; set; }
@@ -36,7 +57,7 @@ public sealed partial class ObjectExplorerView : UserControl
 
     private void OnTreeKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Delete && Explorer is { } explorer && explorer.DropSelectedTablesCommand.CanExecute(null))
+        if (KeymapInput.Matches("explorer.dropTables", e, KeymapScope.Explorer) && Explorer is { } explorer && explorer.DropSelectedTablesCommand.CanExecute(null))
         {
             explorer.DropSelectedTablesCommand.Execute(null);
             e.Handled = true;
@@ -81,6 +102,11 @@ public sealed partial class ObjectExplorerView : UserControl
                 "HideTableItem" => listed,
                 "RefreshItem" => node is { Kind: ExplorerNodeKind.Database, Session: not null },
                 "DefinitionItem" => definition,
+                "RenameItem" => ExplorerTreeViewModel.CanRename(node),
+                "TestDataItem" => node is { Kind: ExplorerNodeKind.Table, Table.Kind: TableKind.Table, Session: not null },
+                "ExportDdlItem" => ExplorerTreeViewModel.CanDump(node),
+                "DumpItem" => database,
+                "RestoreItem" => ExplorerTreeViewModel.CanRestore(node),
                 _ => table,
             };
             if (item.Name == "SecurityItem" && item.IsVisible)
@@ -107,7 +133,7 @@ public sealed partial class ObjectExplorerView : UserControl
                 item.IsEnabled = Explorer?.CanDropMenu(node) ?? true;
             }
 
-            if (item.Name is "DesignItem" or "ScriptItem")
+            if (item.Name is "DesignItem" or "ScriptItem" or "RenameItem")
                 item.IsEnabled = Explorer?.SelectedTableCount is not > 1 || !Explorer.SelectedTables.Contains(node);
 
             shown += item.IsVisible ? 1 : 0;
@@ -193,6 +219,42 @@ public sealed partial class ObjectExplorerView : UserControl
     {
         if ((sender as Control)?.DataContext is ExplorerNode node)
             Explorer?.OpenDefinitionCommand.Execute(node);
+    }
+
+    private void OnRenameClicked(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is ExplorerNode node)
+            Explorer?.RenameCommand.Execute(node);
+    }
+
+    private void OnScriptAsClicked(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: ExplorerNode node, Tag: string kind } && Enum.TryParse<DmlTemplateKind>(kind, out var parsed))
+            Explorer?.ScriptAsCommand.Execute(new ScriptAsParameter(node, parsed));
+    }
+
+    private void OnExportDdlClicked(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is ExplorerNode node)
+            Explorer?.ExportDdlCommand.Execute(node);
+    }
+
+    private void OnTestDataClicked(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is ExplorerNode node)
+            Explorer?.GenerateTestDataCommand.Execute(node);
+    }
+
+    private void OnDumpClicked(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is ExplorerNode node)
+            Explorer?.DumpCommand.Execute(node);
+    }
+
+    private void OnRestoreClicked(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is ExplorerNode node)
+            Explorer?.RestoreCommand.Execute(node);
     }
 
     private void OnScriptCreateClicked(object? sender, RoutedEventArgs e)

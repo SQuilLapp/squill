@@ -1,6 +1,6 @@
 # P21-68 - Core: cross-engine comparer ("equivalent under mapping")
 
-Status: todo
+Status: done
 Depends on: P21-67
 
 ## Goal
@@ -17,7 +17,7 @@ Exists today: `SchemaComparer` / `SchemaComparison` (same dialect, strict equali
 - Views, routines, triggers, check constraints.
 
 ## Tasks
-- [ ] Tests over two snapshots built in code (every verdict), then a Docker-gated test: the SQLite scenario vs a PostgreSQL database created from it by hand-written DDL.
+- [x] Tests over two snapshots built in code (every verdict); the Docker-gated test moves to P21-69 (Core.Tests has no Docker harness): the SQLite scenario vs a PostgreSQL database created from it by hand-written DDL.
 
 ## Acceptance criteria
 - Recipe 2 common acceptance.
@@ -30,3 +30,8 @@ Exists today: `SchemaComparer` / `SchemaComparison` (same dialect, strict equali
 
 ## Suggested commit message
 Compare a SQLite schema with a PostgreSQL schema through the neutral type model
+
+## Done notes
+- `CrossEngineComparer` / `CrossEngineComparison` / `CrossEngineItem` in `Squill.Core/Schema/CrossEngine/`; tests `CrossEngineComparerTests`. Own result shape (verdict per item) instead of `SchemaComparison`, which has no verdicts.
+- The Docker-gated SQLite vs PostgreSQL test is not written: Core.Tests has no Docker harness; do it with the migration script in P21-69.
+- Index and primary-key comparison: the unique index over exactly the primary-key columns is skipped on both sides.

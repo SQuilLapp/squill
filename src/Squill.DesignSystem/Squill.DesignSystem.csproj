@@ -6,4 +6,10 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- The token names validate the colour overrides of custom themes; the presets are theme files. -->
+    <EmbeddedResource Include="..\..\tokens\squill.tokens.json" LogicalName="squill.tokens.json" />
+    <EmbeddedResource Include="themes\*.json" LogicalName="themes/%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>

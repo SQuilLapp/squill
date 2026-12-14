@@ -56,10 +56,10 @@ public sealed class CsvResultExporter : IResultExporter
         }
     }
 
-    private static string? FormatCell(object? value, Squill.Core.ColumnInfo column) =>
+    internal static string? FormatCell(object? value, Squill.Core.ColumnInfo column) =>
         value is byte[] bytes ? "0x" + Convert.ToHexStringLower(bytes) : CellFormatter.Format(value, column);
 
-    private static void AppendField(StringBuilder line, string? text)
+    internal static void AppendField(StringBuilder line, string? text)
     {
         if (string.IsNullOrEmpty(text))
             return;

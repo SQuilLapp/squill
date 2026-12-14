@@ -1,6 +1,6 @@
 # P21-45 - Presentation: the data compare tab
 
-Status: todo
+Status: done
 Depends on: P21-43, P21-44
 
 ## Goal
@@ -17,7 +17,7 @@ Exists today: `SchemaCompareViewModel` (source/target pickers over sessions and 
 - Heads (P21-46, P21-47), cross-dialect data compare.
 
 ## Tasks
-- [ ] Tests on two SQLite files (identical, differences of each kind, no key refused, cancel, production confirmation on run); Docker-gated test on PostgreSQL (two databases).
+- [x] Tests on two SQLite files (identical, differences of each kind, no key refused, cancel, production confirmation on run); Docker-gated test on PostgreSQL (two databases).
 
 ## Acceptance criteria
 - Recipe 2 common acceptance.
@@ -30,3 +30,9 @@ Exists today: `SchemaCompareViewModel` (source/target pickers over sessions and 
 
 ## Suggested commit message
 Add the data compare tab view-model
+
+## Done notes
+- `DataCompareViewModel` (own pickers built on `CompareEndpoint`: the schema compare has no separate picker view-model, so nothing was shared or changed there), `DataCompareColumn`, `DataDifferenceItem`. Workspace: `DataCompares`, `OpenDataCompare(sessionId[, table])`, palette action `Compare data`. Key = primary key of the target, refused (`KeyProblem`) without one; script confirmation on a production target uses the `GridEdit` kind (data write, as the import does).
+- Ordering is plain `ORDER BY key`; a collation that is not ordinal surfaces as the `RowComparer` order error in `FailureText` (no `COLLATE` forcing yet).
+- Tests: `DataCompareViewModelTests` (two SQLite files), `DataCompareFlowScenario` run by SQLite (always) and PostgreSQL (Docker-gated, two databases). Not run: the PostgreSQL one (no Docker here).
+- Not built (heads, later cards): the explorer menu `Compare data with...` (the workspace entry point it will call exists); `RowTextFormats.Literal` was not deduplicated with the builder's literal formatting.

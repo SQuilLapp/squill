@@ -21,6 +21,9 @@ public static class SqlGrammarGenerator
             DatabaseDialect.PostgreSql => "postgresql",
             DatabaseDialect.MySql => "mysql",
             DatabaseDialect.SqlServer => "tsql",
+            DatabaseDialect.Oracle => "oracle",
+            DatabaseDialect.Informix => "informix",
+            DatabaseDialect.ClickHouse => "clickhouse",
             _ => "sqlite",
         };
 
@@ -29,6 +32,9 @@ public static class SqlGrammarGenerator
             DatabaseDialect.PostgreSql => PostgresKeywords.Words,
             DatabaseDialect.MySql => MySqlKeywords.Words,
             DatabaseDialect.SqlServer => TSqlKeywords.Words,
+            DatabaseDialect.Oracle => OracleKeywords.Words,
+            DatabaseDialect.Informix => InformixKeywords.Words,
+            DatabaseDialect.ClickHouse => ClickHouseKeywords.Words,
             _ => SqliteKeywords.Words,
         };
 
@@ -53,7 +59,7 @@ public static class SqlGrammarGenerator
             w.WriteString("scopeName", $"source.sql.{name}");
             w.WriteStartArray("patterns");
 
-            Match(w, "comment.line.double-dash.sql", dialect == DatabaseDialect.MySql ? "(--|#).*$" : "--.*$");
+            Match(w, "comment.line.double-dash.sql", dialect == DatabaseDialect.MySql ? "(--|#).*$" : dialect == DatabaseDialect.ClickHouse ? "(--|#(?=[\\s!]|$)).*$" : "--.*$");
             Range(w, "comment.block.sql", "/\\*", "\\*/");
 
             switch (dialect)
@@ -74,6 +80,24 @@ public static class SqlGrammarGenerator
                     Range(w, "variable.other.quoted.sql", "\"", "\"", "\"\"");
                     Range(w, "variable.other.quoted.sql", "\\[", "\\]", "\\]\\]");
                     break;
+                case DatabaseDialect.Oracle:
+                    Range(w, "string.quoted.other.sql", "[Nn]?[Qq]'\\[", "\\]'");
+                    Range(w, "string.quoted.other.sql", "[Nn]?[Qq]'\\(", "\\)'");
+                    Range(w, "string.quoted.other.sql", "[Nn]?[Qq]'\\{", "\\}'");
+                    Range(w, "string.quoted.other.sql", "[Nn]?[Qq]'<", ">'");
+                    Range(w, "string.quoted.single.sql", "[Nn]?'", "'", "''");
+                    Range(w, "variable.other.quoted.sql", "\"", "\"", "\"\"");
+                    break;
+                case DatabaseDialect.Informix:
+                    Range(w, "comment.block.sql", "\\{", "\\}");
+                    Range(w, "string.quoted.single.sql", "'", "'", "''");
+                    Range(w, "variable.other.quoted.sql", "\"", "\"", "\"\"");
+                    break;
+                case DatabaseDialect.ClickHouse:
+                    Range(w, "string.quoted.single.sql", "'", "'", "\\\\.|''");
+                    Range(w, "variable.other.quoted.sql", "\"", "\"", "\\\\.|\"\"");
+                    Range(w, "variable.other.quoted.sql", "`", "`", "\\\\.|``");
+                    break;
                 default:
                     Range(w, "string.quoted.single.sql", "'", "'", "''");
                     Range(w, "variable.other.quoted.sql", "\"", "\"", "\"\"");
@@ -87,13 +111,16 @@ public static class SqlGrammarGenerator
                 DatabaseDialect.PostgreSql => "\\$\\d+",
                 DatabaseDialect.MySql => "\\?|@@?[A-Za-z_][A-Za-z0-9_$]*",
                 DatabaseDialect.SqlServer => "@[A-Za-z_][A-Za-z0-9_$#]*",
+                DatabaseDialect.Oracle => ":[A-Za-z0-9_][A-Za-z0-9_$#]*",
+                DatabaseDialect.Informix => "\\?|:[A-Za-z_][A-Za-z0-9_]*",
+                DatabaseDialect.ClickHouse => "\\{\\s*[A-Za-z_][A-Za-z0-9_]*\\s*:[^}\\r\\n]*\\}|@[A-Za-z_][A-Za-z0-9_]*",
                 _ => "\\?\\d*|[:@$][A-Za-z_][A-Za-z0-9_]*",
             };
             Match(w, "variable.parameter.sql", parameter);
             Match(w, "constant.numeric.sql", "\\b\\d+(\\.\\d*)?([eE][+-]?\\d+)?\\b|\\.\\d+([eE][+-]?\\d+)?\\b");
             Match(w, "support.function.sql", $"(?i)\\b({string.Join('|', functions)})\\b(?=\\s*\\()");
             Match(w, "keyword.control.sql", $"(?i)\\b({string.Join('|', keywords)})\\b");
-            Match(w, "keyword.operator.sql", "<=|>=|<>|!=|\\|\\||[-+*/%=<>]" + (dialect == DatabaseDialect.PostgreSql ? "|::" : string.Empty));
+            Match(w, "keyword.operator.sql", "<=|>=|<>|!=|\\|\\||[-+*/%=<>]" + (dialect is DatabaseDialect.PostgreSql or DatabaseDialect.ClickHouse ? "|::" : string.Empty));
 
             w.WriteEndArray();
             w.WriteEndObject();

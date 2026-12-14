@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using System.Globalization;
 using CommunityToolkit.Mvvm.Input;
 using Squill.Core;
 using Squill.Presentation.Localization;
@@ -25,6 +26,20 @@ public sealed partial class ValueItem(object? value, string text, int count) : O
     public partial bool IsChecked { get; set; }
 }
 
+/// <summary>One label / value line of the statistics section.</summary>
+/// <param name="Label">The localized name of the statistic.</param>
+/// <param name="Value">The formatted value.</param>
+public sealed record StatisticRow(string Label, string Value);
+
+/// <summary>The aggregates the database computed over the whole source table for one column.</summary>
+/// <param name="Rows">The number of rows of the table.</param>
+/// <param name="NonNull">How many rows hold a value.</param>
+/// <param name="Distinct">The number of distinct values.</param>
+/// <param name="Min">The smallest value, or <see langword="null"/>.</param>
+/// <param name="Max">The largest value, or <see langword="null"/>.</param>
+/// <param name="Avg">The average of a numeric column, else <see langword="null"/>.</param>
+public sealed record ServerStatistics(long Rows, long NonNull, long Distinct, object? Min, object? Max, object? Avg);
+
 /// <summary>The column menu of the grid header: sort, filter by value, clear, copy name. Dispose it when the menu closes.</summary>
 public sealed partial class ColumnMenuViewModel : ViewModelBase, IDisposable
 {
@@ -35,10 +50,17 @@ public sealed partial class ColumnMenuViewModel : ViewModelBase, IDisposable
     private List<ValueItem> _all = [];
     private IReadOnlyList<ValueItem> _values = [];
     private string _valueSearch = "";
+    private readonly IGridDataSource _grid;
+    private readonly IUiDispatcher _dispatcher;
+    private Task<ColumnStatistics?>? _statisticsTask;
+    private readonly Func<CancellationToken, Task<ServerStatistics?>>? _server;
 
-    internal ColumnMenuViewModel(ResultViewState state, IGridDataSource grid, int column, IUiDispatcher dispatcher)
+    internal ColumnMenuViewModel(ResultViewState state, IGridDataSource grid, int column, IUiDispatcher dispatcher, Func<CancellationToken, Task<ServerStatistics?>>? server = null)
     {
+        _server = server;
         _state = state;
+        _grid = grid;
+        _dispatcher = dispatcher;
         Column = column;
         _info = grid.Columns[column];
         IsLoadingValues = true;
@@ -70,6 +92,38 @@ public sealed partial class ColumnMenuViewModel : ViewModelBase, IDisposable
 
     /// <summary>Gets the hint under a truncated list, or <see langword="null"/>.</summary>
     public string? ValuesHint => ValuesTruncated ? UiText.Format("results.columnMenu.valuesTruncated", ValueCap) : null;
+
+    /// <summary>Gets the statistics of the column, or <see langword="null"/> until <see cref="LoadStatisticsAsync"/> has completed.</summary>
+    [ObservableProperty]
+    public partial ColumnStatistics? Statistics { get; private set; }
+
+    /// <summary>Gets the header of the statistics section; it says the numbers cover the loaded rows only.</summary>
+    public string StatisticsHeader => UiText.Format("results.columnMenu.statisticsHeader", _grid.RowCount);
+
+    /// <summary>Computes <see cref="Statistics"/> off the UI thread the first time it is called (when the user opens the Statistics section).</summary>
+    /// <returns>A task that completes with the statistics, or <see langword="null"/> when the menu was disposed meanwhile.</returns>
+    public Task<ColumnStatistics?> LoadStatisticsAsync() => _statisticsTask ??= ComputeStatisticsAsync();
+
+    /// <summary>Gets the lines of the statistics section (empty until <see cref="Statistics"/> is computed).</summary>
+    public IReadOnlyList<StatisticRow> StatisticsRows => Statistics is { } s ? BuildRows(s) : [];
+
+    /// <summary>Gets the 20 histogram bucket counts of the column, empty for a text column or before <see cref="Statistics"/> is computed.</summary>
+    public IReadOnlyList<int> HistogramCounts => Statistics is { } s ? [.. s.Histogram.Select(b => b.Count)] : [];
+
+    /// <summary>Gets whether the source table of the column is known, so that <see cref="ComputeOnServerCommand"/> can run.</summary>
+    public bool CanComputeOnServer => _server is not null;
+
+    /// <summary>Gets the lines computed by the database over the whole table (empty until <see cref="ComputeOnServerCommand"/> has run).</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<StatisticRow> ServerRows { get; private set; } = [];
+
+    /// <summary>Gets the error of the last server computation, or <see langword="null"/>.</summary>
+    [ObservableProperty]
+    public partial string? ServerError { get; private set; }
+
+    /// <summary>Gets whether a server computation is running.</summary>
+    [ObservableProperty]
+    public partial bool IsComputingOnServer { get; private set; }
 
     /// <summary>Gets a task that completes when the value list is ready.</summary>
     public Task ValuesLoaded { get; }
@@ -110,6 +164,34 @@ public sealed partial class ColumnMenuViewModel : ViewModelBase, IDisposable
         _cts.Dispose();
     }
 
+    // One read-only aggregate query on the source table, through the session of the result.
+    [RelayCommand]
+    private async Task ComputeOnServerAsync()
+    {
+        if (_server is null || IsComputingOnServer)
+            return;
+        IsComputingOnServer = true;
+        ServerError = null;
+        try
+        {
+            var r = await _server(_cts.Token);
+            if (_cts.IsCancellationRequested)
+                return;
+            ServerRows = r is null ? [] : BuildServerRows(r);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            ServerError = ex.Message;
+        }
+        finally
+        {
+            IsComputingOnServer = false;
+        }
+    }
+
     [RelayCommand]
     private void SortAscending() => _state.SetSort(new GridSort(Column, false));
 
@@ -146,6 +228,70 @@ public sealed partial class ColumnMenuViewModel : ViewModelBase, IDisposable
 
     private List<ValueItem> Narrow(List<ValueItem> all) =>
         _valueSearch.Length == 0 ? all : [.. all.Where(v => v.Text.Contains(_valueSearch, StringComparison.OrdinalIgnoreCase))];
+
+    private string Fmt(object? value) => value is null ? "NULL" : CellFormatter.Format(value, _info) ?? "NULL";
+
+    private static string Num(double value) => value.ToString("G6", CultureInfo.CurrentCulture);
+
+    private List<StatisticRow> BuildRows(ColumnStatistics s)
+    {
+        List<StatisticRow> rows =
+        [
+            new(UiText.Get("results.stats.rows"), s.Rows.ToString("N0", CultureInfo.CurrentCulture)),
+            new(UiText.Get("results.stats.nulls"), $"{s.Nulls.ToString("N0", CultureInfo.CurrentCulture)} ({s.NullPercent.ToString("0.#", CultureInfo.CurrentCulture)} %)"),
+            new(UiText.Get("results.stats.distinct"), s.Distinct.ToString("N0", CultureInfo.CurrentCulture)),
+        ];
+        if (s.Min is not null)
+            rows.Add(new(UiText.Get("results.stats.min"), Fmt(s.Min)));
+        if (s.Max is not null)
+            rows.Add(new(UiText.Get("results.stats.max"), Fmt(s.Max)));
+        if (s.Mean is { } mean)
+            rows.Add(new(UiText.Get("results.stats.mean"), Num(mean)));
+        if (s.Median is { } median)
+            rows.Add(new(UiText.Get("results.stats.median"), Num(median)));
+        if (s.StdDev is { } sd)
+            rows.Add(new(UiText.Get("results.stats.stdDev"), Num(sd)));
+        if (s.MinLength is { } lo && s.MaxLength is { } hi && s.AvgLength is { } avg)
+            rows.Add(new(UiText.Get("results.stats.length"), $"{lo} / {Num(avg)} / {hi}"));
+        return rows;
+    }
+
+    private List<StatisticRow> BuildServerRows(ServerStatistics r)
+    {
+        List<StatisticRow> rows =
+        [
+            new(UiText.Get("results.stats.rows"), r.Rows.ToString("N0", CultureInfo.CurrentCulture)),
+            new(UiText.Get("results.stats.nulls"), (r.Rows - r.NonNull).ToString("N0", CultureInfo.CurrentCulture)),
+            new(UiText.Get("results.stats.distinct"), r.Distinct.ToString("N0", CultureInfo.CurrentCulture)),
+            new(UiText.Get("results.stats.min"), Fmt(r.Min)),
+            new(UiText.Get("results.stats.max"), Fmt(r.Max)),
+        ];
+        if (r.Avg is not null)
+            rows.Add(new(UiText.Get("results.stats.mean"), Fmt(r.Avg)));
+        return rows;
+    }
+
+    private async Task<ColumnStatistics?> ComputeStatisticsAsync()
+    {
+        var ct = _cts.Token;
+        try
+        {
+            var stats = await Task.Run(() => ColumnStatistics.Compute(_grid, Column, ct), ct).ConfigureAwait(false);
+            _dispatcher.Post(() =>
+            {
+                if (ct.IsCancellationRequested)
+                    return;
+                Statistics = stats;
+                OnPropertyChanged(nameof(StatisticsRows));
+                OnPropertyChanged(nameof(HistogramCounts));
+            });
+            return stats;
+        }
+        catch (OperationCanceledException)
+        {
+            return null;
+        }
+    }
 
     private async Task LoadAsync(IGridDataSource grid, IUiDispatcher dispatcher)
     {

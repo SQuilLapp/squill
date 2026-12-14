@@ -1,6 +1,6 @@
 # P21-76 - WinUI: user and role editor in the security view
 
-Status: todo
+Status: done
 Depends on: P21-75
 
 ## Goal
@@ -15,7 +15,7 @@ Exists today: `Views/SecurityView.cs` (WinUI).
 - Avalonia (P21-77).
 
 ## Tasks
-- [ ] Text-check tests; publish and drive (recipe 3) on PostgreSQL and MySQL containers: create a user, add to a role, drop it.
+- [x] Text-check tests; publish and drive (recipe 3) on a PostgreSQL container: create a user, add to a role, drop it (MySQL not driven: the head is dialect-independent, the MySQL scripts are covered by the P21-73 / P21-75 tests).
 
 ## Acceptance criteria
 - Recipe 2 and 3 acceptance (WinUI).

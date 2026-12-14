@@ -1,6 +1,7 @@
 using Squill.Core;
 using Squill.Data;
 using Squill.Presentation.Sessions;
+using Squill.Sql.Transactions;
 using Xunit;
 
 namespace Squill.Presentation.Tests.Sessions;
@@ -129,5 +130,23 @@ public sealed class SqlRunnerTests
         var c = new FakeConnection { Fail = new OperationCanceledException() };
         await Assert.ThrowsAsync<OperationCanceledException>(async () =>
             await SqlRunner.RollbackAsync(c, DatabaseDialect.Sqlite, CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task BeginScopeAsync_refuses_a_read_only_engine_without_sending_anything(bool openTransaction)
+    {
+        var c = new FakeConnection();
+        var tx = new SessionTransaction(c, DatabaseDialect.ClickHouse, TimeProvider.System);
+        if (openTransaction)
+            tx.ObserveSuccess("BEGIN", StatementClassifier.Classify("BEGIN", DatabaseDialect.ClickHouse), -1, "x");
+        c.Executed.Clear();
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await SqlRunner.BeginScopeAsync(c, DatabaseDialect.ClickHouse, tx, "t", CancellationToken.None));
+
+        Assert.Equal(ReadOnlyEngine.Reason(DatabaseDialect.ClickHouse), ex.Message);
+        Assert.Empty(c.Executed);
     }
 }

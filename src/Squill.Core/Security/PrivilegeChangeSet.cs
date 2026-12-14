@@ -58,9 +58,10 @@ public sealed class PrivilegeChangeSet(string role)
     /// <summary>Toggles a whole row: reverses every direct privilege when all are effectively held, otherwise grants the missing ones. Inherited cells are skipped.</summary>
     /// <param name="key">The object.</param>
     /// <param name="current">The states on the server, ignoring pending changes.</param>
-    public void ToggleRow(PrivilegeObjectKey key, IReadOnlyDictionary<PrivilegeKind, PrivilegeState> current)
+    /// <param name="kinds">The privileges the row offers; <see langword="null"/> means all of them.</param>
+    public void ToggleRow(PrivilegeObjectKey key, IReadOnlyDictionary<PrivilegeKind, PrivilegeState> current, IEnumerable<PrivilegeKind>? kinds = null)
     {
-        var cells = Enum.GetValues<PrivilegeKind>()
+        var cells = (kinds ?? Enum.GetValues<PrivilegeKind>())
             .Select(k => (Kind: k, State: current.TryGetValue(k, out var s) ? s : PrivilegeState.None))
             .Where(c => c.State.Kind != PrivilegeStateKind.Inherited)
             .Select(c => (c.Kind, c.State, On: IsOn(key, c.Kind, c.State)))

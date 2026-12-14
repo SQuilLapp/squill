@@ -20,6 +20,7 @@ using Squill.Presentation.Home;
 using Squill.Presentation.Import;
 using Squill.Presentation.Plans;
 using Squill.Presentation.Query;
+using Squill.Presentation.Refactoring;
 using Squill.Presentation.Safety;
 using Squill.Presentation.Security;
 using Squill.Presentation.Palette;
@@ -118,7 +119,7 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
                 foreach (var added in e.NewItems.OfType<ConnectionSession>().Where(x => x.Parent is null))
                     _ = Home.TouchAsync(added.Profile.Id, CancellationToken.None);
         };
-        foreach (var collection in new INotifyCollectionChanged[] { manager.Sessions, Tabs, Terminals, Designers, Diagrams, Plans, Compares, Monitors, SecurityTabs })
+        foreach (var collection in new INotifyCollectionChanged[] { manager.Sessions, Tabs, Terminals, Designers, Diagrams, Plans, Compares, DataCompares, Monitors, SecurityTabs, GitDiffs })
             collection.CollectionChanged += (_, _) => UpdateHomeVisibility();
         foreach (var collection in new INotifyCollectionChanged[] { manager.Sessions, Tabs })
             collection.CollectionChanged += (_, _) => Home.RefreshLive();
@@ -131,6 +132,14 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
             ActiveSession = r.Session;
             _ = ImportOnAsync(r.Session, r.Table);
         };
+        Explorer.TestDataRequested += (_, r) =>
+        {
+            ActiveSession = r.Session;
+            _ = TestDataOnAsync(r.Session, r.Table);
+        };
+        Explorer.DumpRequested += (_, r) => _ = DumpOnAsync(r.Session, r.Scope);
+        Explorer.RestoreRequested += (_, s) => _ = RestoreOnAsync(s);
+        Explorer.RenameRequested += (_, r) => _ = RenameOnAsync(r.Session, r.Target);
         Explorer.OpenTableRequested += (_, r) => _ = OpenTableOnAsync(r.Session, r.Table);
         Explorer.DesignTableRequested += (_, r) => DesignTableOn(r.Session, r.Table);
         Explorer.DropTableRequested += (_, r) =>
@@ -168,11 +177,13 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
     public async Task InitializeHomeAsync(CancellationToken ct)
     {
         await Home.InitializeAsync(ct);
+        IsPropertiesPanelClosed = (await _settings.LoadAsync(ct)).PropertiesPanelClosed;
+        await LoadRecentFilesAsync(ct);
         IsHomeVisible = Home.ShowAtStartup && HasNothingOpen();
     }
 
     private bool HasNothingOpen() =>
-        Sessions.Count == 0 && Tabs.Count == 0 && Terminals.Count == 0 && Designers.Count == 0 && Diagrams.Count == 0 && Plans.Count == 0 && Compares.Count == 0 && Monitors.Count == 0 && SecurityTabs.Count == 0;
+        Sessions.Count == 0 && Tabs.Count == 0 && Terminals.Count == 0 && Designers.Count == 0 && Diagrams.Count == 0 && Plans.Count == 0 && Compares.Count == 0 && DataCompares.Count == 0 && Monitors.Count == 0 && SecurityTabs.Count == 0 && GitDiffs.Count == 0;
 
     private void UpdateHomeVisibility() => IsHomeVisible = HasNothingOpen();
 
@@ -190,6 +201,7 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
     public void Dispose()
     {
         _elapsedTimer.Dispose();
+        _historyTimer?.Dispose();
         foreach (var monitor in Monitors)
             monitor.Dispose();
         Palette.Dispose();
@@ -200,6 +212,12 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
     /// <returns><see langword="false"/> when the user went back or a commit or rollback failed, <see langword="true"/> when the application may exit.</returns>
     public async ValueTask<bool> PrepareExitAsync(CancellationToken ct)
     {
+        foreach (var tab in Tabs.Where(t => t.FilePath is not null).ToList())
+        {
+            if (!await ResolveUnsavedFileAsync(tab))
+                return false;
+        }
+
         foreach (var session in AllSessions().ToList())
         {
             if (!await TransactionPrompt.ResolveAsync(session, _dialogs, _history, "tx.ask.exit", ct))
@@ -229,6 +247,23 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
     /// <summary>Gets the open query tabs of all sessions.</summary>
     public ObservableCollection<QueryTabViewModel> Tabs { get; } = [];
 
+    /// <summary>Gets or sets the snippet store a rename also edits; <see langword="null"/> leaves the snippets alone.</summary>
+    public ISnippetStore? SnippetStore { get; set; }
+
+    /// <summary>Opens the rename dialog for a table or a column; the tabs of that session and the snippets are offered as scopes.</summary>
+    /// <param name="session">The session the object lives in.</param>
+    /// <param name="target">The table or column to rename.</param>
+    /// <returns>A task that completes when the dialog is closed.</returns>
+    public async Task RenameOnAsync(ConnectionSession session, Squill.Sql.Refactoring.RenameTarget target)
+    {
+        List<IRenameSource> sources = [new OpenTabsRenameSource([.. Tabs.Where(t => t.Session == session)])];
+        if (SnippetStore is { } store)
+            sources.Add(new SnippetsRenameSource(store));
+        if ((await _settings.LoadAsync(CancellationToken.None)).ScriptFolders is { Count: > 0 } folders)
+            sources.Add(new ScriptFilesRenameSource(folders, [.. Tabs]));
+        await _dialogs.ShowRenameAsync(new RenameRefactoringViewModel(session, target, sources, _dialogs));
+    }
+
     /// <summary>Gets the open terminal tabs.</summary>
     public ObservableCollection<TerminalTabViewModel> Terminals { get; } = [];
 
@@ -243,6 +278,9 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
 
     /// <summary>Gets the open schema compare tabs, at most one.</summary>
     public ObservableCollection<SchemaCompareViewModel> Compares { get; } = [];
+
+    /// <summary>Gets the open data compare tabs, at most one.</summary>
+    public ObservableCollection<DataCompareViewModel> DataCompares { get; } = [];
 
     /// <summary>Gets or sets the session shown in the explorer and used by new tabs.</summary>
     [ObservableProperty]
@@ -415,9 +453,75 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
         }
     }
 
+    private async Task TestDataOnAsync(ConnectionSession session, TableInfo table)
+    {
+        using var testData = new Squill.Presentation.TestData.TestDataViewModel(session, table, _dialogs, _dispatcher);
+        _ = testData.RefreshPreviewAsync();
+        await _dialogs.ShowTestDataAsync(testData);
+    }
+
+    private async Task DumpOnAsync(ConnectionSession session, Squill.Presentation.Dump.DumpScope scope)
+    {
+        using var dump = new Squill.Presentation.Dump.DumpDialogViewModel(session, scope, _dialogs, _manager.ResolvePasswordAsync, dispatcher: _dispatcher);
+        _ = dump.LoadAsync(CancellationToken.None);
+        await _dialogs.ShowDumpAsync(dump);
+    }
+
+    private async Task RestoreOnAsync(ConnectionSession session)
+    {
+        ActiveSession = session;
+        using var restore = new Squill.Presentation.Restore.RestoreDialogViewModel(
+            session, _dialogs, _manager.ResolvePasswordAsync, (path, ct) => Squill.Presentation.Restore.SqlFileRestore.OpenAsync(this, path, ct), dispatcher: _dispatcher);
+        await _dialogs.ShowRestoreAsync(restore);
+    }
+
     /// <summary>Gets or sets the schema compare tab shown.</summary>
     [ObservableProperty]
     public partial SchemaCompareViewModel? ActiveCompare { get; set; }
+
+    /// <summary>Gets or sets the data compare tab shown.</summary>
+    [ObservableProperty]
+    public partial DataCompareViewModel? ActiveDataCompare { get; set; }
+
+    /// <summary>Opens the data compare tab, or shows it when it is already open.</summary>
+    /// <param name="sessionId">The profile id of the connection to compare from; <see langword="null"/> uses the active session.</param>
+    [RelayCommand(CanExecute = nameof(CanOpenSchemaCompare))]
+    public void OpenDataCompare(Guid? sessionId) => OpenDataCompare(sessionId, null);
+
+    /// <summary>Opens the data compare tab on a table, or shows it when it is already open.</summary>
+    /// <param name="sessionId">The profile id of the connection to compare from; <see langword="null"/> uses the active session.</param>
+    /// <param name="table">The table to select on both sides, or <see langword="null"/>.</param>
+    public void OpenDataCompare(Guid? sessionId, string? table)
+    {
+        var from = sessionId is { } id ? AllSessions().FirstOrDefault(s => s.Profile.Id == id) : ActiveSession;
+        var tab = DataCompares.FirstOrDefault();
+        if (tab is null)
+        {
+            tab = new DataCompareViewModel(() => AllSessions(), _dialogs);
+            tab.CloseRequested += RemoveDataCompare;
+            DataCompares.Add(tab);
+        }
+        else
+        {
+            tab.RefreshEndpoints();
+        }
+
+        if (from is not null)
+            tab.SelectSource(from, table);
+        ActiveDataCompare = tab;
+    }
+
+    private void RemoveDataCompare(DataCompareViewModel compare)
+    {
+        var index = DataCompares.IndexOf(compare);
+        if (index < 0)
+            return;
+        DataCompares.RemoveAt(index);
+        compare.CloseRequested -= RemoveDataCompare;
+        compare.Dispose();
+        if (ActiveDataCompare == compare)
+            ActiveDataCompare = DataCompares.Count == 0 ? null : DataCompares[Math.Min(index, DataCompares.Count - 1)];
+    }
 
     private IReadOnlyList<CompareEndpoint> CompareEndpoints() => CompareEndpoint.List(AllSessions());
 
@@ -426,11 +530,12 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
     /// <summary>Gets why the schema comparison cannot be opened (the tooltip of the disabled menu item and palette action), empty when it can.</summary>
     public string SchemaCompareDisabledReason =>
         CanOpenSchemaCompare() ? ""
-        : UiText.Get(AllSessions().Any() && AllSessions().All(s => s.Profile.Dialect == DatabaseDialect.Oracle) ? "compare.disabled.oracle" : "compare.disabled.sessions");
+        : UiText.Get(!AllSessions().Any() ? "compare.disabled.sessions" : AllSessions().All(s => s.Profile.Dialect == DatabaseDialect.Oracle) ? "compare.disabled.oracle" : AllSessions().All(s => s.Profile.Dialect == DatabaseDialect.Informix) ? "compare.disabled.informix" : AllSessions().All(s => s.Profile.Dialect == DatabaseDialect.ClickHouse) ? "compare.disabled.clickhouse" : "compare.disabled.sessions");
 
     private void RaiseSchemaCompareAvailability()
     {
         OpenSchemaCompareCommand.NotifyCanExecuteChanged();
+        OpenDataCompareCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(SchemaCompareDisabledReason));
     }
 
@@ -509,6 +614,9 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
             ActivePlan = Plans.Count == 0 ? null : Plans[Math.Min(index, Plans.Count - 1)];
     }
 
+    /// <summary>Gets the session of the tab on screen, else <see cref="ActiveSession"/>; the status bar shows this one so that the connection name matches <see cref="ActiveEnvironment"/>.</summary>
+    public ConnectionSession? ShownSession => _shownSession ?? ActiveSession;
+
     /// <summary>Gets the environment of the tab on screen, else of <see cref="ActiveSession"/>, or <see cref="ConnectionEnvironment.None"/> when not connected.</summary>
     public ConnectionEnvironment ActiveEnvironment => _shownCompare is { Environment: not ConnectionEnvironment.None } compare ? compare.Environment : (_shownSession ?? ActiveSession)?.Profile.Environment ?? ConnectionEnvironment.None;
 
@@ -526,6 +634,7 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
             DiagramTabViewModel g => g.Session,
             PlanTabViewModel p => p.Source.Session,
             SchemaCompareViewModel c => c.Session,
+            DataCompareViewModel dc => dc.Session,
             SessionsMonitorViewModel m => m.Session,
             SecurityViewModel s => s.Session,
             _ => null,
@@ -540,6 +649,7 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
             ActiveSession = session; // raises ActiveEnvironment
         else
             OnPropertyChanged(nameof(ActiveEnvironment));
+        OnPropertyChanged(nameof(ShownSession));
     }
 
     partial void OnActiveSessionChanged(ConnectionSession? value)
@@ -551,9 +661,15 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
         if (value is null)
             _shownSession = null; // not connected: no tab can be on screen
         OnPropertyChanged(nameof(ActiveEnvironment));
+        OnPropertyChanged(nameof(ShownSession));
     }
 
-    partial void OnActiveTabChanged(QueryTabViewModel? value) => ShowTabIfAny(value);
+    partial void OnActiveTabChanged(QueryTabViewModel? value)
+    {
+        ShowTabIfAny(value);
+        if (value?.FilePath is not null)
+            _ = value.CheckDiskAsync(CancellationToken.None);
+    }
 
     partial void OnActiveDesignerChanged(TableDesignerViewModel? value) => ShowTabIfAny(value);
 
@@ -563,9 +679,13 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
 
     partial void OnActiveCompareChanged(SchemaCompareViewModel? value) => ShowTabIfAny(value);
 
+    partial void OnActiveDataCompareChanged(DataCompareViewModel? value) => ShowTabIfAny(value);
+
     partial void OnActiveMonitorChanged(SessionsMonitorViewModel? value) => ShowTabIfAny(value);
 
     partial void OnActiveSecurityChanged(SecurityViewModel? value) => ShowTabIfAny(value);
+
+    partial void OnActiveGitDiffChanged(Squill.Presentation.Panels.GitDiffViewModel? value) => ShowTabIfAny(value);
 
     private void ShowTabIfAny(object? tab)
     {
@@ -608,6 +728,12 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
     {
         if (ActiveSession?.Root is not { } session)
             return;
+        foreach (var tab in Tabs.Where(t => t.Session.Root == session && t.FilePath is not null).ToList())
+        {
+            if (!await ResolveUnsavedFileAsync(tab))
+                return;
+        }
+
         foreach (var opened in session.OpenedDatabases.Prepend(session).ToList())
         {
             if (!await TransactionPrompt.ResolveAsync(opened, _dialogs, _history, "tx.ask.disconnect", CancellationToken.None))
@@ -619,6 +745,7 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
             Tabs.Remove(tab);
             tab.CancelPendingDiagnostics();
             tab.StopAutoRefresh();
+            tab.ReleaseFile();
             RemovePlansOf(tab);
         }
         foreach (var designer in Designers.Where(d => d.Session.Root == session).ToList())
@@ -627,6 +754,8 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
             RemoveDiagram(diagram);
         foreach (var compare in Compares.Where(c => c.UsesServer(session)).ToList())
             RemoveCompare(compare);
+        foreach (var compare in DataCompares.Where(c => c.UsesServer(session)).ToList())
+            RemoveDataCompare(compare);
         foreach (var monitor in Monitors.Where(m => m.Session?.Root == session).ToList())
             RemoveMonitor(monitor);
         foreach (var security in SecurityTabs.Where(s => s.Session?.Root == session).ToList())
@@ -638,6 +767,7 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
             _shownSession = null;
         ActiveSession = Sessions.LastOrDefault();
         OnPropertyChanged(nameof(ActiveEnvironment));
+        OnPropertyChanged(nameof(ShownSession));
         ActiveTab = Tabs.LastOrDefault(t => t.Session == ActiveSession);
     }
 
@@ -653,7 +783,7 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
     {
         if (tab is null || !Tabs.Contains(tab))
             return;
-        if (tab.IsModified && !await _dialogs.ConfirmAsync(UiText.Get("workspace.closeTab"), UiText.Format("workspace.closeTabConfirm", tab.Title)))
+        if (tab.FilePath is not null ? !await ResolveUnsavedFileAsync(tab) : tab.IsModified && !await _dialogs.ConfirmAsync(UiText.Get("workspace.closeTab"), UiText.Format("workspace.closeTabConfirm", tab.Title)))
             return;
         if (tab.HasPendingChanges && !await _dialogs.ConfirmAsync(UiText.Get("workspace.closeTab"), UiText.Get("workspace.discardGridChanges")))
             return;
@@ -664,6 +794,8 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
         Tabs.RemoveAt(index);
         tab.CancelPendingDiagnostics();
         tab.StopAutoRefresh();
+        tab.ReleaseFile();
+        tab.Assistant?.Clear();
         RemovePlansOf(tab);
         if (ActiveTab == tab)
             ActiveTab = Tabs.Count == 0 ? null : Tabs[Math.Min(index, Tabs.Count - 1)];
@@ -674,6 +806,13 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
     {
         if (table is not null && ActiveSession is { } session)
             await OpenTableOnAsync(session, table);
+    }
+
+    private async Task FollowOnAsync(ConnectionSession session, FollowRequest request)
+    {
+        var tab = AddTab(session, request.Sql);
+        tab.PresetValues = request.Values.ToDictionary(v => v.Name);
+        await tab.RunCommand.ExecuteAsync(null);
     }
 
     private async Task OpenTableOnAsync(ConnectionSession session, TableInfo table)
@@ -713,8 +852,15 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
 
     private void AddDesigner(ConnectionSession session, TableInfo? table)
     {
+        if (!DdlGenerators.CanDesign(session.Profile.Dialect))
+        {
+            _ = _dialogs.ShowErrorAsync(UiText.Get("designer.title.new"), ReadOnlyEngine.Reason(session.Profile.Dialect) ?? UiText.Get("designer.notAvailableInformix")).AsTask();
+            return;
+        }
+
         var designer = new TableDesignerViewModel(session, table, _dialogs, _dispatcher);
         designer.ScriptRequested += script => AddTab(session, script);
+        designer.RenameRequested += target => _ = RenameOnAsync(session, target);
         Designers.Add(designer);
         ActiveDesigner = designer;
     }
@@ -811,6 +957,12 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
     {
         if (ActiveSession is not { } session)
             return;
+        if (ReadOnlyEngine.Reason(session.Profile.Dialect) is { } readOnly)
+        {
+            await _dialogs.ShowErrorAsync(UiText.Get("workspace.dropTables"), readOnly);
+            return;
+        }
+
         var tables = selected.Where(t => t.Kind == TableKind.Table).ToList();
         if (tables.Count == 0)
             return;
@@ -887,21 +1039,26 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
             }
         }
 
+        string? refreshFailure = null;
         if (ran)
         {
             try
             {
                 await session.RefreshSchemaAsync(CancellationToken.None);
-                Explorer.Reload(session);
             }
             catch (Exception ex)
             {
-                failure ??= ex.Message;
+                // The drops are done: show what is known instead of reporting them as failed.
+                session.RemoveTables(dropped);
+                refreshFailure = ex.Message;
             }
+            Explorer.Reload(session);
         }
 
         if (failure is not null)
             await _dialogs.ShowErrorAsync(UiText.Get("workspace.dropFailed"), failure);
+        else if (refreshFailure is not null)
+            await _dialogs.ShowErrorAsync(UiText.Get("workspace.refreshFailed"), refreshFailure);
         foreach (var designer in Designers.Where(d => d.Session == session && d.Original is { } o && dropped.Any(t => Matches(o, t))).ToList())
             RemoveDesigner(designer);
     }
@@ -978,6 +1135,9 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
         AddTab(session, text, caretAtEnd: true);
     }
 
+    /// <summary>Gets or sets the factory that gives each new query tab its AI assistant; <see langword="null"/> when the head offers none.</summary>
+    public Func<QueryTabViewModel, Assistant.AssistantViewModel>? AssistantFactory { get; set; }
+
     private QueryTabViewModel AddTab(ConnectionSession session, string text, bool caretAtEnd = false)
     {
         var editor = _editorFactory();
@@ -991,8 +1151,22 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
                 ? UiText.Format("tab.query", _tabCounters[session])
                 : UiText.Format("tab.queryOn", _tabCounters[session], session.Profile.Name, session.Profile.Database),
         };
+        tab.BookmarkStore = BookmarkStore;
+        tab.Assistant = AssistantFactory?.Invoke(tab);
+        tab.LocalHistoryStore = LocalHistoryStore;
+        tab.BookmarksRequested += () => ShowBookmarksCommand.Execute(null);
+        tab.FileSaved += OnFileSaved;
         tab.ScriptRequested += script => AddTab(session, script);
+        tab.FollowRequested += request => _ = FollowOnAsync(session, request);
         tab.PlanReady += OpenPlan;
+        tab.RenameRequested += target => _ = RenameOnAsync(session, target);
+        tab.TableDefinitionRequested += (table, inDesigner) =>
+        {
+            if (inDesigner)
+                DesignTableOn(session, table);
+            else
+                Explorer.RevealTable(session, table);
+        };
         Tabs.Add(tab);
         ActiveTab = tab;
         return tab;

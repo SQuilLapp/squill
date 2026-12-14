@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Squill.App.WinUI.Services;
 using Squill.Core;
 using Squill.Platform.Profiles;
 using Squill.Presentation.Connections;
@@ -52,10 +53,16 @@ public sealed partial class ConnectionEditorWindow : Window
             UiText.Get("connections.tlsDefault"), UiText.Get("connections.tlsDisable"),
             UiText.Get("connections.tlsRequire"), UiText.Get("connections.tlsVerifyFull"),
         };
+        ProxyKindBox.ItemsSource = new[] { UiText.Get("connections.proxyNone"), UiText.Get("connections.proxySocks5"), UiText.Get("connections.proxyHttp") };
+        PasswordSourceBox.ItemsSource = new[]
+        {
+            UiText.Get("connections.passwordSourceStored"), UiText.Get("connections.passwordSourceAsk"), UiText.Get("connections.passwordSourceCommand"),
+        };
         BuildTiles();
         PlaceModal(owner);
 
-        Root.KeyboardAccelerators.Add(TestAccelerator());
+        TestChip.Content = KeymapInput.Display("connections.test");
+        new AcceleratorSet(Root).Add("connections.test", args => TestRequested(args));
         Root.ActualThemeChanged += (_, _) => Refresh();
         _list.PropertyChanged += OnListChanged;
         Closed += OnClosed;
@@ -77,6 +84,7 @@ public sealed partial class ConnectionEditorWindow : Window
         editor.Saved += OnSaved;
         TestButton.Command = editor.TestCommand;
         SaveButton.Command = editor.SaveCommand;
+        PasswordCommandTest.Command = editor.TestPasswordCommandCommand;
         GeneralTabItem.IsSelected = true;
         Refresh();
     }
@@ -88,16 +96,11 @@ public sealed partial class ConnectionEditorWindow : Window
         tile.Background = background;
     }
 
-    private KeyboardAccelerator TestAccelerator()
+    private void TestRequested(KeyboardAcceleratorInvokedEventArgs args)
     {
-        var accelerator = new KeyboardAccelerator { Key = VirtualKey.Enter, Modifiers = VirtualKeyModifiers.Control };
-        accelerator.Invoked += (_, args) =>
-        {
-            args.Handled = true;
-            if (_editor?.TestCommand.CanExecute(null) == true)
-                _editor.TestCommand.Execute(null);
-        };
-        return accelerator;
+        args.Handled = true;
+        if (_editor?.TestCommand.CanExecute(null) == true)
+            _editor.TestCommand.Execute(null);
     }
 
     private void OnClosed(object sender, WindowEventArgs args)
@@ -159,7 +162,8 @@ public sealed partial class ConnectionEditorWindow : Window
             tile.Height = 52;
             tile.MinHeight = 52;
             tile.Padding = new Thickness(6, 0, 6, 0);
-            Grid.SetColumn(tile, i);
+            Grid.SetColumn(tile, i % 4);
+            Grid.SetRow(tile, i / 4);
             EngineHost.Children.Add(tile);
             _engineTiles[engine] = tile;
         }
@@ -216,6 +220,8 @@ public sealed partial class ConnectionEditorWindow : Window
             SyncText(PortBox, ConnectionEditorFormat.PortText(editor.Port));
             SyncText(DatabaseBox, editor.Database);
             SyncText(UserBox, editor.UserName);
+            PasswordSourceBox.SelectedIndex = editor.PasswordSourceIndex;
+            SyncText(PasswordCommandBox, editor.PasswordCommand);
             SyncText(SshHostBox, editor.SshHost);
             SyncText(SshPortBox, ConnectionEditorFormat.PortText(editor.SshPort));
             SyncText(SshUserBox, editor.SshUserName);
@@ -231,6 +237,19 @@ public sealed partial class ConnectionEditorWindow : Window
             SyncText(CommandTimeoutBox, editor.CommandTimeoutText);
             TlsBox.SelectedIndex = (int)editor.Tls;
             TrustBox.IsChecked = editor.TrustServerCertificate;
+            SyncText(TlsCaBox, editor.TlsCaFile);
+            SyncText(WalletBox, editor.WalletPath);
+            SyncText(TlsCertBox, editor.TlsClientCertFile);
+            SyncText(TlsKeyBox, editor.TlsClientKeyFile);
+            SyncText(TlsNameBox, editor.TlsServerName);
+            if (TlsPassInput.Password != editor.TlsKeyPassphrase)
+                TlsPassInput.Password = editor.TlsKeyPassphrase;
+            ProxyKindBox.SelectedIndex = editor.ProxyKindIndex;
+            SyncText(ProxyHostBox, editor.ProxyHost);
+            SyncText(ProxyPortBox, ConnectionEditorFormat.PortText(editor.ProxyPort));
+            SyncText(ProxyUserBox, editor.ProxyUserName);
+            if (ProxyPassInput.Password != editor.ProxyPassword)
+                ProxyPassInput.Password = editor.ProxyPassword;
             UseSshBox.IsChecked = editor.UseSsh;
             SshAuthBox.SelectedIndex = editor.SshAuthMethod == SshAuthMethod.PrivateKey ? 1 : 0;
         }
@@ -242,9 +261,22 @@ public sealed partial class ConnectionEditorWindow : Window
         var sqlite = editor.Dialect == DatabaseDialect.Sqlite;
         SqliteFields.Visibility = sqlite ? Visibility.Visible : Visibility.Collapsed;
         ServerFields.Visibility = sqlite ? Visibility.Collapsed : Visibility.Visible;
+        PasswordFields.Visibility = editor.PasswordIsStored ? Visibility.Visible : Visibility.Collapsed;
+        PasswordCommandFields.Visibility = editor.PasswordIsCommand ? Visibility.Visible : Visibility.Collapsed;
         TlsFields.Visibility = editor.SupportsTls ? Visibility.Visible : Visibility.Collapsed;
         TrustBox.Visibility = editor.SupportsTrustCertificate ? Visibility.Visible : Visibility.Collapsed;
+        WalletFields.Visibility = editor.SupportsWallet ? Visibility.Visible : Visibility.Collapsed;
+        TlsFilesExpander.Visibility = editor.SupportsTlsFiles ? Visibility.Visible : Visibility.Collapsed;
+        TlsNameFields.Visibility = editor.SupportsTlsServerName ? Visibility.Visible : Visibility.Collapsed;
+        TlsPassFields.Visibility = editor.SupportsTlsKeyPassphrase ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var input in new Control[] { TlsCertBox, TlsCertBrowse, TlsKeyBox, TlsKeyBrowse })
+        {
+            input.IsEnabled = editor.SupportsTlsClientFiles;
+            ToolTipService.SetToolTip(input, editor.TlsClientFilesDisabledReason);
+        }
         ConnectTimeoutFields.Visibility = editor.SupportsTimeouts ? Visibility.Visible : Visibility.Collapsed;
+        ProxyExpander.Visibility = editor.SupportsProxy ? Visibility.Visible : Visibility.Collapsed;
+        ProxyFields.Visibility = editor.UseProxy ? Visibility.Visible : Visibility.Collapsed;
         SshFields.Visibility = editor.UseSsh ? Visibility.Visible : Visibility.Collapsed;
         SshCard.Visibility = editor.UseSsh ? Visibility.Visible : Visibility.Collapsed;
         SshKeyFields.Visibility = editor.SshAuthMethod == SshAuthMethod.PrivateKey ? Visibility.Visible : Visibility.Collapsed;
@@ -267,6 +299,7 @@ public sealed partial class ConnectionEditorWindow : Window
             HeaderEnv.Content = UiText.Get(env.LabelKey);
         }
 
+        ClickHouseHint.Visibility = editor.Dialect == DatabaseDialect.ClickHouse ? Visibility.Visible : Visibility.Collapsed;
         ProductionHint.Visibility = editor.Environment == ConnectionEnvironment.Production ? Visibility.Visible : Visibility.Collapsed;
 
         foreach (var (engine, tile) in _engineTiles)
@@ -285,7 +318,7 @@ public sealed partial class ConnectionEditorWindow : Window
         var ok = editor.TestSucceeded == true;
         ResultBar.Background = Token(ok ? "SquillSuccessSoftBrush" : "SquillDangerSoftBrush");
         ResultText.Foreground = Token(ok ? "SquillSuccessBrush" : "SquillDangerBrush");
-        ResultText.Text = ok ? UiText.Get("connections.testSucceeded") : editor.TestStatus ?? "";
+        ResultText.Text = editor.TestHeadline;
         ResultDetail.Text = ok ? editor.TestServerVersion ?? "" : "";
 
         RebuildList();
@@ -423,11 +456,47 @@ public sealed partial class ConnectionEditorWindow : Window
     private void OnTlsChanged(object sender, SelectionChangedEventArgs e) =>
         Edit(editor => editor.Tls = TlsBox.SelectedIndex is >= 0 and <= 3 ? (TlsMode)TlsBox.SelectedIndex : TlsMode.Default);
 
+    private void OnProxyKindChanged(object sender, SelectionChangedEventArgs e) =>
+        Edit(editor => editor.ProxyKindIndex = ProxyKindBox.SelectedIndex is >= 0 and <= 2 ? ProxyKindBox.SelectedIndex : 0);
+
+    private void OnProxyHostChanged(object sender, TextChangedEventArgs e) => Edit(editor => editor.ProxyHost = ProxyHostBox.Text);
+
+    private void OnProxyPortChanged(object sender, TextChangedEventArgs e) => Edit(editor => editor.ProxyPort = ConnectionEditorFormat.ParsePort(ProxyPortBox.Text));
+
+    private void OnProxyUserChanged(object sender, TextChangedEventArgs e) => Edit(editor => editor.ProxyUserName = ProxyUserBox.Text);
+
+    private void OnProxyPassChanged(object sender, RoutedEventArgs e) => Edit(editor => editor.ProxyPassword = ProxyPassInput.Password);
+
+    private void OnTlsCaChanged(object sender, TextChangedEventArgs e) => Edit(editor => editor.TlsCaFile = TlsCaBox.Text);
+
+    private void OnTlsCertChanged(object sender, TextChangedEventArgs e) => Edit(editor => editor.TlsClientCertFile = TlsCertBox.Text);
+
+    private void OnTlsKeyChanged(object sender, TextChangedEventArgs e) => Edit(editor => editor.TlsClientKeyFile = TlsKeyBox.Text);
+
+    private void OnTlsNameChanged(object sender, TextChangedEventArgs e) => Edit(editor => editor.TlsServerName = TlsNameBox.Text);
+
+    private void OnTlsPassChanged(object sender, RoutedEventArgs e) => Edit(editor => editor.TlsKeyPassphrase = TlsPassInput.Password);
+
+    private void OnWalletChanged(object sender, TextChangedEventArgs e) => Edit(editor => editor.WalletPath = WalletBox.Text);
+
+    private void OnWalletBrowse(object sender, RoutedEventArgs e) => _editor?.BrowseWalletCommand.Execute(null);
+
+    private void OnTlsCaBrowse(object sender, RoutedEventArgs e) => _editor?.BrowseTlsCaCommand.Execute(null);
+
+    private void OnTlsCertBrowse(object sender, RoutedEventArgs e) => _editor?.BrowseTlsClientCertCommand.Execute(null);
+
+    private void OnTlsKeyBrowse(object sender, RoutedEventArgs e) => _editor?.BrowseTlsClientKeyCommand.Execute(null);
+
     private void OnTrustClicked(object sender, RoutedEventArgs e) => Edit(editor => editor.TrustServerCertificate = TrustBox.IsChecked == true);
 
     private void OnConnectTimeoutChanged(object sender, TextChangedEventArgs e) => Edit(editor => editor.ConnectTimeoutText = ConnectTimeoutBox.Text);
 
     private void OnCommandTimeoutChanged(object sender, TextChangedEventArgs e) => Edit(editor => editor.CommandTimeoutText = CommandTimeoutBox.Text);
+
+    private void OnPasswordSourceChanged(object sender, SelectionChangedEventArgs e) =>
+        Edit(editor => editor.PasswordSourceIndex = PasswordSourceBox.SelectedIndex is >= 0 and <= 2 ? PasswordSourceBox.SelectedIndex : 0);
+
+    private void OnPasswordCommandChanged(object sender, TextChangedEventArgs e) => Edit(editor => editor.PasswordCommand = PasswordCommandBox.Text);
 
     private void OnPasswordChanged(object sender, RoutedEventArgs e) => Edit(editor => editor.Password = PasswordInput.Password);
 

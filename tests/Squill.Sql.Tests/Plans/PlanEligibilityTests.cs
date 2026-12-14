@@ -80,6 +80,15 @@ public sealed class PlanEligibilityTests
         Assert.Equal(code, e.AnalyzeReasonCode);
     }
 
+    [Fact]
+    public void ClickHouse_CannotExplain()
+    {
+        var e = PlanEligibility.Evaluate("select 1", DatabaseDialect.ClickHouse);
+
+        Assert.False(e.CanExplain);
+        Assert.False(e.CanAnalyze);
+    }
+
     [Theory]
     [InlineData("select 1")]
     [InlineData("with a as (select 1) select * from a")]

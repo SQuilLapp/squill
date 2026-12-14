@@ -1,6 +1,6 @@
 # P21-31 - WinUI: the script report result and the error policy menu
 
-Status: todo
+Status: done
 Depends on: P21-30
 
 ## Goal
@@ -18,7 +18,7 @@ Exists today: `QueryTabView.cs` toolbar (`_run`, `_script`, ...), result tabs, t
 - Avalonia (P21-32).
 
 ## Tasks
-- [ ] Text-check tests; publish and drive (recipe 3): a script with an error in statement 3 under each policy, click a row, error squiggle at the position.
+- [x] Text-check tests; publish and drive (recipe 3): a script with an error in statement 3 under each policy, click a row, error squiggle at the position.
 
 ## Acceptance criteria
 - Recipe 2 and 3 acceptance (WinUI).

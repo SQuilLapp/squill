@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Squill.Presentation.Workspace;
 
 namespace Squill.App.Avalonia;
 
@@ -29,6 +30,17 @@ public sealed partial class MainWindow
             return;
         TitleBar.SizeChanged += (_, _) => UpdateTitleLayout();
         Opened += (_, _) => UpdateTitleLayout();
+    }
+
+    private bool _windowWideEnough = true;
+
+    // One place combines the window width rule with the user's choice (closed to the rail); the rail shows whenever the user closed the panel.
+    private void SyncPropertiesHost()
+    {
+        var closed = DataContext is WorkspaceViewModel { IsPropertiesPanelClosed: true };
+        PropertiesHost.IsVisible = _windowWideEnough && !closed;
+        PropertiesRail.IsVisible = closed && !HomeArea.IsVisible;
+        SyncPropertiesColumn();
     }
 
     // A hidden Properties panel gives its whole column back (the width the user dragged stays in Width, only the limits change).

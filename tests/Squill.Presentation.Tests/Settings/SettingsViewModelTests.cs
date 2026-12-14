@@ -104,4 +104,36 @@ public sealed class SettingsViewModelTests
 
         Assert.Equal(expected, vm.SaveError);
     }
+
+    [Fact]
+    public async Task ImportThemeAsync_ValidFile_SelectsAndSavesIt()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "squill-vmtheme-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var src = Path.Combine(dir, "mine.json");
+            await File.WriteAllTextAsync(src, """{ "colors": { "accent": "#112233" } }""", TestContext.Current.CancellationToken);
+            var store = new MemoryStore(AppSettings.Default);
+            var vm = new SettingsViewModel(store, themes: new ThemeStore(new(Path.Combine(dir, "data"))));
+            await vm.LoadCommand.ExecuteAsync(null);
+            var themeEvents = 0;
+            vm.ThemeChanged += (_, _) => themeEvents++;
+
+            await vm.ImportThemeAsync(src, CancellationToken.None);
+            await vm.PendingSave;
+
+            Assert.Equal("mine", store.Value.CustomTheme);
+            Assert.Contains(vm.ThemeOptions, e => e.Name == "mine");
+            Assert.Equal(1, themeEvents);
+
+            await vm.ImportThemeAsync(Path.Combine(dir, "missing.json"), CancellationToken.None);
+            Assert.NotNull(vm.ThemeImportError);
+            Assert.Equal("mine", vm.CustomTheme);
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
 }

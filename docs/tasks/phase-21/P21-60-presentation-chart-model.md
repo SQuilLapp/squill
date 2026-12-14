@@ -1,6 +1,6 @@
 # P21-60 - Presentation: chart model from a result set
 
-Status: todo
+Status: done
 Depends on: none
 
 ## Goal
@@ -18,7 +18,7 @@ Exists today: nothing for charts; the result rows are in `IGridDataSource` (stre
 - Heads (P21-61, P21-62), dashboards, live charts on auto-refresh (it simply recomputes when the result is replaced).
 
 ## Tasks
-- [ ] Tests: default guess, aggregation, ticks (numbers, dates), caps, SVG golden output.
+- [x] Tests: default guess, aggregation, ticks (numbers, dates), caps, SVG golden output.
 
 ## Acceptance criteria
 - Recipe 2 common acceptance.

@@ -1,6 +1,6 @@
 # P21-37 - Platform and Presentation: small, optional Git support for script folders
 
-Status: todo
+Status: done
 Depends on: P21-34
 
 ## Goal
@@ -17,7 +17,7 @@ Exists today: `LineDiff` (P18-07) for side-by-side text; the Files panel (P21-34
 - Push, pull, branches, stash, blame. Heads (P21-38).
 
 ## Tasks
-- [ ] Parser tests over captured porcelain output; integration tests over a temp repository created with the real `git` (skipped when `git` is missing).
+- [x] Parser tests over captured porcelain output; integration tests over a temp repository created with the real `git` (skipped when `git` is missing).
 
 ## Acceptance criteria
 - Recipe 2 common acceptance.
@@ -30,3 +30,8 @@ Exists today: `LineDiff` (P18-07) for side-by-side text; the Files panel (P21-34
 
 ## Suggested commit message
 Show Git status, diff against HEAD and commit for script folders
+
+## Done notes
+- Platform: `IGitClient` / `GitClient` (git on `PATH`, `ArgumentList`, stdin closed, 30 s timeout, `GIT_TERMINAL_PROMPT=0`), `GitPorcelain` parser, `GitException` (stderr). Presentation: `ScriptNode.GitLetter`, `FilesPanelViewModel` (optional `IGitClient`, `IsGitAvailable`, `RefreshGitAsync`, `CompareWithHead`, `Commit`, `PendingCommit`), `GitDiffViewModel` (LineDiff rows, added to `WorkspaceViewModel.GitDiffs`), `GitCommitViewModel`; `AppComposition` passes a `GitClient`.
+- Shortcut: a folder row gets no letter; the diff compares HEAD with the file on disk (not unsaved tab text); the commit dialog lists every changed file of the working tree, not only the script folders. Refresh on save and on panel focus is left to the heads (P21-38) through `RefreshGitAsync`; the panel refreshes on load and after a commit.
+- Not driven: no head shows the marks, diff tab or dialog yet (P21-38). Integration tests ran against the real git.

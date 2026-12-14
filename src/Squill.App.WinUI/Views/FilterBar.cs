@@ -11,55 +11,28 @@ using Windows.System;
 
 namespace Squill.App.WinUI.Views;
 
-/// <summary>The strip between the results header and the grid: filter chips, the <c>+ Filter</c> button and the search box. It only draws <see cref="ResultViewState"/>.</summary>
+/// <summary>The strip between the results header and the grid: filter chips and the <c>+ Filter</c> button. It only draws <see cref="ResultViewState"/>.</summary>
 internal sealed partial class FilterBar : UserControl
 {
-    private static readonly TimeSpan SearchDelay = TimeSpan.FromMilliseconds(150);
-
-    private readonly Border _frame = new() { Padding = new Thickness(8, 0, 8, 0), BorderThickness = new Thickness(0, 0, 0, 1) };
+    private readonly Border _frame = new() { Padding = new Thickness(16, 0, 16, 0), BorderThickness = new Thickness(0, 0, 0, 1) };
     private readonly StackPanel _chips = new() { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
-    private readonly Button _add = new() { Height = 26, MinHeight = 26, Padding = new Thickness(10, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center, Content = UiText.Get("results.filter.add") };
-    private readonly TextBox _search = new() { Height = 27, MinHeight = 27, Width = 220, Padding = new Thickness(28, 3, 64, 3), PlaceholderText = UiText.Get("results.filter.search.placeholder"), VerticalAlignment = VerticalAlignment.Center };
-    private readonly ContentControl _shortcut = new() { Content = "Ctrl+F", Style = Res("KeyboardChipStyle"), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0), IsHitTestVisible = false };
-    private readonly Button _clear = new() { Style = Res("IconButtonStyle"), Width = 22, Height = 22, MinHeight = 22, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 3, 0), Visibility = Visibility.Collapsed };
+    private readonly Button _add = new() { Height = 28, MinHeight = 28, Padding = new Thickness(12, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center, Content = UiText.Get("results.filter.add") };
     private readonly Flyout _flyout = new() { Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft };
-    private readonly List<(FrameworkElement Icon, string Brush)> _icons = [];
     private ResultViewState? _state;
     private FilterEditorViewModel? _editor;
-    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _timer;
-    private bool _syncing;
 
     public FilterBar()
     {
-        Height = 36;
+        Height = 44;
         Visibility = Visibility.Collapsed;
-        var searchIcon = Track(Icons.Create("SquillIconSearch", 13, Brush("SquillFg3Brush")), "SquillFg3Brush");
-        searchIcon.HorizontalAlignment = HorizontalAlignment.Left;
-        searchIcon.VerticalAlignment = VerticalAlignment.Center;
-        searchIcon.Margin = new Thickness(9, 0, 0, 0);
-        searchIcon.IsHitTestVisible = false;
-        _clear.Content = Track(Icons.Create("SquillIconClose", 10, Brush("SquillFg2Brush")), "SquillFg2Brush");
-        var box = new Grid { Children = { _search, searchIcon, _shortcut, _clear } };
         var scroll = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalAlignment = VerticalAlignment.Center, Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _chips, _add } } };
-        Grid.SetColumn(box, 1);
-        var row = new Grid { ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition { Width = GridLength.Auto } }, ColumnSpacing = 8, Children = { scroll, box } };
         Content = _frame;
-        _frame.Child = row;
+        _frame.Child = scroll;
 
-        ToolTipService.SetToolTip(_clear, UiText.Get("results.filter.clear"));
         AutomationProperties.SetName(_add, UiText.Get("results.filter.add"));
-        AutomationProperties.SetName(_search, UiText.Get("results.filter.search.placeholder"));
-        AutomationProperties.SetName(_clear, UiText.Get("results.filter.clear"));
         _add.Flyout = _flyout;
         _flyout.Opening += OnFlyoutOpening;
         _flyout.Closed += OnFlyoutClosed;
-        _search.TextChanged += OnSearchTextChanged;
-        _clear.Click += (_, _) => _search.Text = "";
-        _search.KeyDown += (_, e) =>
-        {
-            if (e.Key == VirtualKey.Escape)
-                _search.Text = "";
-        };
         Loaded += (_, _) => Paint();
         ActualThemeChanged += (_, _) => Paint();
     }
@@ -74,7 +47,6 @@ internal sealed partial class FilterBar : UserControl
             _state.Filters.CollectionChanged -= OnFiltersChanged;
         }
 
-        _timer?.Stop();
         _state = state;
         Visibility = state is null ? Visibility.Collapsed : Visibility.Visible;
         if (state is not null)
@@ -83,34 +55,16 @@ internal sealed partial class FilterBar : UserControl
             state.Filters.CollectionChanged += OnFiltersChanged;
         }
 
-        ShowSearch();
         ShowChips();
         ShowBlocked();
     }
 
-    /// <summary>Moves the focus to the search box.</summary>
-    public void FocusSearch()
-    {
-        if (Visibility == Visibility.Visible)
-            _search.Focus(FocusState.Keyboard);
-    }
-
     private static Style Res(string key) => (Style)Application.Current.Resources[key];
-
-    private static Microsoft.UI.Xaml.Media.Brush Brush(string key) => Tokens.Brush(key);
-
-    private FrameworkElement Track(FrameworkElement icon, string brush)
-    {
-        _icons.Add((icon, brush));
-        return icon;
-    }
 
     private void Paint()
     {
         _frame.BorderBrush = Tokens.Brush(this, "SquillBorderSubtleBrush");
         _frame.Background = Tokens.Brush(this, "SquillBgBaseBrush");
-        foreach (var (icon, brush) in _icons)
-            Icons.SetStroke(icon, Tokens.Brush(this, brush));
         ShowChips();
     }
 
@@ -118,8 +72,6 @@ internal sealed partial class FilterBar : UserControl
     {
         if (e.PropertyName is nameof(ResultViewState.CanChange))
             ShowBlocked();
-        else if (e.PropertyName is nameof(ResultViewState.SearchText))
-            ShowSearch();
     }
 
     private void OnFiltersChanged(object? sender, NotifyCollectionChangedEventArgs e) => ShowChips();
@@ -128,53 +80,7 @@ internal sealed partial class FilterBar : UserControl
     {
         var blocked = _state?.CanChange == false;
         _add.IsEnabled = !blocked;
-        _search.IsEnabled = !blocked || _search.Text.Length > 0;
         ToolTipService.SetToolTip(_add, blocked ? _state!.BlockedReason : null);
-        ToolTipService.SetToolTip(_search, blocked ? _state!.BlockedReason : null);
-    }
-
-    // The view-model is the source of truth: it clears the text when the filters are cleared.
-    private void ShowSearch()
-    {
-        var text = _state?.SearchText ?? "";
-        if (_search.Text != text)
-        {
-            _syncing = true;
-            _search.Text = text;
-            _syncing = false;
-        }
-
-        ShowSearchAdornments();
-    }
-
-    private void ShowSearchAdornments()
-    {
-        var empty = _search.Text.Length == 0;
-        _shortcut.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
-        _clear.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
-    }
-
-    private void OnSearchTextChanged(object sender, TextChangedEventArgs e)
-    {
-        ShowSearchAdornments();
-        if (_syncing || _state is null)
-            return;
-        _timer ??= CreateTimer();
-        _timer.Stop();
-        _timer.Start();
-    }
-
-    private Microsoft.UI.Dispatching.DispatcherQueueTimer CreateTimer()
-    {
-        var timer = DispatcherQueue.CreateTimer();
-        timer.Interval = SearchDelay;
-        timer.IsRepeating = false;
-        timer.Tick += (_, _) =>
-        {
-            if (_state is not null)
-                _state.SearchText = _search.Text;
-        };
-        return timer;
     }
 
     private void ShowChips()

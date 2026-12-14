@@ -83,7 +83,7 @@ public sealed class EditBarUiTests
             })
                 await (await f._connection.ExecuteAsync(sql, [], CancellationToken.None)).DisposeAsync();
             var schema = await f._connection.ReadSchemaAsync(CancellationToken.None);
-            f.Tab = new QueryTabViewModel(new ConnectionSession(profile, f._connection, schema, null), new AvaloniaSqlEditor(), new History(), new Settings(), new ImmediateDispatcher(), new RecordingDialogs(f.Extensions));
+            f.Tab = new QueryTabViewModel(new ConnectionSession(profile, f._connection, schema, null), new AvaloniaSqlEditor(), new History(), new Settings(), new UiThreadDispatcher(), new RecordingDialogs(f.Extensions));
             f.Tab.ScriptRequested += f.Scripts.Add;
             f.View.DataContext = f.Tab;
             f.Window = new Window { Width = 900, Height = 500, Content = f.View };
@@ -122,9 +122,10 @@ public sealed class EditBarUiTests
         await using var f = await Fixture.CreateAsync();
         await f.RunAsync("SELECT * FROM t");
         Assert.False(f.Find<Border>("EditBar").IsVisible);
-        Assert.True(f.Find<StackPanel>("RowTools").IsVisible);
-        Assert.True(f.Find<StackPanel>("Marker").IsVisible);
-        Assert.Equal("Modifiable · clé primaire id", f.Find<TextBlock>("MarkerText").Text);
+        Assert.True(f.Find<StackPanel>("EditButtons").IsVisible);
+        Assert.True(f.Find<Border>("EditRow").IsVisible);
+        Assert.Equal("Modifiable", f.Find<TextBlock>("StateText").Text);
+        Assert.Equal("clé primaire : id", f.Find<TextBlock>("KeyText").Text);
         Assert.False(f.Find<Button>("IssuesButton").IsVisible);
         Assert.Equal("Lignes 1–2 sur 2 chargées", f.Find<TextBlock>("FooterText").Text);
 
@@ -141,7 +142,8 @@ public sealed class EditBarUiTests
         await f.RunAsync("SELECT * FROM t");
         f.Tab.SelectedResult!.View!.AddFilter(new GridFilter(1, GridFilterOperator.Equals, "zzz", null));
 
-        Assert.StartsWith("Lecture seule · ", f.Find<TextBlock>("MarkerText").Text);
+        Assert.Equal("Lecture seule", f.Find<TextBlock>("StateText").Text);
+        Assert.NotEmpty(f.Find<TextBlock>("ReasonText").Text!);
         Assert.Equal("EXPORTER 2 LIGNES", f.Find<TextBlock>("ExportTitle").Text!.ToUpperInvariant());
     });
 
@@ -151,9 +153,10 @@ public sealed class EditBarUiTests
         await using var f = await Fixture.CreateAsync();
         await f.RunAsync("SELECT * FROM nopk");
         Assert.False(f.Find<Border>("EditBar").IsVisible);
-        Assert.False(f.Find<StackPanel>("RowTools").IsVisible);
-        Assert.True(f.Find<StackPanel>("Marker").IsVisible);
-        Assert.StartsWith("Lecture seule · ", f.Find<TextBlock>("MarkerText").Text);
+        Assert.False(f.Find<StackPanel>("EditButtons").IsVisible);
+        Assert.True(f.Find<Border>("EditRow").IsVisible);
+        Assert.Equal("Lecture seule", f.Find<TextBlock>("StateText").Text);
+        Assert.NotEmpty(f.Find<TextBlock>("ReasonText").Text!);
     });
 
     [Fact]
@@ -162,7 +165,7 @@ public sealed class EditBarUiTests
         await using var f = await Fixture.CreateAsync();
         await f.RunAsync("UPDATE t SET name = name WHERE 1 = 0");
         Assert.False(f.Find<Border>("EditBar").IsVisible);
-        Assert.False(f.Find<StackPanel>("Marker").IsVisible);
+        Assert.False(f.Find<Border>("EditRow").IsVisible);
         Assert.False(f.Find<Border>("Footer").IsVisible);
     });
 

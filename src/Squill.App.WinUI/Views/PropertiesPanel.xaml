@@ -5,7 +5,10 @@
              Visibility="Collapsed">
   <Border Background="{ThemeResource SquillBgSurfaceBrush}" BorderBrush="{ThemeResource SquillBorderSubtleBrush}" BorderThickness="1,0,0,0">
     <Grid RowDefinitions="Auto,*,Auto">
-      <TextBlock x:Name="TitleText" Style="{StaticResource CapsTextBlockStyle}" Margin="14,12,14,8" />
+      <Grid ColumnDefinitions="*,Auto" Margin="14,6,6,2">
+        <TextBlock x:Name="TitleText" Style="{StaticResource CapsTextBlockStyle}" VerticalAlignment="Center" />
+        <Button x:Name="CloseButton" Grid.Column="1" Style="{StaticResource IconButtonStyle}" Click="OnCloseClicked" />
+      </Grid>
       <ScrollViewer Grid.Row="1">
         <StackPanel Margin="14,0,14,8" Spacing="2">
           <StackPanel Orientation="Horizontal" Spacing="8">

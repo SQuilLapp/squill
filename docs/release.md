@@ -9,6 +9,10 @@ How users install, update and uninstall SQuilL on Windows, and how a maintainer 
 3. Your data (profiles, encrypted secrets, history, snippets, settings, diagram layouts) lives in `%APPDATA%\SQuilL`, never under the install folder. The installer, the updater and the uninstaller never write there.
 4. While the installer is **unsigned**, Windows SmartScreen shows "Windows protected your PC": choose *More info*, then *Run anyway*. The warning disappears with a signed installer and an established reputation (see Signing).
 
+## IBM licence for Informix
+
+The installer has no licence screen (Velopack's `vpk pack` Setup.exe has none; only its `--msi` output has one, and an MSI would change how updates are delivered). Instead the app shows IBM's `clidriver/license/Lic_en.txt`, unchanged, before the first Informix connection (every path that opens one, the editor's test button included). *Decline* blocks the connection; *Accept* stores the SHA-256 of the text in `install-state.json` (data folder), so it is asked once and again only if IBM's text changes. Other engines never see it.
+
 ## Updating
 
 - **Settings > Updates**: *Check for updates* (Never, At every start, At start and every hour, Every day, Every week; the hourly, daily and weekly choices also check while the app stays open) and *Update channel* (Stable, Beta). The first run asks once; until you answer, nothing is checked and no network call is made.
@@ -86,6 +90,10 @@ Signing is optional and off unless `-Sign` is given (the release workflow turns 
 - **PFX certificate**: `SQUILL_SIGN_PFX_BASE64` (base64 of the `.pfx`) and `SQUILL_SIGN_PFX_PASSWORD`; optional `SQUILL_SIGN_TIMESTAMP_URL` (default `http://timestamp.digicert.com`).
 
 After the pack, the app executable and every Setup file must have an Authenticode status of `Valid`. A signed file does not remove the SmartScreen warning immediately: reputation builds up with downloads (an Azure Trusted Signing identity gets it faster than a plain certificate). Secrets are never printed and are not available to pull requests or forks.
+
+## AI assistant privacy
+
+The assistant is opt-in and sends nothing until the user turns it on in the settings **and** presses `Send` in the preview of a request. A request goes only to the provider and base URL shown in that preview (default `https://api.openai.com/v1` or the Anthropic public address, or the local server the user typed). It holds the user's prompt, the SQL dialect, the statement, and the table definitions (names, column types, keys) of the tables involved, no row data unless the user allowed sample rows in the settings and ticked them for that request (the first 5 rows of the current result, shown in the preview), never connection names, hosts, user names or file paths. Production connections also have the string literals of the statement replaced. The API key lives in the system secret store and is sent only as the provider's authentication header; it is not logged and not written to `settings.json`. The up to 12 last messages of a tab are resent as conversation context and are forgotten when the tab closes. The app does not store replies. The provider's own retention rules apply to what it receives: use a local server when the schema must not leave the machine. Packaged builds contain no key and no default account.
 
 ## Troubleshooting
 

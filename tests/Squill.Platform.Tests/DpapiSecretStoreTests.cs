@@ -41,4 +41,15 @@ public sealed class DpapiSecretStoreTests
             }
         }
     }
+
+    [Fact(Skip = SkipReason, SkipUnless = nameof(IsWindows), SkipType = typeof(DpapiSecretStoreTests))]
+    [SupportedOSPlatform("windows")]
+    public async Task DeleteAsync_MissingFolder_DoesNothingAndDoesNotCreateIt()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+
+        await new DpapiSecretStore(dir).DeleteAsync("k", TestContext.Current.CancellationToken);
+
+        Assert.False(Directory.Exists(dir));
+    }
 }

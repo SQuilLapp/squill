@@ -8,6 +8,7 @@ using Squill.Presentation.Import;
 using Squill.Presentation.Sessions;
 using Squill.Sql.Ddl;
 using Xunit;
+using static Squill.Data.Tests.Scenarios.ScenarioSessions;
 
 namespace Squill.Data.Tests.Scenarios;
 
@@ -29,21 +30,18 @@ public static class ImportScenario
     public static async Task<TimeSpan> RunAsync(IDatabaseProvider provider, ConnectionProfile profile, string? password)
     {
         var d = profile.Dialect;
-        var registry = new ProviderRegistry();
-        registry.Register(provider);
-        var manager = new SessionManager(registry, new ScenarioProfileStore(password), new ScenarioTunnelFactory());
-        var session = await manager.OpenAsync(profile, Ct);
+        var (manager, session) = await ScenarioSessions.OpenAsync(provider, profile, password);
         var dir = Directory.CreateTempSubdirectory("squill-import-scenario-").FullName;
         try
         {
-            var schema = d switch { DatabaseDialect.Sqlite => "main", DatabaseDialect.PostgreSql => "public", DatabaseDialect.SqlServer => "dbo", _ => profile.Database };
+            var schema = ScenarioSessions.SchemaOf(profile);
             var name = SqlQuoting.QualifiedName(schema, "imp_orders", d);
             await ExecAsync(session, $"DROP TABLE IF EXISTS {name}");
             var check = d == DatabaseDialect.Sqlite ? " CHECK (length(label) <= 10)" : string.Empty; // SQLite does not enforce varchar(n)
             await ExecAsync(session, $"CREATE TABLE {name} (id int NOT NULL PRIMARY KEY, label varchar(10) NOT NULL{check}, amount decimal(10,2) NULL, due date NULL)");
             await session.RefreshSchemaAsync(Ct);
             var table = session.Schema.Tables.First(t => string.Equals(t.Name, "imp_orders", StringComparison.OrdinalIgnoreCase));
-            var runner = new ImportRunner(new Dialogs());
+            var runner = new ImportRunner(new ScenarioDialogs());
             var file = Path.Combine(dir, "commandes_2026.csv");
             WriteCsv(file, Rows, bad: true);
 
@@ -115,18 +113,7 @@ public static class ImportScenario
         }
     }
 
-    private static async Task ExecAsync(ConnectionSession session, string sql)
-    {
-        await using var reader = await session.Connection.ExecuteAsync(sql, [], Ct);
-        await reader.ReadAllAsync(10, Ct);
-    }
 
-    private static async Task<string[]> QueryAsync(ConnectionSession session, string sql)
-    {
-        await using var reader = await session.Connection.ExecuteAsync(sql, [], Ct);
-        var rows = await reader.ReadAllAsync(100, Ct);
-        return [.. rows.Select(r => string.Join('|', r.Select(c => Convert.ToString(c, CultureInfo.InvariantCulture))))];
-    }
 
     private sealed class Progress : IProgress<ImportProgress>
     {
@@ -135,22 +122,4 @@ public static class ImportScenario
         }
     }
 
-    private sealed class Dialogs : IDialogService
-    {
-        public ValueTask<bool> ConfirmSshHostKeyAsync(Squill.Platform.Ssh.SshHostKeyRequest request) => ValueTask.FromResult(false);
-
-        public ValueTask<Squill.Presentation.Safety.ProductionConfirmationResult> ConfirmProductionAsync(Squill.Presentation.Safety.ProductionConfirmationRequest request) =>
-            ValueTask.FromResult(new Squill.Presentation.Safety.ProductionConfirmationResult(true, false));
-
-        public ValueTask<Squill.Presentation.Safety.TransactionChoice> AskTransactionAsync(Squill.Presentation.Safety.TransactionCloseRequest request) =>
-            ValueTask.FromResult(Squill.Presentation.Safety.TransactionChoice.Rollback);
-
-        public ValueTask<bool> ConfirmAsync(string title, string message) => ValueTask.FromResult(true);
-
-        public ValueTask<string?> PromptAsync(string title, string message, string? initial) => ValueTask.FromResult(initial);
-
-        public ValueTask<string?> PickSaveFileAsync(string suggestedName, string extension) => ValueTask.FromResult<string?>(null);
-
-        public ValueTask ShowErrorAsync(string title, string message) => ValueTask.CompletedTask;
-    }
 }

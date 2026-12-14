@@ -106,11 +106,11 @@ public sealed class ResultEditorViewModelTests
 
     private sealed class Fixture
     {
-        public Fixture(int rows = 5, bool complete = true, ConnectionEnvironment env = ConnectionEnvironment.None)
+        public Fixture(int rows = 5, bool complete = true, ConnectionEnvironment env = ConnectionEnvironment.None, DatabaseDialect dialect = DatabaseDialect.Sqlite)
         {
             Grid = new EditableGridDataSource(new Fake(rows, complete), Target);
             Session = new ConnectionSession(
-                new ConnectionProfile(Guid.NewGuid(), "p", DatabaseDialect.Sqlite, "h", 1, "d", "u", null, null, env),
+                new ConnectionProfile(Guid.NewGuid(), "p", dialect, "h", 1, "d", "u", null, null, env),
                 Connection, SchemaSnapshot.Empty, null);
             Vm = new ResultEditorViewModel(Grid, Target, Session, Dialogs, () => Busy);
         }
@@ -525,5 +525,21 @@ public sealed class ResultEditorViewModelTests
         g.Connection.FailOn = "UPDATE";
         await g.Vm.CommitCommand.ExecuteAsync(null);
         Assert.Equal((failed, "boom"), Assert.Single(g.Dialogs.Errors));
+    }
+
+    [Fact]
+    public async Task Commit_on_a_read_only_engine_is_refused_before_any_statement()
+    {
+        using var _ = UiText.Override(UiLanguage.English);
+        var f = new Fixture(dialect: DatabaseDialect.ClickHouse);
+        f.Vm.TrySetCell(1, 3, "42");
+        f.Dialogs.ConfirmResult = true;
+
+        await f.Vm.CommitCommand.ExecuteAsync(null);
+
+        Assert.Empty(f.Connection.Sql);
+        Assert.Equal(ReadOnlyEngine.Reason(DatabaseDialect.ClickHouse), Assert.Single(f.Dialogs.Errors).Message);
+        Assert.Empty(f.Dialogs.Confirms);
+        Assert.False(f.Vm.IsCommitting);
     }
 }

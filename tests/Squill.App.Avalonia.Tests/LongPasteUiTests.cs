@@ -53,7 +53,7 @@ public sealed class LongPasteUiTests
     });
 
     [Theory]
-    [InlineData("Controls", "DataGridCanvas.cs", "LongPaste.IsLong")]
+    [InlineData("Controls", "DataGridCanvas.cs", "GridPaste.RunAsync")]
     [InlineData("Controls", "DataGridCanvas.cs", "BusyChanged")]
     [InlineData("Controls", "DataGridView.cs", "LongPaste.IsLong")]
     [InlineData("Controls", "DataGridView.cs", "BusyChanged")]

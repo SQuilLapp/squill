@@ -284,6 +284,30 @@ public sealed class GridEditControllerTests
     }
 
     [Fact]
+    public void CanDeleteAndCanRevert_ReadTheSelectedRowStates()
+    {
+        var f = new Fixture();
+        Assert.False(f.Controller.CanDeleteSelectedRows);
+        Assert.False(f.Controller.CanRevertSelectedRows);
+
+        f.At(0, 1);
+        Assert.True(f.Controller.CanDeleteSelectedRows);
+        Assert.False(f.Controller.CanRevertSelectedRows);
+
+        f.Editor.TrySetCell(0, 1, "x");
+        Assert.True(f.Controller.CanDeleteSelectedRows);
+        Assert.True(f.Controller.CanRevertSelectedRows);
+
+        f.Controller.DeleteSelectedRows();
+        Assert.False(f.Controller.CanDeleteSelectedRows);
+        Assert.True(f.Controller.CanRevertSelectedRows);
+
+        f.Controller.AddRow();
+        Assert.True(f.Controller.CanDeleteSelectedRows);
+        Assert.True(f.Controller.CanRevertSelectedRows);
+    }
+
+    [Fact]
     public void ReadAccessors_ReflectEditorAndIssues()
     {
         var f = new Fixture().At(1, 1);

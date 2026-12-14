@@ -166,8 +166,9 @@ public sealed class GridSelection
 
     /// <summary>Formats the selection as tab-separated text, nulls as empty cells.</summary>
     /// <param name="source">The data the selection refers to.</param>
+    /// <param name="maxRows">The most rows written; the rest of the selection is left out.</param>
     /// <returns>The text, with a header row when whole columns are selected; empty when nothing is selected.</returns>
-    public string ToTsv(IGridDataSource source)
+    public string ToTsv(IGridDataSource source, long maxRows = long.MaxValue)
     {
         ArgumentNullException.ThrowIfNull(source);
         if (!HasSelection || source.RowCount == 0)
@@ -181,8 +182,9 @@ public sealed class GridSelection
             sb.Append('\n');
         }
 
-        var lastRow = Math.Min(LastRow(source.RowCount), source.RowCount - 1);
-        for (var r = FirstRow(source.RowCount); r <= lastRow; r++)
+        var firstRow = FirstRow(source.RowCount);
+        var lastRow = Math.Min(Math.Min(LastRow(source.RowCount), source.RowCount - 1), maxRows >= long.MaxValue - firstRow ? long.MaxValue : firstRow + maxRows - 1);
+        for (var r = firstRow; r <= lastRow; r++)
         {
             for (var c = FirstColumn; c <= last; c++)
                 sb.Append(c > FirstColumn ? "\t" : "").Append(CellFormatter.Format(source.GetCell(r, c), source.Columns[c]));

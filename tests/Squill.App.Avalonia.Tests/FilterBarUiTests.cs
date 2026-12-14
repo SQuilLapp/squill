@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
@@ -50,7 +51,7 @@ public sealed class FilterBarUiTests
             foreach (var sql in Setup)
                 await (await connection.ExecuteAsync(sql, [], CancellationToken.None)).DisposeAsync();
             var schema = await connection.ReadSchemaAsync(CancellationToken.None);
-            var tab = new QueryTabViewModel(new ConnectionSession(profile, connection, schema, null), new AvaloniaSqlEditor(), new History(), new Settings(), new ImmediateDispatcher(), new Dialogs());
+            var tab = new QueryTabViewModel(new ConnectionSession(profile, connection, schema, null), new AvaloniaSqlEditor(), new History(), new Settings(), new UiThreadDispatcher(), new Dialogs());
             var view = new QueryTabView { DataContext = tab };
             var window = new Window { Width = 900, Height = 500, Content = view };
             window.Show();
@@ -100,8 +101,8 @@ public sealed class FilterBarUiTests
     {
         var bar = view.FindControl<FilterBar>("FilterBar")!;
         var state = tab.SelectedResult!.View!;
-        bar.FindControl<TextBox>("Search")!.Text = "b";
-        Assert.False(bar.FindControl<Border>("Shortcut")!.IsVisible);
+        view.FindControl<ResultSearchBox>("ResultSearch")!.FindControl<TextBox>("Search")!.Text = "b";
+        Assert.False(view.FindControl<ResultSearchBox>("ResultSearch")!.FindControl<Border>("Shortcut")!.IsVisible);
 
         await Task.Delay(400);
         global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
@@ -118,7 +119,7 @@ public sealed class FilterBarUiTests
         tab.SelectedResult!.Editor!.TrySetCell(0, 1, "z");
 
         Assert.False(bar.FindControl<Button>("AddFilter")!.IsEnabled);
-        Assert.False(bar.FindControl<TextBox>("Search")!.IsEnabled);
+        Assert.False(view.FindControl<ResultSearchBox>("ResultSearch")!.FindControl<TextBox>("Search")!.IsEnabled);
         return Task.CompletedTask;
     });
 
@@ -161,5 +162,92 @@ public sealed class FilterBarUiTests
         var chip = Assert.Single(state.Filters);
         Assert.Equal(GridFilterOperator.In, chip.Filter.Operator);
         Assert.Contains(1, canvas.FilteredColumns);
+    });
+
+    [Fact]
+    public Task ColumnMenu_ViewAsMap_ShowsTheOverlayAndCloseHidesIt() => RunAsync(async (view, tab) =>
+    {
+        var canvas = view.FindControl<DataGridView>("ResultGrid")!.Canvas;
+        canvas.Selection.SelectCell(0, 1, false);
+        canvas.Focus();
+        canvas.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Apps });
+        var menu = Assert.IsType<Grid>(view.ColumnMenuContent);
+        var host = view.FindControl<Border>("MapHost")!;
+        Assert.False(host.IsVisible);
+
+        menu.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ViewAsMap").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        for (var i = 0; i < 50 && !host.IsVisible; i++)
+        {
+            await Task.Delay(50);
+            global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        }
+
+        Assert.True(host.IsVisible);
+        Assert.Equal("name", view.FindControl<TextBlock>("MapTitle")!.Text);
+        Assert.Equal(GeometryStatus.Invalid, view.FindControl<GeometryViewer>("MapViewer")!.Canvas.Model!.Status);
+
+        view.FindControl<Button>("MapClose")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.False(host.IsVisible);
+    });
+
+    [Fact]
+    public Task ColumnMenu_Statistics_ExpandShowsRows_AndComputeOnServerFillsTheTable() => RunAsync(async (view, tab) =>
+    {
+        var canvas = view.FindControl<DataGridView>("ResultGrid")!.Canvas;
+        canvas.Selection.SelectCell(0, 1, false);
+        canvas.Focus();
+        canvas.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Apps });
+        var menu = Assert.IsType<Grid>(view.ColumnMenuContent);
+        var expander = menu.GetVisualDescendants().OfType<Expander>().Single(x => x.Name == "Statistics");
+
+        expander.IsExpanded = true;
+        var content = ((ScrollViewer)expander.Content!).Content!;
+        for (var i = 0; i < 50 && ((StackPanel)content).Children.OfType<StackPanel>().First().Children.Count == 0; i++)
+        {
+            await Task.Delay(50);
+            global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        }
+
+        var rows = ((StackPanel)content).Children.OfType<StackPanel>().First();
+        Assert.True(rows.Children.Count >= 3);
+
+        var server = ((StackPanel)content).Children.OfType<Button>().Single(b => b.Name == "ComputeOnServer");
+        Assert.True(server.IsVisible);
+        server.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var serverRows = ((StackPanel)content).Children.OfType<StackPanel>().Last();
+        for (var i = 0; i < 50 && serverRows.Children.Count == 0; i++)
+        {
+            await Task.Delay(50);
+            global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        }
+
+        Assert.True(serverRows.Children.Count >= 5);
+    });
+
+
+    [Fact]
+    public Task ChartToggle_ReplacesTheGridAndBuildsTheChartData() => RunAsync(async (view, tab) =>
+    {
+        var grid = view.FindControl<DataGridView>("ResultGrid")!;
+        var chart = view.FindControl<ChartView>("Chart")!;
+        Assert.True(view.FindControl<StackPanel>("ViewToggle")!.IsVisible);
+        Assert.True(grid.IsVisible);
+        Assert.False(chart.IsVisible);
+
+        view.FindControl<ToggleButton>("ChartToggle")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.True(chart.IsVisible);
+        Assert.False(grid.IsVisible);
+        Assert.Equal(2, chart.YBoxes.Count());
+        for (var i = 0; i < 50 && chart.Canvas.Data is null; i++)
+        {
+            await Task.Delay(50);
+            global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        }
+
+        Assert.NotNull(chart.Canvas.Data);
+
+        view.FindControl<ToggleButton>("GridToggle")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.True(grid.IsVisible);
+        Assert.False(chart.IsVisible);
     });
 }

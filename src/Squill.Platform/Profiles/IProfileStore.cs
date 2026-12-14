@@ -33,4 +33,44 @@ public interface IProfileStore
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The secret, or <see langword="null"/> when none is stored.</returns>
     ValueTask<string?> GetSshSecretAsync(Guid id, CancellationToken ct);
+
+    /// <summary>Reads the passphrase of the TLS client key of a profile.</summary>
+    /// <param name="id">Profile identifier.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The passphrase, or <see langword="null"/> when none is stored.</returns>
+    ValueTask<string?> GetTlsKeyPassphraseAsync(Guid id, CancellationToken ct) => ValueTask.FromResult<string?>(null);
+
+    /// <summary>Stores the passphrase of the TLS client key of a profile; <see cref="SaveAsync"/> does not touch it.</summary>
+    /// <param name="id">Profile identifier.</param>
+    /// <param name="passphrase">The passphrase; <see langword="null"/> keeps the stored one and an empty string deletes it.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task that completes once the secret is stored.</returns>
+    ValueTask SaveTlsKeyPassphraseAsync(Guid id, string? passphrase, CancellationToken ct) => ValueTask.CompletedTask;
+
+    /// <summary>Reads the proxy password of a profile.</summary>
+    /// <param name="id">Profile identifier.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The password, or <see langword="null"/> when none is stored.</returns>
+    ValueTask<string?> GetProxySecretAsync(Guid id, CancellationToken ct) => ValueTask.FromResult<string?>(null);
+
+    /// <summary>Stores the proxy password of a profile; <see cref="SaveAsync"/> does not touch it.</summary>
+    /// <param name="id">Profile identifier.</param>
+    /// <param name="password">The password; <see langword="null"/> keeps the stored one and an empty string deletes it.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task that completes once the secret is stored.</returns>
+    ValueTask SaveProxySecretAsync(Guid id, string? password, CancellationToken ct) => ValueTask.CompletedTask;
+
+    /// <summary>Tells whether the user already confirmed this exact password command for a profile.</summary>
+    /// <param name="id">Profile identifier.</param>
+    /// <param name="commandLine">The command line about to run.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns><see langword="true"/> when the same command line was confirmed before; the default implementation never remembers.</returns>
+    ValueTask<bool> IsCommandTrustedAsync(Guid id, string commandLine, CancellationToken ct) => ValueTask.FromResult(false);
+
+    /// <summary>Remembers that the user confirmed a password command for a profile (kept in the secret store, never in the profile file, so an imported profile is not trusted).</summary>
+    /// <param name="id">Profile identifier.</param>
+    /// <param name="commandLine">The confirmed command line.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task that completes once the confirmation is stored.</returns>
+    ValueTask TrustCommandAsync(Guid id, string commandLine, CancellationToken ct) => ValueTask.CompletedTask;
 }

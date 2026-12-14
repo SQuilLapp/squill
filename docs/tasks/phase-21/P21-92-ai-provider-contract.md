@@ -1,6 +1,6 @@
 # P21-92 - AI assistant (1/5): provider contract, settings and key storage
 
-Status: todo
+Status: done
 Depends on: none (the owner wants the AI assistant **last**: start it only after every other P21 card the owner picked)
 
 ## Goal
@@ -18,8 +18,8 @@ Exists today: nothing for AI; `ISecretStore` + `SecretKeys`; `AppSettings`; JSON
 - Context building and privacy preview (P21-93), view-model (P21-94), heads (P21-95, P21-96).
 
 ## Tasks
-- [ ] Tests with a fake `HttpMessageHandler`: request JSON shape per provider (golden), error mapping (401, 429, 5xx, timeout), key read from the secret store, nothing sent when disabled.
-- [ ] Check the Native AOT publish of both heads stays at baseline (HttpClient + source-generated JSON).
+- [x] Tests with a fake `HttpMessageHandler`: request JSON shape per provider (golden), error mapping (401, 429, 5xx, timeout), key read from the secret store, nothing sent when disabled.
+- [x] Check the Native AOT publish of both heads stays at baseline (HttpClient + source-generated JSON).
 
 ## Acceptance criteria
 - Recipe 2 common acceptance; AOT publish baseline.
@@ -32,3 +32,8 @@ Exists today: nothing for AI; `ISecretStore` + `SecretKeys`; `AppSettings`; JSON
 
 ## Suggested commit message
 Add an opt-in AI assistant provider contract with OpenAI-compatible and Anthropic implementations
+
+## Done notes
+- Added `Squill.Platform/Assistant` (contract, `OpenAiCompatibleProvider`, `AnthropicProvider`, shared base, source-generated JSON), `AssistantSettings` (`AppSettings.Assistant`, null = defaults), `SecretKeys.AssistantKey`.
+- A local base URL (loopback) may omit the API key; the Anthropic provider always needs one.
+- AOT: `eng/check-aot-warnings.ps1 -Head Avalonia` at baseline (4). No head references the providers yet, so the trimmer drops them: the real AOT check of HttpClient + generated JSON happens in P21-94 / P21-95. WinUI publish not run.

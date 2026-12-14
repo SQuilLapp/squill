@@ -37,7 +37,7 @@ public sealed class GridWheelTests
         public ValueTask SaveAsync(AppSettings settings, CancellationToken ct) => ValueTask.CompletedTask;
     }
 
-    private sealed class Wide : IResultReader
+    private sealed class Wide(int rows) : IResultReader
     {
         private bool _read;
 
@@ -50,7 +50,7 @@ public sealed class GridWheelTests
             if (_read)
                 return ValueTask.FromResult<object?[][]?>(null);
             _read = true;
-            return ValueTask.FromResult<object?[][]?>([.. Enumerable.Range(0, 200).Select(i => Enumerable.Range(0, 20).Select(c => (object?)(i * c)).ToArray())]);
+            return ValueTask.FromResult<object?[][]?>([.. Enumerable.Range(0, rows).Select(i => Enumerable.Range(0, 20).Select(c => (object?)(i * c)).ToArray())]);
         }
 
         public ValueTask<bool> NextResultAsync(CancellationToken cancellationToken) => ValueTask.FromResult(false);
@@ -58,12 +58,12 @@ public sealed class GridWheelTests
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
-    private sealed class Connection : IDatabaseConnection
+    private sealed class Connection(int rows) : IDatabaseConnection
     {
         public string ServerVersion => "1";
 
         public ValueTask<IResultReader> ExecuteAsync(string sql, IReadOnlyList<QueryParameter> parameters, CancellationToken cancellationToken) =>
-            ValueTask.FromResult<IResultReader>(new Wide());
+            ValueTask.FromResult<IResultReader>(new Wide(rows));
 
         public ValueTask<IReadOnlyList<string>> ListDatabasesAsync(CancellationToken cancellationToken) => ValueTask.FromResult<IReadOnlyList<string>>([]);
 
@@ -79,7 +79,7 @@ public sealed class GridWheelTests
         {
             var profile = new ConnectionProfile(Guid.NewGuid(), "p", DatabaseDialect.PostgreSql, "h", 1, "d", "u", null, null);
             var editor = new AvaloniaSqlEditor { Text = "SELECT 1;" };
-            var tab = new QueryTabViewModel(new ConnectionSession(profile, new Connection(), SchemaSnapshot.Empty, null), editor, new History(), new Settings(), new ImmediateDispatcher(), new Dialogs());
+            var tab = new QueryTabViewModel(new ConnectionSession(profile, new Connection(200), SchemaSnapshot.Empty, null), editor, new History(), new Settings(), new UiThreadDispatcher(), new Dialogs());
             var view = new QueryTabView { DataContext = tab };
             var window = new Window { Width = 900, Height = 600, Content = view };
             window.Show();
@@ -101,6 +101,32 @@ public sealed class GridWheelTests
                 var bar = grid.TranslatePoint(new Point(grid.Bounds.Width - 5, 100), window)!.Value;
                 window.MouseWheel(bar, new Vector(0, -1));
                 Assert.True(grid.Canvas.ScrollY > before);
+            }
+            finally
+            {
+                window.Close();
+            }
+        }, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task Wheel_BelowTheLastRow_StillScrollsHorizontally()
+    {
+        await Headless.Session.Dispatch(async () =>
+        {
+            var profile = new ConnectionProfile(Guid.NewGuid(), "p", DatabaseDialect.PostgreSql, "h", 1, "d", "u", null, null);
+            var editor = new AvaloniaSqlEditor { Text = "SELECT 1;" };
+            var tab = new QueryTabViewModel(new ConnectionSession(profile, new Connection(2), SchemaSnapshot.Empty, null), editor, new History(), new Settings(), new UiThreadDispatcher(), new Dialogs());
+            var view = new QueryTabView { DataContext = tab };
+            var window = new Window { Width = 900, Height = 600, Content = view };
+            window.Show();
+            try
+            {
+                await tab.RunCommand.ExecuteAsync(null);
+                var grid = view.FindControl<DataGridView>("ResultGrid")!;
+                var empty = grid.TranslatePoint(new Point(200, grid.Bounds.Height - 60), window)!.Value;
+                window.MouseWheel(empty, new Vector(0, -1), RawInputModifiers.Shift);
+                Assert.True(grid.Canvas.ScrollX > 0);
             }
             finally
             {
