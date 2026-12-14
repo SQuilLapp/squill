@@ -18,11 +18,11 @@ internal static partial class Raw
     private static partial short SQLExecDirectW(nint stmt, string sql, int length);
     [LibraryImport(Lib)] private static partial short SQLNumResultCols(nint stmt, out short count);
     [LibraryImport(Lib)] private static partial short SQLFetch(nint stmt);
-    [LibraryImport(Lib)] private static unsafe partial short SQLGetData(nint stmt, ushort column, short targetType, char* buffer, nint bufferLength, nint* indicator);
+    [LibraryImport(Lib)] private static partial short SQLGetData(nint stmt, ushort column, short targetType, Span<byte> buffer, nint bufferLength, out nint indicator);
     [LibraryImport(Lib)] private static partial short SQLFreeHandle(short type, nint handle);
-    [LibraryImport(Lib)] private static unsafe partial short SQLGetDiagRecW(short type, nint handle, short record, char* state, int* native, char* message, short messageMax, short* length);
+    [LibraryImport(Lib)] private static partial short SQLGetDiagRecW(short type, nint handle, short record, Span<byte> state, out int native, Span<byte> message, short messageMax, out short length);
 
-    public static unsafe void Run(string connectionString, string sql)
+    public static void Run(string connectionString, string sql)
     {
         Check(SQLAllocHandle(SqlHandleEnv, 0, out var env), SqlHandleEnv, 0, "env");
         Check(SQLSetEnvAttr(env, SqlAttrOdbcVersion, SqlOv3, 0), SqlHandleEnv, env, "version");
@@ -31,15 +31,14 @@ internal static partial class Raw
         Check(SQLAllocHandle(SqlHandleStmt, dbc, out var stmt), SqlHandleDbc, dbc, "stmt");
         Check(SQLExecDirectW(stmt, sql, -3), SqlHandleStmt, stmt, "exec");
         Check(SQLNumResultCols(stmt, out var columns), SqlHandleStmt, stmt, "cols");
-        var buffer = stackalloc char[512];
+        Span<char> buffer = stackalloc char[512];
         while (SQLFetch(stmt) == 0)
         {
             var cells = new string[columns];
             for (ushort c = 1; c <= columns; c++)
             {
-                nint indicator;
-                Check(SQLGetData(stmt, c, SqlCWChar, buffer, 1024, &indicator), SqlHandleStmt, stmt, "getdata");
-                cells[c - 1] = (int)indicator == -1 ? "NULL" : new string(buffer);
+                Check(SQLGetData(stmt, c, SqlCWChar, MemoryMarshal.AsBytes(buffer), 1024, out var indicator), SqlHandleStmt, stmt, "getdata");
+                cells[c - 1] = (int)indicator == -1 ? "NULL" : new string(buffer[..buffer.IndexOf('\0')]);
             }
 
             Console.WriteLine("  " + string.Join(" | ", cells));
@@ -50,16 +49,19 @@ internal static partial class Raw
         SQLFreeHandle(SqlHandleEnv, env);
     }
 
-    private static unsafe void Check(short rc, short type, nint handle, string what)
+    private static void Check(short rc, short type, nint handle, string what)
     {
         if (rc is 0 or 1)
             return;
-        var state = stackalloc char[6];
-        var message = stackalloc char[512];
-        int native;
-        short length;
+        Span<char> state = stackalloc char[6];
+        Span<char> message = stackalloc char[512];
+        var detail = "";
         if (handle != 0)
-            SQLGetDiagRecW(type, handle, 1, state, &native, message, 512, &length);
-        throw new InvalidOperationException($"{what} failed rc={rc}: {(handle != 0 ? new string(state) + " " + new string(message) : "")}");
+        {
+            SQLGetDiagRecW(type, handle, 1, MemoryMarshal.AsBytes(state), out _, MemoryMarshal.AsBytes(message), 512, out _);
+            detail = new string(state[..state.IndexOf('\0')]) + " " + new string(message[..message.IndexOf('\0')]);
+        }
+
+        throw new InvalidOperationException($"{what} failed rc={rc}: {detail}");
     }
 }

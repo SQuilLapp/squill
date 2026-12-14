@@ -21,9 +21,9 @@ internal static partial class OdbcNative
     [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf16)] internal static partial short SQLExecDirectW(nint statement, string sql, int length);
     [LibraryImport(Library)] internal static partial short SQLNumResultCols(nint statement, out short count);
     [LibraryImport(Library)]
-    internal static unsafe partial short SQLDescribeColW(nint statement, ushort column, char* name, short nameMax, short* nameLength, short* dataType, nuint* size, short* decimals, short* nullable);
+    internal static partial short SQLDescribeColW(nint statement, ushort column, Span<byte> name, short nameMax, out short nameLength, out short dataType, nint size, nint decimals, nint nullable);
     [LibraryImport(Library)] internal static partial short SQLFetch(nint statement);
-    [LibraryImport(Library)] internal static unsafe partial short SQLGetData(nint statement, ushort column, short targetType, char* buffer, nint bufferLength, nint* indicator);
+    [LibraryImport(Library)] internal static partial short SQLGetData(nint statement, ushort column, short targetType, Span<byte> buffer, nint bufferLength, ref nint indicator);
     [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf16)] internal static partial short SQLPrepareW(nint statement, string sql, int length);
     [LibraryImport(Library)]
     internal static partial short SQLBindParameter(nint statement, ushort number, short inputOutputType, short valueType, short parameterType, nuint columnSize, short decimalDigits, nint value, nint bufferLength, nint indicator);
@@ -32,10 +32,10 @@ internal static partial class OdbcNative
     [LibraryImport(Library)] internal static partial short SQLSetConnectAttrW(nint connection, int attribute, nint value, int length);
     [LibraryImport(Library)] internal static partial short SQLEndTran(short handleType, nint handle, short completionType);
     [LibraryImport(Library)] internal static partial short SQLMoreResults(nint statement);
-    [LibraryImport(Library)] internal static unsafe partial short SQLRowCount(nint statement, nint* rows);
+    [LibraryImport(Library)] internal static partial short SQLRowCount(nint statement, ref nint rows);
     [LibraryImport(Library)] internal static partial short SQLCloseCursor(nint statement);
     [LibraryImport(Library)]
-    internal static unsafe partial short SQLGetDiagRecW(short handleType, nint handle, short record, char* state, int* native, char* message, short messageMax, short* length);
+    internal static partial short SQLGetDiagRecW(short handleType, nint handle, short record, Span<byte> state, out int native, Span<byte> message, short messageMax, out short length);
 
     private const int LcAll = 0;
 

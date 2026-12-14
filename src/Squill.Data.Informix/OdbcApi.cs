@@ -1,7 +1,9 @@
+using System.Runtime.InteropServices;
+
 namespace Squill.Data.Informix;
 
 /// <summary>The real <see cref="IOdbcApi"/>: forwards to <see cref="OdbcNative"/>.</summary>
-internal sealed unsafe class OdbcApi : IOdbcApi
+internal sealed class OdbcApi : IOdbcApi
 {
     private const int SqlCWChar = -8;
     private const short SqlNts = -3, SqlCBinary = -2, SqlParamInput = 1, SqlCommit = 0, SqlRollback = 1;
@@ -45,15 +47,11 @@ internal sealed unsafe class OdbcApi : IOdbcApi
     public short DescribeCol(nint statement, ushort column, out string name, out short sqlType)
     {
         var buffer = new char[256];
-        short length = 0, type = 0;
-        short rc;
-        fixed (char* p = buffer)
-            rc = OdbcNative.SQLDescribeColW(statement, column, p, (short)buffer.Length, &length, &type, null, null, null);
+        var rc = OdbcNative.SQLDescribeColW(statement, column, MemoryMarshal.AsBytes(buffer.AsSpan()), (short)buffer.Length, out var length, out var type, 0, 0, 0);
         if (length >= buffer.Length && rc is 0 or 1)
         {
             buffer = new char[length + 1];
-            fixed (char* p = buffer)
-                rc = OdbcNative.SQLDescribeColW(statement, column, p, (short)buffer.Length, &length, &type, null, null, null);
+            rc = OdbcNative.SQLDescribeColW(statement, column, MemoryMarshal.AsBytes(buffer.AsSpan()), (short)buffer.Length, out length, out type, 0, 0, 0);
         }
 
         name = new string(buffer, 0, Math.Clamp((int)length, 0, buffer.Length - 1));
@@ -68,9 +66,7 @@ internal sealed unsafe class OdbcApi : IOdbcApi
     public short GetData(nint statement, ushort column, Span<char> buffer, out nint indicator)
     {
         nint length = 0; // SQLLEN is 8 bytes but the driver may write 4: start from zero.
-        short rc;
-        fixed (char* p = buffer)
-            rc = OdbcNative.SQLGetData(statement, column, SqlCWChar, p, buffer.Length * sizeof(char), &length);
+        var rc = OdbcNative.SQLGetData(statement, column, SqlCWChar, MemoryMarshal.AsBytes(buffer), buffer.Length * sizeof(char), ref length);
         indicator = length;
         return rc;
     }
@@ -99,9 +95,7 @@ internal sealed unsafe class OdbcApi : IOdbcApi
     public short GetBinary(nint statement, ushort column, Span<byte> buffer, out nint indicator)
     {
         nint length = 0;
-        short rc;
-        fixed (byte* p = buffer)
-            rc = OdbcNative.SQLGetData(statement, column, SqlCBinary, (char*)p, buffer.Length, &length);
+        var rc = OdbcNative.SQLGetData(statement, column, SqlCBinary, buffer, buffer.Length, ref length);
         indicator = length;
         return rc;
     }
@@ -113,7 +107,7 @@ internal sealed unsafe class OdbcApi : IOdbcApi
     public short RowCount(nint statement, out int rows)
     {
         nint count = 0;
-        var rc = OdbcNative.SQLRowCount(statement, &count);
+        var rc = OdbcNative.SQLRowCount(statement, ref count);
         rows = (int)count;
         return rc;
     }
@@ -124,15 +118,11 @@ internal sealed unsafe class OdbcApi : IOdbcApi
     /// <inheritdoc/>
     public bool GetDiagRec(short handleType, nint handle, short record, out string sqlState, out int nativeError, out string message)
     {
-        var state = stackalloc char[6];
+        Span<char> state = stackalloc char[6];
         var text = new char[1024];
-        var native = 0;
-        short length = 0;
-        short rc;
-        fixed (char* p = text)
-            rc = OdbcNative.SQLGetDiagRecW(handleType, handle, record, state, &native, p, (short)text.Length, &length);
+        var rc = OdbcNative.SQLGetDiagRecW(handleType, handle, record, MemoryMarshal.AsBytes(state), out var native, MemoryMarshal.AsBytes(text.AsSpan()), (short)text.Length, out var length);
         var ok = rc is 0 or 1;
-        sqlState = ok ? new string(state, 0, 5) : "";
+        sqlState = ok ? new string(state[..5]) : "";
         nativeError = native;
         message = ok ? new string(text, 0, Math.Clamp((int)length, 0, text.Length - 1)) : "";
         return ok;
