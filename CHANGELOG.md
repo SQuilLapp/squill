@@ -6,26 +6,17 @@
 
 ## [Unreleased]
 
+_Nothing yet._
+
+## [0.6.0] - 2026-12-14
+
 ### Added
 
 - ClickHouse is a supported engine, read-only: its own tile and icon in the connection editor (default port 8123), explorer, query tabs with ClickHouse highlighting and completion; grid editing, transactions and the table designer are refused with a message.
 - Cross-engine schema compare now also accepts a MySQL or MariaDB source with a PostgreSQL target (same type mapping review, equivalent rows and PostgreSQL migration script).
-
-### Fixed
-
-- A MySQL / MariaDB schema dump no longer qualifies view bodies with the source database, so a restored view reads the tables of the database it was restored into.
-- Saving a connection on a fresh install no longer crashes (deleting a secret when the secrets folder did not exist yet threw an unhandled error).
-
-### Added
-
 - Import connections from DBeaver, both heads: `Database > Import from DBeaver...` reads a `.dbp` export or a `data-sources.json`, previews each connection with its engine and target, and creates the ticked ones. Saved passwords are never imported; unsupported engines are listed as not importable.
 - AI assistant, both heads: an `Include sample rows (5)` check box (shown only when `Allow sample rows` is on in the settings) adds the first rows of the current result to one request, visible in the preview, and a fix reply shows the failed and the proposed statement in two linked diff panes.
 - AI assistant (optional, off by default), both heads: a panel under the editor to generate SQL, explain a statement and fix a failed one with an OpenAI-compatible or Anthropic provider (a local Ollama or LM Studio works too). Every request is shown in full and sent only when you press `Send`; table structure only, no rows; the API key stays in the system secret store. See `Settings > AI assistant`.
-
-## [0.6.0] - 2026-12-04
-
-### Added
-
 - Grid, both heads: a small arrow button inside foreign key cells opens the referenced row (a menu when the column belongs to several keys); `Ctrl+B` does the same.
 - `Help > Report an issue...` in both heads: shows the exact text (app version, head, OS, language; nothing else) and opens the GitHub new-issue page with it after you confirm.
 - Local history of scripts, in both heads: saves and a 5-minute snapshot of unsaved or scratch tabs are kept on disk (30 days, 200 MB); `Local history...` in the palette lists the versions, opens a diff against the current text and `Restore this version` puts it back.
@@ -66,6 +57,8 @@
 
 ### Fixed
 
+- A MySQL / MariaDB schema dump no longer qualifies view bodies with the source database, so a restored view reads the tables of the database it was restored into.
+- Saving a connection on a fresh install no longer crashes (deleting a secret when the secrets folder did not exist yet threw an unhandled error).
 - Following a foreign key on PostgreSQL no longer fails with `operator does not exist: integer = text`: the followed value is bound with its column type.
 - WinUI: opening the parameters panel (any query with `@name`, `:name` or `${name}`) no longer crashes the app; typed hints (number, date, boolean) now bind typed values.
 - WinUI: the first query tab's editor no longer stops accepting typed text after another tab is added.
