@@ -46,7 +46,7 @@ public static class ForeignKeyFollowScenario
             var schema = profile.Dialect switch { DatabaseDialect.PostgreSql => "public", DatabaseDialect.SqlServer => "dbo", _ => profile.Database };
 
             var editor = new StubSqlEditor();
-            var tab = new QueryTabViewModel(session, editor, new History(), new ScenarioSettings(), new ImmediateDispatcher(), new Dialogs());
+            var tab = new QueryTabViewModel(session, editor, new History(), new ScenarioSettings(), new ImmediateDispatcher(), new ScenarioDialogs());
             var child = await RunAsync(tab, editor, $"select * from {SqlQuoting.QualifiedName(schema, "ff_child", profile.Dialect)}");
             var single = Assert.Single(child.ForeignKeysAt(1));
             var composite = Assert.Single(child.ForeignKeysAt(2));
@@ -92,7 +92,7 @@ public static class ForeignKeyFollowScenario
     // Runs the request like WorkspaceViewModel.FollowOnAsync: a new tab with the preset values.
     private static async Task AssertOneRowAsync(ConnectionSession session, FollowRequest request, string expected)
     {
-        var tab = new QueryTabViewModel(session, new StubSqlEditor { Text = request.Sql }, new History(), new ScenarioSettings(), new ImmediateDispatcher(), new Dialogs())
+        var tab = new QueryTabViewModel(session, new StubSqlEditor { Text = request.Sql }, new History(), new ScenarioSettings(), new ImmediateDispatcher(), new ScenarioDialogs())
         {
             PresetValues = request.Values.ToDictionary(v => v.Name),
         };
@@ -112,22 +112,4 @@ public static class ForeignKeyFollowScenario
         public ValueTask ClearAsync(CancellationToken ct) => ValueTask.CompletedTask;
     }
 
-    private sealed class Dialogs : IDialogService
-    {
-        public ValueTask<bool> ConfirmSshHostKeyAsync(Squill.Platform.Ssh.SshHostKeyRequest request) => ValueTask.FromResult(false);
-
-        public ValueTask<Squill.Presentation.Safety.ProductionConfirmationResult> ConfirmProductionAsync(Squill.Presentation.Safety.ProductionConfirmationRequest request) =>
-            ValueTask.FromResult(new Squill.Presentation.Safety.ProductionConfirmationResult(true, false));
-
-        public ValueTask<Squill.Presentation.Safety.TransactionChoice> AskTransactionAsync(Squill.Presentation.Safety.TransactionCloseRequest request) =>
-            ValueTask.FromResult(Squill.Presentation.Safety.TransactionChoice.Rollback);
-
-        public ValueTask<bool> ConfirmAsync(string title, string message) => ValueTask.FromResult(true);
-
-        public ValueTask<string?> PromptAsync(string title, string message, string? initial) => ValueTask.FromResult(initial);
-
-        public ValueTask<string?> PickSaveFileAsync(string suggestedName, string extension) => ValueTask.FromResult<string?>(null);
-
-        public ValueTask ShowErrorAsync(string title, string message) => ValueTask.CompletedTask;
-    }
 }

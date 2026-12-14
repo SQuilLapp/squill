@@ -26,17 +26,7 @@ public static class SchemaDumpFlowScenario
     /// <param name="createTargetSql">A statement run through <paramref name="source"/> that creates the target database; <c>null</c> when it already exists.</param>
     public static async Task RunAsync(IDatabaseProvider provider, ConnectionProfile source, ConnectionProfile target, string? password, string? createTargetSql)
     {
-        if (createTargetSql is not null)
-        {
-            await using var admin = await provider.OpenAsync(source, password, CancellationToken.None);
-            await RunAsync(admin, createTargetSql);
-        }
-
-        var registry = new ProviderRegistry();
-        registry.Register(provider);
-        var manager = new SessionManager(registry, new ScenarioProfileStore(password), new ScenarioTunnelFactory());
-        var sourceSession = await manager.OpenAsync(source, CancellationToken.None);
-        var targetSession = await manager.OpenAsync(target, CancellationToken.None);
+        var (manager, sourceSession, targetSession) = await ScenarioSessions.OpenPairAsync(provider, source, target, password, createTargetSql);
         var path = Path.Combine(Path.GetTempPath(), $"squill-dump-{Guid.NewGuid():N}.sql");
         try
         {

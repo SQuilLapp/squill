@@ -29,17 +29,7 @@ public static class SchemaCompareFlowScenario
     /// <param name="createTargetSql">A statement run through <paramref name="source"/> that creates the target database; <c>null</c> when it already exists (SQLite creates its file).</param>
     public static async Task RunAsync(IDatabaseProvider provider, ConnectionProfile source, ConnectionProfile target, string? password, string? createTargetSql)
     {
-        if (createTargetSql is not null)
-        {
-            await using var admin = await provider.OpenAsync(source, password, CancellationToken.None);
-            await RunAsync(admin, createTargetSql);
-        }
-
-        var registry = new ProviderRegistry();
-        registry.Register(provider);
-        var manager = new SessionManager(registry, new ScenarioProfileStore(password), new ScenarioTunnelFactory());
-        var sourceSession = await manager.OpenAsync(source, CancellationToken.None);
-        var targetSession = await manager.OpenAsync(target, CancellationToken.None);
+        var (manager, sourceSession, targetSession) = await ScenarioSessions.OpenPairAsync(provider, source, target, password, createTargetSql);
         try
         {
             await RunAsync(sourceSession.Connection, "create table cmp_a (id integer primary key, name varchar(50), note varchar(20))");
@@ -47,7 +37,7 @@ public static class SchemaCompareFlowScenario
             await RunAsync(targetSession.Connection, "create table cmp_a (id integer primary key, name varchar(50))");
             await RunAsync(targetSession.Connection, "create table cmp_old (id integer primary key)");
 
-            using var vm = new SchemaCompareViewModel(() => [sourceSession, targetSession], new Dialogs());
+            using var vm = new SchemaCompareViewModel(() => [sourceSession, targetSession], new ScenarioDialogs(true));
             vm.SelectSource(sourceSession);
             Assert.Equal(targetSession, vm.Target?.Session);
 
@@ -80,21 +70,4 @@ public static class SchemaCompareFlowScenario
         }
     }
 
-    private sealed class Dialogs : IDialogService
-    {
-        public ValueTask<bool> ConfirmSshHostKeyAsync(Squill.Platform.Ssh.SshHostKeyRequest request) => ValueTask.FromResult(false);
-
-        public ValueTask<ProductionConfirmationResult> ConfirmProductionAsync(ProductionConfirmationRequest request) =>
-            ValueTask.FromResult(new ProductionConfirmationResult(true, false));
-
-        public ValueTask<TransactionChoice> AskTransactionAsync(TransactionCloseRequest request) => ValueTask.FromResult(TransactionChoice.Rollback);
-
-        public ValueTask<bool> ConfirmAsync(string title, string message) => ValueTask.FromResult(true);
-
-        public ValueTask<string?> PromptAsync(string title, string message, string? initial) => ValueTask.FromResult(initial);
-
-        public ValueTask<string?> PickSaveFileAsync(string suggestedName, string extension) => ValueTask.FromResult<string?>(null);
-
-        public ValueTask ShowErrorAsync(string title, string message) => ValueTask.FromException(new InvalidOperationException($"{title}: {message}"));
-    }
 }

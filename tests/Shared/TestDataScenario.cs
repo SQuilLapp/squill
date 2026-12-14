@@ -57,7 +57,7 @@ public static class TestDataScenario
     private static async Task FillAsync(ConnectionSession session, string name, int rows)
     {
         var table = session.Schema.Tables.First(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase));
-        var vm = new TestDataViewModel(session, table, new Dialogs()) { RowCount = rows };
+        var vm = new TestDataViewModel(session, table, new ScenarioDialogs()) { RowCount = rows };
         await vm.GenerateAsync();
         Assert.True(vm.Error.Length == 0, vm.Error);
         Assert.Equal((rows, 0), ((int)vm.Result!.Inserted, (int)vm.Result.Rejected));
@@ -76,22 +76,4 @@ public static class TestDataScenario
         return [.. rows.Select(r => string.Join('|', r.Select(c => Convert.ToString(c, CultureInfo.InvariantCulture))))];
     }
 
-    private sealed class Dialogs : IDialogService
-    {
-        public ValueTask<bool> ConfirmSshHostKeyAsync(Squill.Platform.Ssh.SshHostKeyRequest request) => ValueTask.FromResult(false);
-
-        public ValueTask<Squill.Presentation.Safety.ProductionConfirmationResult> ConfirmProductionAsync(Squill.Presentation.Safety.ProductionConfirmationRequest request) =>
-            ValueTask.FromResult(new Squill.Presentation.Safety.ProductionConfirmationResult(true, false));
-
-        public ValueTask<Squill.Presentation.Safety.TransactionChoice> AskTransactionAsync(Squill.Presentation.Safety.TransactionCloseRequest request) =>
-            ValueTask.FromResult(Squill.Presentation.Safety.TransactionChoice.Rollback);
-
-        public ValueTask<bool> ConfirmAsync(string title, string message) => ValueTask.FromResult(true);
-
-        public ValueTask<string?> PromptAsync(string title, string message, string? initial) => ValueTask.FromResult(initial);
-
-        public ValueTask<string?> PickSaveFileAsync(string suggestedName, string extension) => ValueTask.FromResult<string?>(null);
-
-        public ValueTask ShowErrorAsync(string title, string message) => ValueTask.CompletedTask;
-    }
 }

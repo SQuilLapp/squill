@@ -355,7 +355,7 @@ public static class GridEditScenario
             _tab = new QueryTabViewModel(session, _editor, new History(), new ScenarioSettings(), new ImmediateDispatcher(), Dialogs);
         }
 
-        public Dialogs Dialogs { get; } = new();
+        public ScenarioDialogs Dialogs { get; } = new();
 
         public string T(string name) => SqlQuoting.QualifiedName(_schema, name, _dialect);
 
@@ -383,30 +383,6 @@ public static class GridEditScenario
         }
     }
 
-    private sealed class Dialogs : IDialogService
-    {
-        public List<(string Title, string Message)> Errors { get; } = [];
-
-        public ValueTask<bool> ConfirmSshHostKeyAsync(Squill.Platform.Ssh.SshHostKeyRequest request) => ValueTask.FromResult(false);
-
-        public ValueTask<Squill.Presentation.Safety.ProductionConfirmationResult> ConfirmProductionAsync(Squill.Presentation.Safety.ProductionConfirmationRequest request) =>
-            ValueTask.FromResult(new Squill.Presentation.Safety.ProductionConfirmationResult(true, false));
-
-        public ValueTask<Squill.Presentation.Safety.TransactionChoice> AskTransactionAsync(Squill.Presentation.Safety.TransactionCloseRequest request) =>
-            ValueTask.FromResult(Squill.Presentation.Safety.TransactionChoice.Rollback);
-
-        public ValueTask<bool> ConfirmAsync(string title, string message) => ValueTask.FromResult(true);
-
-        public ValueTask<string?> PromptAsync(string title, string message, string? initial) => ValueTask.FromResult(initial);
-
-        public ValueTask<string?> PickSaveFileAsync(string suggestedName, string extension) => ValueTask.FromResult<string?>(null);
-
-        public ValueTask ShowErrorAsync(string title, string message)
-        {
-            Errors.Add((title, message));
-            return ValueTask.CompletedTask;
-        }
-    }
 
     private sealed class History : IQueryHistoryStore
     {

@@ -43,7 +43,7 @@ public static class ImportScenario
             await ExecAsync(session, $"CREATE TABLE {name} (id int NOT NULL PRIMARY KEY, label varchar(10) NOT NULL{check}, amount decimal(10,2) NULL, due date NULL)");
             await session.RefreshSchemaAsync(Ct);
             var table = session.Schema.Tables.First(t => string.Equals(t.Name, "imp_orders", StringComparison.OrdinalIgnoreCase));
-            var runner = new ImportRunner(new Dialogs());
+            var runner = new ImportRunner(new ScenarioDialogs());
             var file = Path.Combine(dir, "commandes_2026.csv");
             WriteCsv(file, Rows, bad: true);
 
@@ -135,22 +135,4 @@ public static class ImportScenario
         }
     }
 
-    private sealed class Dialogs : IDialogService
-    {
-        public ValueTask<bool> ConfirmSshHostKeyAsync(Squill.Platform.Ssh.SshHostKeyRequest request) => ValueTask.FromResult(false);
-
-        public ValueTask<Squill.Presentation.Safety.ProductionConfirmationResult> ConfirmProductionAsync(Squill.Presentation.Safety.ProductionConfirmationRequest request) =>
-            ValueTask.FromResult(new Squill.Presentation.Safety.ProductionConfirmationResult(true, false));
-
-        public ValueTask<Squill.Presentation.Safety.TransactionChoice> AskTransactionAsync(Squill.Presentation.Safety.TransactionCloseRequest request) =>
-            ValueTask.FromResult(Squill.Presentation.Safety.TransactionChoice.Rollback);
-
-        public ValueTask<bool> ConfirmAsync(string title, string message) => ValueTask.FromResult(true);
-
-        public ValueTask<string?> PromptAsync(string title, string message, string? initial) => ValueTask.FromResult(initial);
-
-        public ValueTask<string?> PickSaveFileAsync(string suggestedName, string extension) => ValueTask.FromResult<string?>(null);
-
-        public ValueTask ShowErrorAsync(string title, string message) => ValueTask.CompletedTask;
-    }
 }
