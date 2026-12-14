@@ -79,23 +79,23 @@ public sealed class DataCompareView : UserControl
         ActualThemeVariantChanged += (_, _) => Paint();
         _sources.SelectionChanged += (_, _) =>
         {
-            if (!_syncing && _vm is { } vm && _sources.SelectedIndex >= 0 && _sources.SelectedIndex < vm.Sources.Count)
-                vm.Source = vm.Sources[_sources.SelectedIndex];
+            if (!_syncing && _vm is { } vm && CompareChrome.At(vm.Sources, _sources.SelectedIndex) is { } picked)
+                vm.Source = picked;
         };
         _targets.SelectionChanged += (_, _) =>
         {
-            if (!_syncing && _vm is { } vm && _targets.SelectedIndex >= 0 && _targets.SelectedIndex < vm.Targets.Count)
-                vm.Target = vm.Targets[_targets.SelectedIndex];
+            if (!_syncing && _vm is { } vm && CompareChrome.At(vm.Targets, _targets.SelectedIndex) is { } picked)
+                vm.Target = picked;
         };
         _sourceTables.SelectionChanged += (_, _) =>
         {
-            if (!_syncing && _vm is { } vm && _sourceTables.SelectedIndex >= 0 && _sourceTables.SelectedIndex < vm.SourceTables.Count)
-                vm.SourceTable = vm.SourceTables[_sourceTables.SelectedIndex];
+            if (!_syncing && _vm is { } vm && CompareChrome.At(vm.SourceTables, _sourceTables.SelectedIndex) is { } picked)
+                vm.SourceTable = picked;
         };
         _targetTables.SelectionChanged += (_, _) =>
         {
-            if (!_syncing && _vm is { } vm && _targetTables.SelectedIndex >= 0 && _targetTables.SelectedIndex < vm.TargetTables.Count)
-                vm.TargetTable = vm.TargetTables[_targetTables.SelectedIndex];
+            if (!_syncing && _vm is { } vm && CompareChrome.At(vm.TargetTables, _targetTables.SelectedIndex) is { } picked)
+                vm.TargetTable = picked;
         };
         foreach (var chip in (ToggleButton[])[_changed, _onlySource, _onlyTarget])
             chip.IsCheckedChanged += (_, _) => RebuildList();
@@ -321,20 +321,6 @@ public sealed class DataCompareView : UserControl
         chip.Padding = new Thickness(10, 3);
     }
 
-    private static (string Back, string Fore, string Glyph) KindStyle(RowDifferenceKind kind) => kind switch
-    {
-        RowDifferenceKind.OnlyInSource => ("SquillCellAddedBrush", "SquillSuccessBrush", "+"),
-        RowDifferenceKind.OnlyInTarget => ("SquillCellDeletedBrush", "SquillDangerBrush", "-"),
-        _ => ("SquillAccentSoftBrush", "SquillAccentTextBrush", "~"),
-    };
-
-    private static string KindText(RowDifferenceKind kind) => UiText.Format(kind switch
-    {
-        RowDifferenceKind.OnlyInSource => "datacompare.onlySource",
-        RowDifferenceKind.OnlyInTarget => "datacompare.onlyTarget",
-        _ => "datacompare.changed",
-    }, "").Trim();
-
     // ---- syncing ----
 
     private void SyncPickers()
@@ -342,10 +328,10 @@ public sealed class DataCompareView : UserControl
         if (_vm is not { } vm)
             return;
         _syncing = true;
-        Fill(_sources, vm.Sources.Select(e => e.Label), vm.Source is null ? -1 : vm.Sources.ToList().IndexOf(vm.Source));
-        Fill(_targets, vm.Targets.Select(e => e.Label), vm.Target is null ? -1 : vm.Targets.ToList().IndexOf(vm.Target));
-        Fill(_sourceTables, vm.SourceTables.Select(t => t.Name), vm.SourceTable is null ? -1 : vm.SourceTables.ToList().IndexOf(vm.SourceTable));
-        Fill(_targetTables, vm.TargetTables.Select(t => t.Name), vm.TargetTable is null ? -1 : vm.TargetTables.ToList().IndexOf(vm.TargetTable));
+        Fill(_sources, vm.Sources.Select(e => e.Label), CompareChrome.IndexOf(vm.Sources, vm.Source));
+        Fill(_targets, vm.Targets.Select(e => e.Label), CompareChrome.IndexOf(vm.Targets, vm.Target));
+        Fill(_sourceTables, vm.SourceTables.Select(t => t.Name), CompareChrome.IndexOf(vm.SourceTables, vm.SourceTable));
+        Fill(_targetTables, vm.TargetTables.Select(t => t.Name), CompareChrome.IndexOf(vm.TargetTables, vm.TargetTable));
         _syncing = false;
         _sourceChip.BorderBrush = vm.Source is { } s ? EnvironmentBrush(s.Environment) : Brush("SquillBorderBrush");
         _targetChip.BorderBrush = vm.Target is { } t ? EnvironmentBrush(t.Environment) : Brush("SquillBorderBrush");
@@ -402,29 +388,18 @@ public sealed class DataCompareView : UserControl
         _deletes.IsChecked = vm.IncludeDeletes;
         _scriptInfo.Text = vm.Script.Length > 0 ? UiText.Format("datacompare.scriptInfo", vm.ScriptChangeCount) : UiText.Get("datacompare.scriptEmpty");
         var production = vm.Environment == ConnectionEnvironment.Production;
-        _execute.Content = vm.IsExecuting ? UiText.Get("compare.running")
-            : production ? UiText.Format("compare.executeIn", UiText.Get("status.production")) : UiText.Get("compare.execute");
+        _execute.Content = CompareChrome.ExecuteLabel(vm.IsExecuting, vm.Environment);
         _execute.Classes.Set("primary", !production);
         _execute.Classes.Set("outline-danger", production);
         _execute.IsEnabled = vm.ExecuteScriptCommand.CanExecute(null);
         _generate.IsEnabled = vm.GenerateScriptCommand.CanExecute(null);
         _save.IsEnabled = vm.SaveAsCommand.CanExecute(null);
         _scriptStripe.Background = EnvironmentBrush(vm.Environment);
-        var (text, color) = vm.ExecuteError.Length > 0 ? (vm.ExecuteError, "SquillDangerBrush")
-            : vm.ExecuteSummary.Length > 0 ? (vm.ExecuteSummary, "SquillSuccessBrush")
-            : vm.FailureText.Length > 0 ? (vm.FailureText, "SquillDangerBrush")
-            : vm.KeyProblem.Length > 0 ? (vm.KeyProblem, "SquillDangerBrush")
-            : summary is { Truncated: true } ? (UiText.Format("datacompare.truncated", RowComparer.DefaultMaxDifferences), "SquillWarningBrush")
-            : ("", "SquillFg2Brush");
+        var (text, color) = CompareChrome.DataMessage(vm);
         _message.Text = text;
         _message.Foreground = Brush(color);
         _message.IsVisible = text.Length > 0;
-        _empty.Text = vm.State switch
-        {
-            CompareState.Ready when vm.Items.Count == 0 => UiText.Get("datacompare.noDifferences"),
-            CompareState.Ready => UiText.Get("datacompare.pickItem"),
-            _ => UiText.Get("datacompare.pickTables"),
-        };
+        _empty.Text = CompareChrome.DataEmptyText(vm);
         _empty.IsVisible = _selected is null;
         _syncing = false;
     }
@@ -451,7 +426,7 @@ public sealed class DataCompareView : UserControl
 
     private Border Row(DataDifferenceItem item)
     {
-        var (_, fore, glyph) = KindStyle(item.Kind);
+        var (_, fore, glyph) = CompareChrome.DataKindStyle(item.Kind);
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("16,*"), ColumnSpacing = 8 };
         var mark = new TextBlock { Text = glyph, Foreground = Brush(fore), FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
         var text = new StackPanel { Children = { new TextBlock { Text = item.Key, FontFamily = Mono, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Brush("SquillFgBrush") } } };
@@ -481,10 +456,10 @@ public sealed class DataCompareView : UserControl
         _kindBadge.IsVisible = _selected is not null;
         if (_selected is { } selected && _vm is { } vm)
         {
-            var (back, fore, _) = KindStyle(selected.Kind);
+            var (back, fore, _) = CompareChrome.DataKindStyle(selected.Kind);
             _kindBadge.Background = Brush(back);
             _kindText.Foreground = Brush(fore);
-            _kindText.Text = KindText(selected.Kind);
+            _kindText.Text = CompareChrome.DataKindText(selected.Kind);
             BuildDetail(vm, selected);
         }
 

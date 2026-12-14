@@ -61,7 +61,7 @@ public class SchemaCompareViewTests
         Assert.Contains("vm.CrossRows", code);
         Assert.Contains("MappingReviewRowViewModel.OverrideChoices", code);
         Assert.Contains("CompareState.Reviewing", code);
-        Assert.Contains("vm.PairMessage", code);
+        Assert.Contains("CompareChrome.SchemaEmptyText", code);
         Assert.Contains("row.IsMuted", code);
         Assert.Contains("row.Detail", code);
     }

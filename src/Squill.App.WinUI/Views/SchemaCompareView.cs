@@ -94,13 +94,13 @@ public sealed partial class SchemaCompareView : UserControl
         AddAccelerator("query.run", vm => vm.ExecuteScriptCommand);
         _sources.SelectionChanged += (_, _) =>
         {
-            if (!_syncing && _vm is { } vm && _sources.SelectedIndex >= 0 && _sources.SelectedIndex < vm.Sources.Count)
-                vm.Source = vm.Sources[_sources.SelectedIndex];
+            if (!_syncing && _vm is { } vm && CompareChrome.At(vm.Sources, _sources.SelectedIndex) is { } endpoint)
+                vm.Source = endpoint;
         };
         _targets.SelectionChanged += (_, _) =>
         {
-            if (!_syncing && _vm is { } vm && _targets.SelectedIndex >= 0 && _targets.SelectedIndex < vm.Targets.Count)
-                vm.Target = vm.Targets[_targets.SelectedIndex];
+            if (!_syncing && _vm is { } vm && CompareChrome.At(vm.Targets, _targets.SelectedIndex) is { } endpoint)
+                vm.Target = endpoint;
         };
         _added.Click += (_, _) => { if (_vm is { } vm) vm.ShowAdded = _added.IsChecked == true; };
         _modified.Click += (_, _) => { if (_vm is { } vm) vm.ShowModified = _modified.IsChecked == true; };
@@ -472,7 +472,7 @@ public sealed partial class SchemaCompareView : UserControl
         box.Items.Clear();
         foreach (var endpoint in endpoints)
             box.Items.Add(endpoint.Label);
-        box.SelectedIndex = selected is null ? -1 : endpoints.ToList().IndexOf(selected);
+        box.SelectedIndex = CompareChrome.IndexOf(endpoints, selected);
     }
 
     private void SyncChrome()
@@ -485,8 +485,7 @@ public sealed partial class SchemaCompareView : UserControl
         _sourceCaption.Text = vm.SourceCaption;
         _targetCaption.Text = vm.TargetCaption;
         var production = vm.Environment == ConnectionEnvironment.Production;
-        _execute.Content = vm.IsExecuting ? UiText.Get("compare.running")
-            : production ? UiText.Format("compare.executeIn", UiText.Get("status.production")) : UiText.Get("compare.execute");
+        _execute.Content = CompareChrome.ExecuteLabel(vm.IsExecuting, vm.Environment);
         _execute.Background = Brush(production ? "SquillDangerBrush" : "SquillAccentBrush");
         _execute.Foreground = Brush(production ? "SquillOnEnvProdBrush" : "SquillOnAccentBrush");
         _execute.IsEnabled = vm.ExecuteScriptCommand.CanExecute(null);
@@ -496,21 +495,12 @@ public sealed partial class SchemaCompareView : UserControl
         PaintChip(_added, "+ " + UiText.Format("compare.chip.added", vm.AddedCount), "SquillSuccessBrush", vm.ShowAdded);
         PaintChip(_modified, "~ " + UiText.Format("compare.chip.modified", vm.ModifiedCount), "SquillAccentTextBrush", vm.ShowModified);
         PaintChip(_removed, "- " + UiText.Format("compare.chip.removed", vm.RemovedCount), "SquillDangerBrush", vm.ShowRemoved);
-        var (text, color) = vm.ExecuteError.Length > 0 ? (vm.ExecuteError, "SquillDangerBrush")
-            : vm.ExecuteSummary.Length > 0 ? (vm.ExecuteSummary, "SquillSuccessBrush")
-            : vm.FailureText.Length > 0 ? (vm.FailureText, "SquillDangerBrush")
-            : (string.Join("\n", vm.ScriptNotes), "SquillWarningBrush");
+        var (text, color) = CompareChrome.SchemaMessage(vm);
         _message.Text = text;
         _message.Foreground = Brush(color);
         _message.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         _review.Visibility = vm.State == CompareState.Reviewing ? Visibility.Visible : Visibility.Collapsed;
-        _empty.Text = vm.PairMessage.Length > 0 ? vm.PairMessage : vm.State switch
-        {
-            CompareState.Ready when vm.TotalCount == 0 && vm.CrossRows.Count > 0 => UiText.Get("compare.pickItem"),
-            CompareState.Ready when vm.TotalCount == 0 => UiText.Get("compare.noDifferences"),
-            CompareState.Ready => UiText.Get("compare.pickItem"),
-            _ => UiText.Get("compare.pickEndpoints"),
-        };
+        _empty.Text = CompareChrome.SchemaEmptyText(vm);
         _empty.Visibility = vm.SelectedItem is null ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -540,12 +530,7 @@ public sealed partial class SchemaCompareView : UserControl
     {
         var box = new CheckBox { IsChecked = item.IsIncluded, MinWidth = 0, Padding = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
         box.Click += (_, _) => item.IsIncluded = box.IsChecked == true;
-        var glyphBrush = item.Difference.Kind switch
-        {
-            DifferenceKind.Added => "SquillSuccessBrush",
-            DifferenceKind.Removed => "SquillDangerBrush",
-            _ => "SquillAccentTextBrush",
-        };
+        var glyphBrush = CompareChrome.SchemaKindBrushes(item.Difference.Kind).Fore;
         var grid = new Grid { ColumnSpacing = 6 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(28) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -678,12 +663,7 @@ public sealed partial class SchemaCompareView : UserControl
         if (selected is not null)
         {
             _kindText.Text = selected.KindText;
-            var (back, fore) = selected.Difference.Kind switch
-            {
-                DifferenceKind.Added => ("SquillCellAddedBrush", "SquillSuccessBrush"),
-                DifferenceKind.Removed => ("SquillCellDeletedBrush", "SquillDangerBrush"),
-                _ => ("SquillAccentSoftBrush", "SquillAccentTextBrush"),
-            };
+            var (back, fore) = CompareChrome.SchemaKindBrushes(selected.Difference.Kind);
             _kindBadge.Background = Brush(back);
             _kindText.Foreground = Brush(fore);
             _itemSummary.Text = selected.Summary;
