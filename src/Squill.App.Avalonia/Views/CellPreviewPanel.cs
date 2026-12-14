@@ -33,9 +33,7 @@ public sealed class CellPreviewPanel : Border
     private readonly ProgressBar _working = new() { IsIndeterminate = true, Height = 2, IsVisible = false };
     private CellPreviewViewModel? _model;
     private bool _syncing;
-    private string? _mapSource;
-    private bool _showMap;
-    private int _mapRequest;
+    private readonly GeometryMapState _mapState = new();
 
     /// <summary>Creates the hidden pane.</summary>
     public CellPreviewPanel()
@@ -179,7 +177,7 @@ public sealed class CellPreviewPanel : Border
 
     private void SetMode(JsonViewMode mode)
     {
-        _showMap = false;
+        _mapState.Hide();
         if (_model is not null)
             _model.ViewMode = mode;
         Sync();
@@ -188,24 +186,7 @@ public sealed class CellPreviewPanel : Border
     // The shapes are read off the UI thread; a click on another cell while they load drops the late result.
     private void ToggleMap(bool on)
     {
-        _showMap = on;
-        var request = ++_mapRequest;
-        if (on && _mapSource is { } source)
-        {
-            _ = Load();
-
-            async Task Load()
-            {
-                var shapes = await GeometryPreviewViewModel.CreateAsync(new KeyValuePair<string, string>[] { new("1", source) });
-                if (request == _mapRequest && _showMap)
-                    _map.Attach(shapes);
-            }
-        }
-        else
-        {
-            _map.Attach(null);
-        }
-
+        _mapState.Toggle(on, _map.Attach);
         Sync();
     }
 
@@ -227,19 +208,7 @@ public sealed class CellPreviewPanel : Border
                 var binary = m.IsBinary;
                 var source = binary ? null : m.FullValue ?? m.Text;
                 var canMap = !binary && GeometryParser.LooksLikeGeometry(source);
-                if (!canMap || !string.Equals(source, _mapSource, StringComparison.Ordinal))
-                {
-                    if (_showMap)
-                    {
-                        _showMap = false;
-                        _mapRequest++;
-                        _map.Attach(null);
-                    }
-
-                    _mapSource = canMap ? source : null;
-                }
-
-                var map = _showMap && canMap;
+                var map = _mapState.Follow(source, canMap, _map.Attach);
                 _viewMap.IsVisible = canMap;
                 _viewMap.IsChecked = map;
                 _map.IsVisible = map;

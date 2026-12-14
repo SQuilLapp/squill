@@ -65,7 +65,7 @@ public class CellPreviewPanelTests
     public void Pane_offers_a_map_toggle_for_geojson_and_wkt_values()
     {
         var text = File.ReadAllText(Path.Combine("Xaml", "CellPreviewPanel.cs"));
-        foreach (var needle in new[] { "GeometryParser.LooksLikeGeometry", "geometry.viewMap", "_map.Attach(", "GeometryPreviewViewModel.CreateAsync" })
+        foreach (var needle in new[] { "GeometryParser.LooksLikeGeometry", "geometry.viewMap", "_mapState.Toggle(", "_map.Attach" })
             Assert.Contains(needle, text);
     }
 
