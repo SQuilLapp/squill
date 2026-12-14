@@ -588,6 +588,11 @@ Depends on: <card ids, ranges allowed>
 | [P22-28](phase-22/P22-28-status-bar-connection-and-stale-properties.md) | Status bar shows another connection name; Properties keeps a dropped table | P22-23 | partial |
 | [P22-24](phase-22/P22-24-sql-clickhouse-parser-constructs.md) | Sql: ClickHouse constructs the parser rejects (FINAL, PREWHERE, ARRAY JOIN, SETTINGS, array literals) | P22-18 | done |
 | [P22-25](phase-22/P22-25-clickhouse-driver-format-json.md) | ClickHouse driver: SELECT ... FORMAT JSON fails at run time | P22-24 | done |
+| [P23-01](phase-23/P23-01-presentation-assistant-yaapic-design.md) | Presentation: assistant state for the Yaapic-style panel, preview and settings | P22-07 | todo |
+| [P23-02](phase-23/P23-02-winui-assistant-docked-panel.md) | WinUI: the assistant as a right-docked panel (Yaapic layout) | P23-01 | todo |
+| [P23-03](phase-23/P23-03-winui-assistant-preview-review-settings.md) | WinUI: Yaapic-style preview, fix review dialog and the turn-on flow in settings | P23-02 | todo |
+| [P23-04](phase-23/P23-04-avalonia-assistant-docked-panel.md) | Avalonia: the assistant as a right-docked panel (Yaapic layout) | P23-01, P23-02 | todo |
+| [P23-05](phase-23/P23-05-avalonia-assistant-preview-review-settings.md) | Avalonia: Yaapic-style preview, fix review and turn-on flow; docs | P23-03, P23-04 | todo |
 
 ### Phase 9 - Visual conformance
 
@@ -760,3 +765,121 @@ Goal: fix the bugs the repository records, finish what phase 21 left half-built,
 - Decision cards that can rewrite later work: P22-20 (DB2 verdict), P22-02 (may close as not reproduced).
 - Riskiest cards: P22-17b (every write path must refuse on ClickHouse before sending anything; flows without transactional DDL never call `BeginScopeAsync`, so the gate is at each entry and a source-scan test keeps the list complete), P22-08 (DBeaver's format is not versioned; passwords are never imported), P22-12 (the comparer's mappers were hard-coded; the SQLite pair must behave exactly as before), P22-02 (heap corruption far from its cause). Bugs found by any P22 card too big for it get `P22-24` onwards (added to this index).
 - Not built (and why): Snowflake and BigQuery (no account or project to test with; [other-engines.md](../poc/other-engines.md): no cards before the owner has one), MongoDB and Redis (feasibility reports done in P21-14, [nosql.md](../poc/nosql.md); NoSQL stays out until the owner puts it in scope), PostgreSQL to SQLite and the other compare pairs (need a table-rebuild script builder), DB2 provider cards (after P22-20), binding a text-hint parameter value against a typed PostgreSQL column (P21-123 follow-up, needs an owner decision on untyped binding), the remaining "Left open by phase 20" drives other than items 3, 5 and 14.
+
+### Phase 23 - AI assistant UI designed like Yaapic's
+
+Goal: **keep every function of the AI assistant** (phase 21 P21-92 ... P21-96, phase 22 P22-05 ... P22-07) and redraw it the way the assistant of the owner's other app, Yaapic, is drawn. Sources, read-only: `D:\yaapic\docs\adr\0035-ai-assistant.md`, `0036-ai-privacy-and-providers.md`, `D:\yaapic\docs\screenshots\m9-ai\*.png` (WinUI, dark and light), `D:\yaapic\docs\tasks\milestone-9-ai\M9-76 ... M9-88`, `D:\yaapic\src\Yaapic.App.WinUI\Views\AssistantPanelView.xaml`, `AiPreviewDialog.xaml`, `AiSettingsDialog.xaml`, `ProposalReviewDialog.xaml`, `Presentation\AssistantMap.cs`, `Services\WinUIAssistantDialogs.cs`, `MainWindow.xaml`, `src\Yaapic.Localization\strings.*.json`. Yaapic has **no Avalonia assistant** (M9-86 / M9-87 are `todo`): the Avalonia cards mirror SQuilL's WinUI result. Shared rules: the [phase 21 recipe](phase-21/recipe.md) (tests first, head drives on the published exe against a local fake server, never a real key, the last head card writes README and changelog).
+
+- Branch: implement phase 23 on `feat/competitive-gaps`; do not create another branch.
+- Order: P23-01 (Presentation, with a small Platform part) -> P23-02 (WinUI panel) -> P23-03 (WinUI preview, review, settings) -> P23-04 (Avalonia panel, after P23-02) -> P23-05 (Avalonia dialogs and settings, docs, catalog clean-up).
+- Rules that do not move (SQuilL's, stronger than or equal to Yaapic's): nothing is sent without the exact preview and the `Send` button (`Enter` never sends; Yaapic's "preview each message" off switch is not adopted); Production connections never send sample rows and redact SQL literals; the assistant never runs SQL (insert, replace and apply only change the editor text, one undo step); the API key lives only in `ISecretStore`; no call without a user action. WinUI AOT: no `ItemsSource`, items built in code, no `Application.Current.Resources[...]` brush lookup.
+- Licence: Yaapic is MIT (`D:\yaapic\LICENSE`, "Copyright (c) 2026 Yaapic"). **Nothing is copied**: no file, XAML, code or asset; Yaapic's FluentIcons `Sparkle` is not used (SQuilL draws its own `SquillIconSparkle`). The layout, the order of the elements and the shape of a few texts are reimplemented in SQuilL's code-built controls, tokens and `UiText`. Should a later card copy Yaapic code, it must keep the MIT notice with it.
+
+#### What differs, and the decision
+
+| Area | Yaapic | SQuilL today | Decision |
+|---|---|---|---|
+| Placement | Panel docked on the right of the main area, beside the request tabs, full height; only in the Requests section | Panel under the editor of the query tab (with the conflict and parameters panels), reply capped at 260 px | **Adopt**: right column of the query tab view, spanning editor and results, below the query toolbar (P23-02, P23-04) |
+| Open state and width | One panel per window; starts closed; width 380 (300 ... 640) saved in `PaneWidths.Assistant` | `IsOpen` per tab; no width | **Adopt** one open state for all query tabs and the 380 / 300 ... 640 width, **session only** (SQuilL saves no splitter size; open question 5) |
+| Conversation scope | One conversation per workspace window, last 20 messages sent | One per query tab, last 12 messages sent, only the last reply shown | **Keep** per tab and 12 (each tab has its own connection and schema); **adopt** the visible transcript |
+| Toolbar entry | Sparkle icon button in the title bar, visible even when off | Text button `AI` in the query toolbar, hidden while off, hidden at the most compact toolbar level | **Adopt** icon button (new `SquillIconSparkle`), visible while off, active background when open; **keep** it in the query toolbar (it acts on the tab) |
+| Shortcut | `Ctrl+Shift+I` toggles | none | **Adopt** `assistant.toggle`, Global, `Ctrl+Shift+I` (free in the keymap) |
+| Palette | "Toggle assistant", "AI assistant settings...", "New request from description..." (only when ready) | `assistant.generate` / `explain` / `fix`, shown even when off | **Adopt**: add toggle and settings; the three actions only while ready |
+| Quick actions | Explain on the response panel and the send error banner, Generate tests, Write description; hidden (not disabled) when not ready | `Generate`, `Explain`, `Fix error` buttons beside the prompt, disabled when not ready | **Adopt** hidden-when-not-ready: `Explain` and `Fix error` as small buttons on the chips row, `Fix with AI` on the failed statement's message result; Generate is the input's `Send` |
+| Editor context menu | none for the assistant | none (LoomEditor has no SQuilL context menu) | **Keep** none (open question 8) |
+| Header | "Assistant", "{provider} - {model}" muted, New conversation (+), Settings (gear), Close | "AI assistant", busy ring, Close | **Adopt** provider line (localized provider label, not the enum name) and the three icon buttons (`SquillIconPlus`, `SquillIconSettings`, `SquillIconClose`); **keep** the title "AI assistant" (open question 7) |
+| Off / not ready | Only "The AI assistant is off for this workspace. Nothing is sent anywhere until you turn it on." and an accent `Set up...` | Reason text + `Settings...` link above a disabled prompt and disabled buttons | **Adopt**: only the reason and `Set up...` (opens Settings on the AI page) |
+| Messages | User right-aligned in the raised fill, assistant full width without fill, system lines muted italic, ring while answering | Only the last reply as prose and SQL boxes | **Adopt** all four kinds (P23-01 `Entries`) |
+| Code blocks | Language label + Copy above a read-only code editor sized to content (max 360) | Mono text in a box with `Insert`, `Replace selection`, `Copy` (and `Apply fix`) below | **Adopt** the header row (label `SQL` + ghost buttons) and the 360 px cap; **keep** the three actions inline (open question 3) |
+| Proposals and review | Fenced blocks become proposal cards (accent border) with `Review...`; a review dialog shows the diff and Replace / Append / Apply | Fix: two diff panes above the reply and `Apply fix` | **Adopt** for the fix: proposal card + `Review...` + review dialog with the two panes and `Apply fix`; check the diff direction reported reversed in P22-07 |
+| Context chips | "Active request: {name}", removable for the next message | `Include sample rows (5)` check box | **Adopt** a chips row: schema chip (connection name; Production colours and wording on Production), sample rows toggle chip (replaces the check box); the schema is always sent, so its chip is not removable |
+| Input | Multi-line, `Ctrl+Enter` sends, `Send` accent swaps with `Stop` | One line, `Enter` builds the preview, `Generate` / `Explain` / `Fix error` / `Stop` | **Adopt** multi-line, `Ctrl+Enter` builds the preview, `Send` / `Stop` swap |
+| Status line | "Tokens: {in} in, {out} out (conversation: ...)", "Tokens: unknown", optional cost | none (the reply carries the counts) | **Adopt** tokens; cost not adopted (open question 6) |
+| Errors | System line with the provider message; `Retry in N s` from `Retry-After` | Red error text | **Adopt** the system line; retry not adopted (no `Retry-After` in SQuilL's exception; open question 6) |
+| Streaming, Stop | Text streams in; Stop keeps the partial text marked "Stopped" | Whole reply at once; `Stop` cancels | **Keep** non-streaming; **adopt** the "Stopped" line |
+| Preview | "Review what will be sent"; "To {host}, model {model}"; one expander per part with a checkbox and "{n} values hidden"; "Your text", "System prompt"; bold "{chars} characters, about {tokens} tokens, {n} values hidden"; Send and Cancel both accent | Same title; Production warning; size line with URL and model; one mono box with the whole text; note "Nothing is sent until you press Send." | **Adopt** header, expanders per part (read-only, from new `AssistantPayloadPart`s that cover the payload exactly), bold summary; **keep** the Production warning on top, the note, `Send` never default and `Enter` cancels; **not adopted**: part checkboxes (open question 2), "values hidden" (no redaction count), Yaapic's accent `Cancel` (a Yaapic defect) |
+| Turn on | `Turn on` checks model and key, then a consent dialog (host, what is sent, never sent, preview first, retention or "stays on this machine"); `Turn off` without prompt | A toggle switch, no consent | **Adopt** status line + `Turn on` / `Turn off` + consent, asked at each turn on (no consent version stored; open question 9) |
+| Settings container | Modal "AI assistant settings" dialog opened from the panel | A page of the Settings window | **Keep** the page, opened on the AI page from the panel and the palette (open question 1) |
+| Providers | Presets (Anthropic, OpenAI, Ollama, LM Studio, Custom) fill the base URL; `Load models`; `Test connection` after "Contact {host}?" | Provider kind, base URL, model as free text; `Test` after its own preview | **Adopt** presets (plus Mistral, already named in SQuilL's provider label); **keep** SQuilL's `Test`; `Load models` not adopted (open question 6) |
+| Key | Vault, masked with a peek icon, `Save key` / `Remove key`, hidden when no key is needed | `ISecretStore`, password box, `Save key` / `Remove key` | **Keep** the store; **adopt** peek and hiding the row for a local URL |
+| Limits, cost, preview switch | Max output tokens, response excerpt, prices, "Show what will be sent before each message" | Max tables, sample rows switch | **Keep** SQuilL's; not adopted |
+
+#### Theme tokens (Yaapic -> SQuilL, both heads)
+
+| Yaapic | SQuilL |
+|---|---|
+| `YaapicSurfaceBaseBrush` (panel) | `SquillBgSurfaceBrush` |
+| `YaapicSurfaceRaisedBrush` (user bubble, chip, proposal card) | `SquillBgRaisedBrush` |
+| `YaapicBorderDefaultBrush` (panel edge, chip border) | `SquillBorderBrush` |
+| `YaapicBorderSubtleBrush` (header line) | `SquillBorderSubtleBrush` |
+| `YaapicAccentBorderBrush` (proposal card) | `SquillAccentBrush` |
+| `YaapicTextPrimaryBrush` / `YaapicTextSecondaryBrush` | `SquillFgBrush` / `SquillFg2Brush` (notes `SquillFg3Brush`) |
+| `YaapicDangerBrush` | `SquillDangerBrush` |
+| (Production has no Yaapic equivalent) | `SquillEnvProdSoftBrush` / `SquillEnvProdBrush` on the schema chip |
+| read-only `CodeEditorView` | mono text (`SquillFontMono`) in a `Border` `SquillBgBaseBrush` / `SquillBorderSubtleBrush`, corner 6 |
+| `AccentButtonStyle` / `YaapicSubtleButtonStyle` / `YaapicIconButtonStyle` | WinUI `PrimaryButtonStyle` / `GhostButtonStyle` / `IconButtonStyle`; Avalonia classes `primary` / `ghost` / icon button |
+| `YaapicBodyStrongTextStyle` / `YaapicBodySmallTextStyle` | SemiBold `SquillFgBrush` / 12 px `SquillFg2Brush` |
+| FluentIcons `Add`, `Settings`, `Dismiss`, `Sparkle` | `SquillIconPlus`, `SquillIconSettings`, `SquillIconClose`, new `SquillIconSparkle` |
+
+#### Texts (EN / FR; keys in `UiTextCatalogEn.cs` / `UiTextCatalogFr.cs`, added by P23-01)
+
+| Key | EN | FR |
+|---|---|---|
+| `assistant.disabled` (changed) | The AI assistant is off. Nothing is sent anywhere until you turn it on. | L'assistant IA est désactivé. Rien n'est envoyé tant que vous ne l'activez pas. |
+| `assistant.promptHint` (changed) | Describe the query you want (Ctrl+Enter to preview) | Décrivez la requête voulue (Ctrl+Entrée pour l'aperçu) |
+| `assistant.toggleTip` | AI assistant ({0}) | Assistant IA ({0}) |
+| `assistant.provider.openAi` / `assistant.provider.anthropic` | OpenAI-compatible / Anthropic | Compatible OpenAI / Anthropic |
+| `assistant.providerLine` | {0} - {1} | {0} - {1} |
+| `assistant.newConversation` | New conversation | Nouvelle conversation |
+| `assistant.settings` | AI assistant settings | Paramètres de l'assistant IA |
+| `assistant.setUp` | Set up... | Configurer... |
+| `assistant.input` | Message to the assistant | Message à l'assistant |
+| `assistant.working` | The assistant is answering | L'assistant répond |
+| `assistant.stopped` | Stopped | Arrêté |
+| `assistant.entry.explain` | Explain the statement at the caret | Expliquer l'instruction sous le curseur |
+| `assistant.entry.fix` | Fix the error: {0} | Corriger l'erreur : {0} |
+| `assistant.tokens` | Tokens: {0} in, {1} out (conversation: {2} in, {3} out) | Jetons : {0} en entrée, {1} en sortie (conversation : {2} en entrée, {3} en sortie) |
+| `assistant.tokensUnknown` | Tokens: unknown | Jetons : inconnus |
+| `assistant.chip.schema` | Schema: {0} | Schéma : {0} |
+| `assistant.chip.production` | Production: text values hidden | Production : valeurs texte masquées |
+| `assistant.chip.sampleRows` | Sample rows (5) | Lignes d'exemple (5) |
+| `assistant.proposedFix` | Proposed fix | Correction proposée |
+| `assistant.review` | Review... | Examiner... |
+| `assistant.review.title` | Review the fix | Examiner la correction |
+| `assistant.review.failed` | Failed statement | Instruction en échec |
+| `assistant.fixWithAi` | Fix with AI | Corriger avec l'IA |
+| `assistant.preview.header` | To {0}, model {1} | Vers {0}, modèle {1} |
+| `assistant.preview.summary` | {0} characters, about {1} tokens | {0} caractères, environ {1} jetons |
+| `assistant.preview.production` | This is a Production connection: text values in your SQL are replaced by '?'. Read the text below before sending it. | Connexion de production : les valeurs texte de votre SQL sont remplacées par '?'. Relisez le texte ci-dessous avant de l'envoyer. |
+| `assistant.preview.part.request` / `.sql` / `.schema` / `.sampleRows` / `.database` / `.history` / `.system` | Your request / Current SQL / Schema ({0} tables) / Sample rows / Database / Earlier messages ({0}) / System prompt | Votre demande / SQL courant / Schéma ({0} tables) / Lignes d'exemple / Base de données / Messages précédents ({0}) / Prompt système |
+| `assistant.settings.statusOn` / `statusOff` | The AI assistant is on / The AI assistant is off | L'assistant IA est activé / L'assistant IA est désactivé |
+| `assistant.settings.turnOn` / `turnOff` | Turn on / Turn off | Activer / Désactiver |
+| `assistant.settings.preset.custom` | Custom | Personnalisé |
+| `assistant.settings.needModel` | Choose a model first. | Choisissez d'abord un modèle. |
+| `assistant.settings.needKey` | Enter an API key first. | Saisissez d'abord une clé d'API. |
+| `assistant.consent.title` | Turn on the AI assistant? | Activer l'assistant IA ? |
+| `assistant.consent.sentTo` | The assistant will send data to {0}. | L'assistant enverra des données à {0}. |
+| `assistant.consent.sentToLocal` | The assistant will send data to {0}, a server on this machine. The data stays on this machine. | L'assistant enverra des données à {0}, un serveur de cette machine. Les données restent sur cette machine. |
+| `assistant.consent.sent` | What is sent: your request, the structure of the tables involved (names, columns, types, keys), the statement you work on and its error, and the earlier messages of the tab's conversation. Sample rows only when you allow them here and tick them for one request, never on a Production connection. | Ce qui est envoyé : votre demande, la structure des tables concernées (noms, colonnes, types, clés), l'instruction sur laquelle vous travaillez et son erreur, et les messages précédents de la conversation de l'onglet. Des lignes d'exemple seulement si vous les autorisez ici et les cochez pour une demande, jamais sur une connexion de production. |
+| `assistant.consent.neverSent` | What is never sent: connection passwords, the API key, the query history, other tabs and files from disk. On a Production connection, the text values in your SQL are replaced by '?'. | Ce qui n'est jamais envoyé : les mots de passe des connexions, la clé d'API, l'historique des requêtes, les autres onglets et les fichiers du disque. Sur une connexion de production, les valeurs texte de votre SQL sont remplacées par '?'. |
+| `assistant.consent.preview` | You see exactly what will be sent before each request, and nothing is sent unless you press Send. The assistant never runs SQL. | Vous voyez exactement ce qui sera envoyé avant chaque demande, et rien n'est envoyé sans que vous appuyiez sur Envoyer. L'assistant n'exécute jamais de SQL. |
+| `assistant.consent.retention` | The provider's own retention and training policy applies; SQuilL does not control it. | La politique de conservation et d'entraînement du fournisseur s'applique ; SQuilL ne la contrôle pas. |
+| `palette.action.assistant.toggle` / `keymap.action.assistant.toggle` | Show or hide the AI assistant | Afficher ou masquer l'assistant IA |
+| `palette.action.assistant.settings` | AI assistant settings... | Paramètres de l'assistant IA... |
+
+Kept as they are: `assistant.title`, `assistant.noKey`, `assistant.noSql`, `assistant.noFailure`, `assistant.changed`, `assistant.explain`, `assistant.fix`, `assistant.send`, `assistant.insert`, `assistant.replace`, `assistant.copy`, `assistant.apply`, `assistant.sampleRowsTip`, `assistant.preview.title`, `assistant.preview.note`, the other `assistant.settings.*` keys. Removed by P23-05 once unused: `assistant.button`, `assistant.settingsLink`, `assistant.sampleRows`, `assistant.preview.size`, `assistant.settings.enableTitle`, `assistant.settings.enableDesc` (and `assistant.generate` if nothing reads it).
+
+#### Open questions for the owner (defaults used by the cards until answered)
+
+1. Settings as a modal dialog opened from the panel (Yaapic) or the existing page of the Settings window? Default: the page, opened on the AI page from the panel and the palette.
+2. Let the user untick parts in the preview (Yaapic's checkboxes)? Default: no; only sample rows is optional, chosen with the chip before the preview (removing the schema would make answers worse and change the payload rules).
+3. Should `Insert` and `Replace selection` go through a review dialog too (Yaapic reviews every proposal)? Default: no, only the fix; both are one undo step and never run SQL.
+4. One conversation per window (Yaapic) or per query tab (SQuilL)? Default: per tab.
+5. Save the panel width across restarts (Yaapic) or keep it for the session (SQuilL saves no splitter size)? Default: session only.
+6. Yaapic features that add function rather than design, not carded: streaming answers, `Retry in N s`, `Load models`, token cost with user prices, max output tokens, https-only base URL for remote providers. Default: none; any of them becomes a later card if wanted.
+7. Panel title "Assistant" (Yaapic) or "AI assistant"? Default: "AI assistant" / "Assistant IA" (clearer next to SQL completion).
+8. An "Explain / Fix with AI" entry in the editor's context menu? Default: no (SQuilL has none and it needs a LoomEditor menu API).
+9. Ask the consent again of users who turned the assistant on before phase 23? Default: no.
+
+- Riskiest cards: P23-01 (the payload parts must cover the sent text exactly; the concatenation test is the guard), P23-02 (a right column narrows the toolbar and the result header; `Ctrl+Enter` is also `query.run`), P23-03 (one `ContentDialog` per `XamlRoot`: consent on the Settings window, preview and review on the main window).
+- Not built: anything in open question 6, part checkboxes, a settings dialog, a conversation per window, an editor context menu entry, Yaapic's request / script / documentation proposals (no SQuilL equivalent).
