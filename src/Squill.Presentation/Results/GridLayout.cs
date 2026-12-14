@@ -174,4 +174,70 @@ public sealed class GridLayout
 
         return column > 0 && contentX - _lefts[column] <= tolerance ? column - 1 : -1;
     }
+
+    /// <summary>Finds the column under a header point and the button under it; the resize handle wins over the buttons.</summary>
+    /// <param name="x">The point's x, in canvas coordinates.</param>
+    /// <param name="gutterWidth">The width of the row-number column.</param>
+    /// <param name="scrollX">The horizontal scroll offset.</param>
+    /// <param name="resizeTolerance">How far from a column edge the resize handle reaches.</param>
+    /// <param name="buttonsZone">The width of the sort and filter buttons together, at the right of a header.</param>
+    /// <param name="buttonWidth">The width of the filter button.</param>
+    /// <returns>The column (-1 for none) and the button (0 none, 1 sort, 2 filter).</returns>
+    public (int Column, int Button) HeaderHit(double x, double gutterWidth, double scrollX, double resizeTolerance, double buttonsZone, double buttonWidth)
+    {
+        if (x < gutterWidth || ResizeHandleAt(x - gutterWidth, scrollX, resizeTolerance) >= 0)
+        {
+            return (-1, 0);
+        }
+
+        var column = ColumnAt(x - gutterWidth + scrollX);
+        if (column < 0)
+        {
+            return (-1, 0);
+        }
+
+        var right = gutterWidth + ColumnLeft(column) + ColumnWidth(column) - scrollX;
+        var from = right - buttonsZone;
+        return (column, x < from ? 0 : x < from + buttonWidth ? 2 : 1);
+    }
+
+    /// <summary>Finds the body cell nearest a point; a point outside the columns snaps to the first or last one.</summary>
+    /// <param name="x">The point's x, in canvas coordinates.</param>
+    /// <param name="y">The point's y, in canvas coordinates.</param>
+    /// <param name="gutterWidth">The width of the row-number column.</param>
+    /// <param name="scrollX">The horizontal scroll offset.</param>
+    /// <param name="scrollY">The vertical scroll offset.</param>
+    /// <param name="rowCount">The number of rows; must be positive.</param>
+    /// <param name="columnCount">The number of columns of the data; must be positive.</param>
+    /// <returns>The row and the column.</returns>
+    public (long Row, int Column) NearestCell(double x, double y, double gutterWidth, double scrollX, double scrollY, long rowCount, int columnCount)
+    {
+        var column = ColumnAt(x - gutterWidth + scrollX);
+        if (column < 0)
+        {
+            column = x - gutterWidth + scrollX < 0 ? 0 : columnCount - 1;
+        }
+
+        return (Math.Clamp((long)((y - HeaderHeight + scrollY) / RowHeight), 0, rowCount - 1), column);
+    }
+
+    /// <summary>Captures the scroll offsets and, when the user resized a column, the column widths.</summary>
+    /// <param name="scrollX">The horizontal scroll offset.</param>
+    /// <param name="scrollY">The vertical scroll offset.</param>
+    /// <param name="userResized">Whether the user chose the widths.</param>
+    /// <returns>The memo to put back after a refresh.</returns>
+    public GridViewMemo Capture(double scrollX, double scrollY, bool userResized)
+    {
+        double[]? widths = null;
+        if (userResized)
+        {
+            widths = new double[ColumnCount];
+            for (var i = 0; i < widths.Length; i++)
+            {
+                widths[i] = ColumnWidth(i);
+            }
+        }
+
+        return new GridViewMemo(scrollX, scrollY, widths, ColumnCount);
+    }
 }

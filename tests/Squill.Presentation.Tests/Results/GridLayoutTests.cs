@@ -131,4 +131,35 @@ public sealed class GridLayoutTests
         Assert.True(layout.NeedsMeasure(false, 50, 100, false));
         Assert.False(layout.NeedsMeasure(false, 50, 100, true));
     }
+
+    [Fact]
+    public void HeaderHitFindsTheColumnAndItsButtons()
+    {
+        var layout = Make(100, 100);
+        Assert.Equal((-1, 0), layout.HeaderHit(10, 40, 0, 4, 40, 20));
+        Assert.Equal((0, 0), layout.HeaderHit(60, 40, 0, 4, 40, 20));
+        Assert.Equal((0, 2), layout.HeaderHit(105, 40, 0, 4, 40, 20));
+        Assert.Equal((0, 1), layout.HeaderHit(125, 40, 0, 4, 40, 20));
+        Assert.Equal((-1, 0), layout.HeaderHit(500, 40, 0, 4, 40, 20));
+        Assert.Equal((-1, 0), layout.HeaderHit(139, 40, 0, 4, 40, 20));
+    }
+
+    [Fact]
+    public void NearestCellSnapsToTheEdges()
+    {
+        var layout = Make(100, 100);
+        Assert.Equal((2L, 1), layout.NearestCell(190, 80, 40, 0, 0, 10, 2));
+        Assert.Equal((0L, 0), layout.NearestCell(10, 0, 40, 0, 0, 10, 2));
+        Assert.Equal((9L, 1), layout.NearestCell(900, 9999, 40, 0, 0, 10, 2));
+    }
+
+    [Fact]
+    public void CaptureKeepsWidthsOnlyWhenTheUserResized()
+    {
+        var layout = Make(100, 200);
+        Assert.Null(layout.Capture(1, 2, false).Widths);
+        var memo = layout.Capture(1, 2, true);
+        Assert.Equal([100, 200], memo.Widths!);
+        Assert.Equal((1d, 2d, 2), (memo.ScrollX, memo.ScrollY, memo.ColumnCount));
+    }
 }

@@ -326,15 +326,7 @@ public sealed partial class DataGridCanvas : Grid
     /// <returns>The memo for <see cref="RestoreView"/>.</returns>
     public GridViewMemo SaveView()
     {
-        double[]? widths = null;
-        if (_userResized)
-        {
-            widths = new double[_layout.ColumnCount];
-            for (var i = 0; i < widths.Length; i++)
-                widths[i] = _layout.ColumnWidth(i);
-        }
-
-        return new GridViewMemo(_scrollX, _scrollY, widths, _layout.ColumnCount);
+        return _layout.Capture(_scrollX, _scrollY, _userResized);
     }
 
     /// <summary>Puts back the scroll offsets (clamped) and the widths the user chose after the data source was replaced.</summary>
@@ -911,23 +903,8 @@ public sealed partial class DataGridCanvas : Grid
     }
 
     // The column under a header point and the button under it (0 none, 1 sort, 2 filter); the resize handle wins over the buttons.
-    private (int Column, int Button) HeaderHit(Point point)
-    {
-        if (point.X < GutterWidth || _layout.ResizeHandleAt(point.X - GutterWidth, _scrollX, ResizeTolerance) >= 0)
-        {
-            return (-1, 0);
-        }
-
-        var column = _layout.ColumnAt(point.X - GutterWidth + _scrollX);
-        if (column < 0)
-        {
-            return (-1, 0);
-        }
-
-        var right = GutterWidth + _layout.ColumnLeft(column) + _layout.ColumnWidth(column) - _scrollX;
-        var from = right - ButtonsZone;
-        return (column, point.X < from ? 0 : point.X < from + ButtonWidth ? 2 : 1);
-    }
+    private (int Column, int Button) HeaderHit(Point point) =>
+        _layout.HeaderHit(point.X, GutterWidth, _scrollX, ResizeTolerance, ButtonsZone, ButtonWidth);
 
     // The cell whose button box holds the point and that has the button.
     private (long Row, int Column)? FollowHit(Point point)
@@ -1088,30 +1065,11 @@ public sealed partial class DataGridCanvas : Grid
         }
 
         var text = await content.GetTextAsync();
-        string? error;
-        if (LongPaste.IsLong(text))
+        await GridPaste.RunAsync(edit, text, busy =>
         {
-            _busy = true;
-            BusyChanged?.Invoke(this, true);
-            try
-            {
-                error = await edit.PasteAsync(text, CancellationToken.None);
-            }
-            finally
-            {
-                _busy = false;
-                BusyChanged?.Invoke(this, false);
-            }
-        }
-        else
-        {
-            error = edit.Paste(text);
-        }
-
-        if (error is not null && Dialogs is { } dialogs)
-        {
-            await dialogs.ShowErrorAsync(UiText.Get("results.paste"), error);
-        }
+            _busy = busy;
+            BusyChanged?.Invoke(this, busy);
+        }, Dialogs);
     }
 
     private bool ApplyKey(VirtualKey key, bool ctrl, bool shift, IGridDataSource source)
@@ -1154,13 +1112,7 @@ public sealed partial class DataGridCanvas : Grid
             return;
         }
 
-        var column = _layout.ColumnAt(point.X - GutterWidth + _scrollX);
-        if (column < 0)
-        {
-            column = point.X - GutterWidth + _scrollX < 0 ? 0 : source.Columns.Count - 1;
-        }
-
-        var row = Math.Clamp((long)((point.Y - _layout.HeaderHeight + _scrollY) / _layout.RowHeight), 0, source.RowCount - 1);
+        var (row, column) = _layout.NearestCell(point.X, point.Y, GutterWidth, _scrollX, _scrollY, source.RowCount, source.Columns.Count);
         PressedRow = row;
         PressedColumn = column;
         if (keepSelection && Selection.Contains(row, column, source.RowCount))
@@ -1245,34 +1197,10 @@ public sealed partial class DataGridCanvas : Grid
 /// <summary>Data of <see cref="DataGridCanvas.ColumnMenuRequested"/>.</summary>
 /// <param name="column">The column whose menu is requested.</param>
 /// <param name="anchor">Where the menu hangs, in surface coordinates.</param>
-public sealed class ColumnMenuRequestedEventArgs(int column, Point anchor) : EventArgs
-{
-    /// <summary>Gets the column whose menu is requested.</summary>
-    public int Column { get; } = column;
-
-    /// <summary>Gets where the menu hangs, in surface coordinates.</summary>
-    public Point Anchor { get; } = anchor;
-}
+public sealed class ColumnMenuRequestedEventArgs(int column, Point anchor) : ColumnRequestEventArgs<Point>(column, anchor);
 
 /// <summary>Data of <see cref="DataGridCanvas.FollowCellRequested"/>.</summary>
 /// <param name="row">The row of the cell.</param>
 /// <param name="column">The column of the cell.</param>
 /// <param name="anchor">Where a choice menu hangs, in surface coordinates.</param>
-public sealed class CellRequestedEventArgs(long row, int column, Point anchor) : EventArgs
-{
-    /// <summary>Gets the row of the cell.</summary>
-    public long Row { get; } = row;
-
-    /// <summary>Gets the column of the cell.</summary>
-    public int Column { get; } = column;
-
-    /// <summary>Gets where a choice menu hangs, in surface coordinates.</summary>
-    public Point Anchor { get; } = anchor;
-}
-
-/// <summary>The scroll offsets and chosen column widths of a grid, kept across a refresh.</summary>
-/// <param name="ScrollX">The horizontal scroll offset.</param>
-/// <param name="ScrollY">The vertical scroll offset.</param>
-/// <param name="Widths">The widths of the columns when the user resized one, else <see langword="null"/>.</param>
-/// <param name="ColumnCount">The number of columns the memo was taken with.</param>
-public readonly record struct GridViewMemo(double ScrollX, double ScrollY, double[]? Widths, int ColumnCount);
+public sealed class CellRequestedEventArgs(long row, int column, Point anchor) : CellRequestEventArgs<Point>(row, column, anchor);
