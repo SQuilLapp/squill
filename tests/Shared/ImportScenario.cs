@@ -8,6 +8,7 @@ using Squill.Presentation.Import;
 using Squill.Presentation.Sessions;
 using Squill.Sql.Ddl;
 using Xunit;
+using static Squill.Data.Tests.Scenarios.ScenarioSessions;
 
 namespace Squill.Data.Tests.Scenarios;
 
@@ -29,14 +30,11 @@ public static class ImportScenario
     public static async Task<TimeSpan> RunAsync(IDatabaseProvider provider, ConnectionProfile profile, string? password)
     {
         var d = profile.Dialect;
-        var registry = new ProviderRegistry();
-        registry.Register(provider);
-        var manager = new SessionManager(registry, new ScenarioProfileStore(password), new ScenarioTunnelFactory());
-        var session = await manager.OpenAsync(profile, Ct);
+        var (manager, session) = await ScenarioSessions.OpenAsync(provider, profile, password);
         var dir = Directory.CreateTempSubdirectory("squill-import-scenario-").FullName;
         try
         {
-            var schema = d switch { DatabaseDialect.Sqlite => "main", DatabaseDialect.PostgreSql => "public", DatabaseDialect.SqlServer => "dbo", _ => profile.Database };
+            var schema = ScenarioSessions.SchemaOf(profile);
             var name = SqlQuoting.QualifiedName(schema, "imp_orders", d);
             await ExecAsync(session, $"DROP TABLE IF EXISTS {name}");
             var check = d == DatabaseDialect.Sqlite ? " CHECK (length(label) <= 10)" : string.Empty; // SQLite does not enforce varchar(n)
@@ -115,18 +113,7 @@ public static class ImportScenario
         }
     }
 
-    private static async Task ExecAsync(ConnectionSession session, string sql)
-    {
-        await using var reader = await session.Connection.ExecuteAsync(sql, [], Ct);
-        await reader.ReadAllAsync(10, Ct);
-    }
 
-    private static async Task<string[]> QueryAsync(ConnectionSession session, string sql)
-    {
-        await using var reader = await session.Connection.ExecuteAsync(sql, [], Ct);
-        var rows = await reader.ReadAllAsync(100, Ct);
-        return [.. rows.Select(r => string.Join('|', r.Select(c => Convert.ToString(c, CultureInfo.InvariantCulture))))];
-    }
 
     private sealed class Progress : IProgress<ImportProgress>
     {

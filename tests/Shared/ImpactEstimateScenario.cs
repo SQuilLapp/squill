@@ -4,6 +4,7 @@ using Squill.Platform.Profiles;
 using Squill.Presentation.Safety;
 using Squill.Presentation.Sessions;
 using Xunit;
+using static Squill.Data.Tests.Scenarios.ScenarioSessions;
 
 namespace Squill.Data.Tests.Scenarios;
 
@@ -21,10 +22,7 @@ public static class ImpactEstimateScenario
     public static async Task<IReadOnlyList<string>> RunAsync(IDatabaseProvider provider, ConnectionProfile profile, string? password, bool mariaDb = false)
     {
         var d = profile.Dialect;
-        var registry = new ProviderRegistry();
-        registry.Register(provider);
-        var manager = new SessionManager(registry, new ScenarioProfileStore(password), new ScenarioTunnelFactory());
-        var session = await manager.OpenAsync(profile, Ct);
+        var (manager, session) = await ScenarioSessions.OpenAsync(provider, profile, password);
         List<string> figures = [];
         try
         {
@@ -85,11 +83,6 @@ public static class ImpactEstimateScenario
         return [.. create, .. fill];
     }
 
-    private static async Task ExecAsync(ConnectionSession session, string sql)
-    {
-        await using var reader = await session.Connection.ExecuteAsync(sql, [], Ct);
-        await reader.ReadAllAsync(10, Ct);
-    }
 
     private static async Task<long> ScalarAsync(ConnectionSession session, string sql)
     {

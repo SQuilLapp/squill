@@ -41,13 +41,10 @@ public static class GridFilterFlowScenario
     public static async Task RunAsync(IDatabaseProvider provider, ConnectionProfile profile, string? password, GridFilterSpec spec)
     {
         var d = profile.Dialect;
-        var registry = new ProviderRegistry();
-        registry.Register(provider);
-        var manager = new SessionManager(registry, new ScenarioProfileStore(password), new ScenarioTunnelFactory());
-        var session = await manager.OpenAsync(profile, Ct);
+        var (manager, session) = await ScenarioSessions.OpenAsync(provider, profile, password);
         try
         {
-            var schema = d switch { DatabaseDialect.Sqlite => "main", DatabaseDialect.PostgreSql => "public", DatabaseDialect.SqlServer => "dbo", _ => profile.Database };
+            var schema = ScenarioSessions.SchemaOf(profile);
             var rig = new Rig(session, SqlQuoting.QualifiedName(schema, "gf_t", d));
             await Seed(rig, spec);
             await session.RefreshSchemaAsync(Ct); // the editor of a single-table result needs the key
@@ -350,19 +347,12 @@ public static class GridFilterFlowScenario
             return _tab.Results[0];
         }
 
-        public async Task ExecAsync(string sql)
-        {
-            await using var reader = await _session.Connection.ExecuteAsync(sql, [], Ct);
-            await reader.ReadAllAsync(10, Ct);
-        }
+        public Task ExecAsync(string sql)
+            => ScenarioSessions.ExecAsync(_session, sql);
 
         // Each row as its cells joined by '|' (NULL is empty).
-        public async Task<string[]> QueryAsync(string sql)
-        {
-            await using var reader = await _session.Connection.ExecuteAsync(sql, [], Ct);
-            var rows = await reader.ReadAllAsync(100, Ct);
-            return [.. rows.Select(r => string.Join('|', r.Select(c => c is null or DBNull ? "" : Convert.ToString(c, CultureInfo.InvariantCulture))))];
-        }
+        public Task<string[]> QueryAsync(string sql)
+            => ScenarioSessions.QueryAsync(_session, sql);
     }
 
     private sealed class History : IQueryHistoryStore

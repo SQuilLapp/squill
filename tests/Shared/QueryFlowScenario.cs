@@ -39,13 +39,10 @@ public static class QueryFlowScenario
     public static async Task RunAsync(IDatabaseProvider provider, ConnectionProfile profile, string? password, QueryFlowSpec spec)
     {
         var d = profile.Dialect;
-        var registry = new ProviderRegistry();
-        registry.Register(provider);
-        var manager = new SessionManager(registry, new ScenarioProfileStore(password), new ScenarioTunnelFactory());
-        var session = await manager.OpenAsync(profile, Ct);
+        var (manager, session) = await ScenarioSessions.OpenAsync(provider, profile, password);
         try
         {
-            var schema = d switch { DatabaseDialect.Sqlite => "main", DatabaseDialect.PostgreSql => "public", DatabaseDialect.SqlServer => "dbo", _ => profile.Database };
+            var schema = ScenarioSessions.SchemaOf(profile);
             var t = SqlQuoting.QualifiedName(schema, "qf_t", d);
             var rig = new Rig(session);
 

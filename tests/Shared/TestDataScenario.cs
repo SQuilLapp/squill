@@ -6,6 +6,7 @@ using Squill.Presentation.Sessions;
 using Squill.Presentation.TestData;
 using Squill.Sql.Ddl;
 using Xunit;
+using static Squill.Data.Tests.Scenarios.ScenarioSessions;
 
 namespace Squill.Data.Tests.Scenarios;
 
@@ -24,13 +25,10 @@ public static class TestDataScenario
     public static async Task RunAsync(IDatabaseProvider provider, ConnectionProfile profile, string? password)
     {
         var d = profile.Dialect;
-        var registry = new ProviderRegistry();
-        registry.Register(provider);
-        var manager = new SessionManager(registry, new ScenarioProfileStore(password), new ScenarioTunnelFactory());
-        var session = await manager.OpenAsync(profile, Ct);
+        var (manager, session) = await ScenarioSessions.OpenAsync(provider, profile, password);
         try
         {
-            var schema = d switch { DatabaseDialect.Sqlite => "main", DatabaseDialect.PostgreSql => "public", DatabaseDialect.SqlServer => "dbo", _ => profile.Database };
+            var schema = ScenarioSessions.SchemaOf(profile);
             var parent = SqlQuoting.QualifiedName(schema, "gen_parent", d);
             var child = SqlQuoting.QualifiedName(schema, "gen_child", d);
             await ExecAsync(session, $"DROP TABLE IF EXISTS {child}");
@@ -63,17 +61,6 @@ public static class TestDataScenario
         Assert.Equal((rows, 0), ((int)vm.Result!.Inserted, (int)vm.Result.Rejected));
     }
 
-    private static async Task ExecAsync(ConnectionSession session, string sql)
-    {
-        await using var reader = await session.Connection.ExecuteAsync(sql, [], Ct);
-        await reader.ReadAllAsync(10, Ct);
-    }
 
-    private static async Task<string[]> QueryAsync(ConnectionSession session, string sql)
-    {
-        await using var reader = await session.Connection.ExecuteAsync(sql, [], Ct);
-        var rows = await reader.ReadAllAsync(100, Ct);
-        return [.. rows.Select(r => string.Join('|', r.Select(c => Convert.ToString(c, CultureInfo.InvariantCulture))))];
-    }
 
 }

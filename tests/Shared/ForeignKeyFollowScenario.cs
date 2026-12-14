@@ -9,6 +9,7 @@ using Squill.Presentation.Query;
 using Squill.Presentation.Sessions;
 using Squill.Sql.Ddl;
 using Xunit;
+using static Squill.Data.Tests.Scenarios.ScenarioSessions;
 
 namespace Squill.Data.Tests.Scenarios;
 
@@ -23,10 +24,7 @@ public static class ForeignKeyFollowScenario
     /// <param name="password">The password of the profile, or <c>null</c>.</param>
     public static async Task RunAsync(IDatabaseProvider provider, ConnectionProfile profile, string? password)
     {
-        var registry = new ProviderRegistry();
-        registry.Register(provider);
-        var manager = new SessionManager(registry, new ScenarioProfileStore(password), new ScenarioTunnelFactory());
-        var session = await manager.OpenAsync(profile, Ct);
+        var (manager, session) = await ScenarioSessions.OpenAsync(provider, profile, password);
         try
         {
             foreach (var sql in new[]
@@ -65,11 +63,6 @@ public static class ForeignKeyFollowScenario
         }
     }
 
-    private static async Task ExecAsync(ConnectionSession session, string sql)
-    {
-        await using var reader = await session.Connection.ExecuteAsync(sql, [], Ct);
-        await reader.ReadAllAsync(10, Ct);
-    }
 
     private static async Task<ResultViewModel> RunAsync(QueryTabViewModel tab, StubSqlEditor editor, string sql)
     {

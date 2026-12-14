@@ -1,3 +1,4 @@
+using System.Globalization;
 using Squill.Core;
 using Squill.Presentation.Sessions;
 using Squill.Platform.Profiles;
@@ -70,6 +71,46 @@ internal sealed class ScenarioDialogs(bool throwOnError = false) : Squill.Presen
 /// <summary>Opens the source and target sessions the two-database scenarios start from.</summary>
 internal static class ScenarioSessions
 {
+    /// <summary>Gets the schema a scenario creates its tables in on the given engine.</summary>
+    /// <param name="profile">Profile of the database under test.</param>
+    /// <returns>The default schema of the engine, or the database name where a database is the schema.</returns>
+    public static string? SchemaOf(ConnectionProfile profile) =>
+        profile.Dialect switch { DatabaseDialect.Sqlite => "main", DatabaseDialect.PostgreSql => "public", DatabaseDialect.SqlServer => "dbo", _ => profile.Database };
+
+    /// <summary>Opens one profile through a <see cref="SessionManager"/> that knows only the given provider.</summary>
+    /// <param name="provider">The provider of the engine under test.</param>
+    /// <param name="profile">Profile of the database under test.</param>
+    /// <param name="password">The password of the profile, or <c>null</c>.</param>
+    /// <returns>The manager (the caller closes the session through it) and the session.</returns>
+    public static async Task<(SessionManager Manager, ConnectionSession Session)> OpenAsync(IDatabaseProvider provider, ConnectionProfile profile, string? password)
+    {
+        var registry = new ProviderRegistry();
+        registry.Register(provider);
+        var manager = new SessionManager(registry, new ScenarioProfileStore(password), new ScenarioTunnelFactory());
+        return (manager, await manager.OpenAsync(profile, CancellationToken.None));
+    }
+
+    /// <summary>Runs a statement and drops its result.</summary>
+    /// <param name="session">The session to run on.</param>
+    /// <param name="sql">The statement.</param>
+    /// <returns>A task that completes when the statement is done.</returns>
+    public static async Task ExecAsync(ConnectionSession session, string sql)
+    {
+        await using var reader = await session.Connection.ExecuteAsync(sql, [], CancellationToken.None);
+        await reader.ReadAllAsync(10, CancellationToken.None);
+    }
+
+    /// <summary>Runs a query and reads each row as its cells joined by <c>|</c> (NULL is empty).</summary>
+    /// <param name="session">The session to run on.</param>
+    /// <param name="sql">The query.</param>
+    /// <returns>One string per row.</returns>
+    public static async Task<string[]> QueryAsync(ConnectionSession session, string sql)
+    {
+        await using var reader = await session.Connection.ExecuteAsync(sql, [], CancellationToken.None);
+        var rows = await reader.ReadAllAsync(100, CancellationToken.None);
+        return [.. rows.Select(r => string.Join('|', r.Select(c => c is null or DBNull ? "" : Convert.ToString(c, CultureInfo.InvariantCulture))))];
+    }
+
     /// <summary>Optionally creates the target database, then opens both profiles through a <see cref="SessionManager"/>.</summary>
     /// <param name="provider">The provider of the engine under test.</param>
     /// <param name="source">Profile of the source database.</param>
