@@ -70,16 +70,7 @@ internal sealed class DumpWindow : Window
                 vm.FilePath = _file.Text ?? "";
         };
         global::Avalonia.Automation.AutomationProperties.SetName(_file, UiText.Get("dump.file"));
-        var browse = new Button { Content = UiText.Get("dump.browse") };
-        browse.Click += (_, _) => vm.BrowseCommand.Execute(null);
-        var fileRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
-        fileRow.Children.Add(_file);
-        Grid.SetColumn(browse, 1);
-        fileRow.Children.Add(browse);
-
-        _start.Click += (_, _) => _ = vm.StartAsync();
-        _cancel.Click += (_, _) => vm.Cancel();
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { _start, _cancel } };
+        var fileRow = JobWindowParts.FileRow(_file, () => vm.BrowseCommand.Execute(null));
 
         var top = new StackPanel { Spacing = 8 };
         top.Children.Add(new TextBlock { Text = vm.ConnectionName, FontWeight = FontWeight.SemiBold });
@@ -95,15 +86,7 @@ internal sealed class DumpWindow : Window
         top.Children.Add(Caption("dump.file"));
         top.Children.Add(fileRow);
 
-        var grid = new Grid { Margin = new Thickness(16), RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto"), RowSpacing = 8 };
-        grid.Children.Add(top);
-        Grid.SetRow(_log, 1);
-        grid.Children.Add(_log);
-        Grid.SetRow(_status, 2);
-        grid.Children.Add(_status);
-        Grid.SetRow(buttons, 3);
-        grid.Children.Add(buttons);
-        Content = grid;
+        Content = JobWindowParts.Layout(top, _log, _status, _start, _cancel, () => _ = vm.StartAsync(), vm.Cancel);
 
         Refresh();
         vm.PropertyChanged += OnChanged;
@@ -121,7 +104,7 @@ internal sealed class DumpWindow : Window
     /// <returns>A task that completes when the window is closed.</returns>
     public static async Task ShowAsync(Window owner, DumpDialogViewModel vm) => await new DumpWindow(vm).ShowDialog(owner);
 
-    private static TextBlock Caption(string key) => new TextBlock { Text = UiText.Get(key) }.Paint(TextBlock.ForegroundProperty, "SquillFg2Brush");
+    private static TextBlock Caption(string key) => JobWindowParts.Caption(key);
 
     private static CheckBox Bind(string key, bool value, Action<bool> set, bool visible)
     {
@@ -134,6 +117,10 @@ internal sealed class DumpWindow : Window
 
     private void OnChanged(object? sender, PropertyChangedEventArgs e) => Refresh();
 
+    private void Sync() =>
+        JobWindowParts.Sync(_method, _notice, _file, _log, _status, _start, _cancel,
+            new(_vm.MethodIndex, _vm.IsRunning, _vm.Notice, _vm.FilePath, _vm.Log, _vm.Status, _vm.StartCommand.CanExecute(null)));
+
     private void Refresh()
     {
         _syncing = true;
@@ -142,19 +129,9 @@ internal sealed class DumpWindow : Window
             for (var i = 0; i < _vm.Methods.Count && i < _method.Items.Count; i++)
                 if (!Equals(_method.Items[i], _vm.Methods[i].Label))
                     _method.Items[i] = _vm.Methods[i].Label;
-            _method.SelectedIndex = _vm.MethodIndex;
-            _method.IsEnabled = !_vm.IsRunning;
-            _notice.Text = _vm.Notice;
-            _notice.IsVisible = _vm.Notice.Length > 0;
             _options.IsVisible = _vm.ShowsGeneratedOptions;
             _custom.IsVisible = _vm.ShowsFormat;
-            if (_file.Text != _vm.FilePath)
-                _file.Text = _vm.FilePath;
-            _file.IsEnabled = !_vm.IsRunning;
-            _log.Text = _vm.Log;
-            _status.Text = _vm.Status;
-            _start.IsEnabled = _vm.StartCommand.CanExecute(null);
-            _cancel.Content = UiText.Get(_vm.IsRunning ? "dump.cancel" : "dump.close");
+            Sync();
         }
         finally
         {

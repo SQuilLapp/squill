@@ -34,12 +34,9 @@ public sealed partial class DumpWindow : Window
         InitializeComponent();
         _owner = owner;
         _vm = vm;
-        Title = vm.Title;
-        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "squill.ico"));
-        CaptionBar.Follow(this, Root, (FrameworkElement)owner.Content);
+        JobWindowParts.Begin(this, owner, Root, vm.Title);
         Build();
-        ModalWindow.Place(this, owner, 680, 720, true);
-        Root.KeyboardAccelerators.Add(Escape());
+        JobWindowParts.Finish(this, owner, Root, 720, _vm.Cancel);
         Refresh();
         _vm.PropertyChanged += OnChanged;
         _vm.CloseRequested += OnClose;
@@ -55,29 +52,11 @@ public sealed partial class DumpWindow : Window
     /// <summary>Gets a task that completes when the window is closed.</summary>
     public Task Closure => _closed.Task;
 
-    private KeyboardAccelerator Escape()
-    {
-        var accelerator = new KeyboardAccelerator { Key = VirtualKey.Escape };
-        accelerator.Invoked += (_, e) =>
-        {
-            e.Handled = true;
-            _vm.Cancel();
-        };
-        return accelerator;
-    }
-
     private Microsoft.UI.Xaml.Media.Brush Brush(string key) => Tokens.Brush(Root, key);
 
-    private TextBlock Heading(string text, double size)
-    {
-        var block = new TextBlock { Text = text, FontWeight = FontWeights.SemiBold };
-        if (size > 0)
-            block.FontSize = size;
-        block.Foreground = Brush("SquillFgBrush");
-        return block;
-    }
+    private TextBlock Heading(string text, double size) => JobWindowParts.Heading(Root, text, size);
 
-    private TextBlock Caption(string key) => new() { Text = UiText.Get(key), Foreground = Brush("SquillFg2Brush") };
+    private TextBlock Caption(string key) => JobWindowParts.Caption(Root, key);
 
     private static CheckBox Check(string key, bool value, Action<bool> set, bool visible)
     {
@@ -135,33 +114,9 @@ public sealed partial class DumpWindow : Window
                 _vm.FilePath = _file.Text;
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_file, UiText.Get("dump.file"));
-        var browse = new Button { Content = UiText.Get("dump.browse") };
-        browse.Click += (_, _) => _vm.BrowseCommand.Execute(null);
-        var fileRow = new Grid { ColumnSpacing = 8, ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition { Width = GridLength.Auto } } };
-        fileRow.Children.Add(_file);
-        Grid.SetColumn(browse, 1);
-        fileRow.Children.Add(browse);
-        body.Children.Add(fileRow);
+        body.Children.Add(JobWindowParts.FileRow(_file, () => _vm.BrowseCommand.Execute(null)));
 
-        _log.FontFamily = (Microsoft.UI.Xaml.Media.FontFamily)Application.Current.Resources["SquillFontMono"];
-        _log.Margin = new Thickness(24, 0, 24, 0);
-        _status.Foreground = Brush("SquillFg2Brush");
-        _start.Style = (Style)Application.Current.Resources["PrimaryButtonStyle"];
-        _start.Click += (_, _) => _ = _vm.StartAsync();
-        _cancel.Click += (_, _) => _vm.Cancel();
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { _start, _cancel } };
-        var footer = new StackPanel { Spacing = 8, Padding = new Thickness(24, 12, 24, 16), Children = { _status, actions } };
-
-        Root.RowDefinitions.Add(new RowDefinition());
-        Root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        Root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        var scroll = new ScrollViewer { Content = body };
-        Root.Children.Add(scroll);
-        Grid.SetRow(_log, 1);
-        Root.Children.Add(_log);
-        Grid.SetRow(footer, 2);
-        Root.Children.Add(footer);
-        Root.Loaded += (_, _) => _file.Focus(FocusState.Programmatic);
+        JobWindowParts.Footer(Root, body, _file, _log, _status, _start, _cancel, () => _ = _vm.StartAsync(), _vm.Cancel);
     }
 
     private void OnClose(DumpDialogViewModel _) => Close();
@@ -182,13 +137,7 @@ public sealed partial class DumpWindow : Window
             _notice.Visibility = _vm.Notice.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             _options.Visibility = _vm.ShowsGeneratedOptions ? Visibility.Visible : Visibility.Collapsed;
             _custom.Visibility = _vm.ShowsFormat ? Visibility.Visible : Visibility.Collapsed;
-            if (_file.Text != _vm.FilePath)
-                _file.Text = _vm.FilePath;
-            _file.IsEnabled = !_vm.IsRunning;
-            _log.Text = _vm.Log;
-            _status.Text = _vm.Status;
-            _start.IsEnabled = _vm.StartCommand.CanExecute(null);
-            _cancel.Content = UiText.Get(_vm.IsRunning ? "dump.cancel" : "dump.close");
+            JobWindowParts.Sync(_file, _log, _status, _start, _cancel, _vm.FilePath, _vm.Log, _vm.Status, _vm.StartCommand.CanExecute(null), _vm.IsRunning);
         }
         finally
         {
