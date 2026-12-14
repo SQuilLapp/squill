@@ -63,10 +63,10 @@ public sealed class FilesPanelUiTests
 
     [Fact]
     public async Task Editor_SetBookmarks_AcceptsLinesAndIgnoresOutOfRange() =>
-        await Headless.Session.Dispatch(() =>
+        Assert.Null(await Record.ExceptionAsync(() => Headless.Session.Dispatch(() =>
         {
             var editor = new AvaloniaSqlEditor { Text = "a\nb\nc" };
             editor.SetBookmarks([1, 3, 9]);
             editor.SetBookmarks([]);
-        }, TestContext.Current.CancellationToken);
+        }, TestContext.Current.CancellationToken)));
 }

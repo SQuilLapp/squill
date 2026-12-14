@@ -10,14 +10,14 @@ try
     }
 
     using var connection = new DB2Connection(args[0]);
-    connection.Open();
+    await connection.OpenAsync();
     Console.WriteLine("server " + connection.ServerVersion);
     Query(connection, "SELECT FIRST 5 tabname FROM systables");
     using (var insert = new DB2Command("INSERT INTO t(d, b) VALUES (?, ?)", connection))
     {
         insert.Parameters.Add(new DB2Parameter("d", 1.5m));
         insert.Parameters.Add(new DB2Parameter("b", new byte[] { 1, 2, 3 }));
-        Console.WriteLine("inserted " + insert.ExecuteNonQuery());
+        Console.WriteLine("inserted " + await insert.ExecuteNonQueryAsync());
     }
 
     Query(connection, "SELECT id, d, ts, lv, b FROM t");

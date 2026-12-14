@@ -213,6 +213,7 @@ public sealed class SymbolResolverTests
         const string sql = "with c(a) as (select id as k from customers), d as (select * from c) "
             + "select o.id, (select count(*) from customers x where x.id = o.customer_id) n, s.k "
             + "from orders o join (select k from c) s on s.k = o.id where o.total > 1 order by n; update orders set total = 1 where id = 2;";
+        var resolved = 0;
         foreach (var dialect in Enum.GetValues<DatabaseDialect>())
         {
             for (var length = 0; length <= sql.Length; length += 5)
@@ -223,11 +224,14 @@ public sealed class SymbolResolverTests
                     var symbol = SqlSymbolResolver.SymbolAt(script, offset, Schema);
                     if (symbol is not null)
                     {
+                        resolved++;
                         _ = SqlSymbolResolver.Usages(script, symbol, Schema);
                     }
                 }
             }
         }
+
+        Assert.True(resolved > 0);
     }
 
     [Fact]

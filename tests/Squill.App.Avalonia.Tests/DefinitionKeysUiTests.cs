@@ -92,13 +92,13 @@ public sealed class DefinitionKeysUiTests
     [Fact]
     public async Task SetHighlights_IgnoresOutOfRangeAndCapsTheLayer()
     {
-        await Headless.Session.Dispatch(() =>
+        Assert.Null(await Record.ExceptionAsync(() => Headless.Session.Dispatch(() =>
         {
             var editor = new AvaloniaSqlEditor { Text = new string('a', 5000) };
             var ranges = Enumerable.Range(0, 2000).Select(i => new TextRange(i, 1)).Append(new TextRange(9000, 1)).ToList();
 
             editor.SetHighlights(ranges);
             editor.SetHighlights([]);
-        }, TestContext.Current.CancellationToken);
+        }, TestContext.Current.CancellationToken)));
     }
 }

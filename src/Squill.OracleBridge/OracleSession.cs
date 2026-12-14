@@ -301,7 +301,8 @@ internal sealed class OracleSession : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await ReleaseReaderAsync();
-        _transaction?.Dispose();
+        if (_transaction is not null)
+            await _transaction.DisposeAsync();
         if (_connection is not null)
             await _connection.DisposeAsync();
     }

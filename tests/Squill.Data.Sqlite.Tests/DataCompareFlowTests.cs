@@ -15,7 +15,7 @@ public sealed class DataCompareFlowTests
         {
             ConnectionProfile Profile(string name) =>
                 new(Guid.NewGuid(), name, DatabaseDialect.Sqlite, null, null, null, null, Path.Combine(dir, name + ".db"), null);
-            await DataCompareFlowScenario.RunAsync(new SqliteDatabaseProvider(), Profile("source"), Profile("target"), null, null);
+            Assert.Null(await Record.ExceptionAsync(() => DataCompareFlowScenario.RunAsync(new SqliteDatabaseProvider(), Profile("source"), Profile("target"), null, null)));
         }
         finally
         {
