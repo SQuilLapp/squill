@@ -10,7 +10,10 @@ public sealed class GitClient : IGitClient
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
 
     /// <inheritdoc/>
-    public bool IsAvailable { get; } = FindOnPath();
+    public bool IsAvailable => GitPath is not null;
+
+    /// <summary>Gets the absolute path of the <c>git</c> executable (<c>PATH</c> first, then the usual Windows install folders), or <see langword="null"/> when it is not installed.</summary>
+    internal static string? GitPath { get; } = FindGit();
 
     /// <inheritdoc/>
     public async Task<GitStatus?> StatusAsync(string root, CancellationToken ct)
@@ -59,7 +62,7 @@ public sealed class GitClient : IGitClient
 
     private static async Task<(int ExitCode, string Output, string Error)> RunAsync(string dir, IReadOnlyList<string> args, CancellationToken ct)
     {
-        var info = new ProcessStartInfo("git")
+        var info = new ProcessStartInfo(GitPath ?? throw new GitException("git was not found."))
         {
             WorkingDirectory = dir,
             RedirectStandardInput = true,
@@ -108,21 +111,28 @@ public sealed class GitClient : IGitClient
         }
     }
 
-    private static bool FindOnPath()
+    private static string? FindGit()
     {
         var name = OperatingSystem.IsWindows() ? "git.exe" : "git";
-        return (Environment.GetEnvironmentVariable("PATH") ?? "")
-            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
-            .Any(dir =>
+        var dirs = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries).Select(d => d.Trim('"'));
+        if (OperatingSystem.IsWindows())
+            dirs = dirs.Concat([
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Git", "cmd"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Git", "cmd"),
+            ]);
+        foreach (var dir in dirs)
+        {
+            try
             {
-                try
-                {
-                    return File.Exists(Path.Combine(dir.Trim('"'), name));
-                }
-                catch (ArgumentException)
-                {
-                    return false;
-                }
-            });
+                var candidate = Path.GetFullPath(Path.Combine(dir, name));
+                if (File.Exists(candidate))
+                    return candidate;
+            }
+            catch (ArgumentException)
+            {
+            }
+        }
+
+        return null;
     }
 }

@@ -98,7 +98,7 @@ public sealed class TestDataGenerator
     private static readonly string[] Cities = ["Paris", "Lyon", "Berlin", "Madrid", "Rome", "Lisbon", "Dublin", "Vienna", "Oslo", "Prague", "Warsaw", "Athens"];
     private static readonly string[] Words = ["lorem", "ipsum", "dolor", "sit", "amet", "consectetur", "adipiscing", "elit", "sed", "do", "eiusmod", "tempor", "magna", "aliqua", "enim", "minim", "veniam", "nostrud"];
 
-    private readonly Random _random;
+    private readonly SeededRandom _random;
     private readonly TestDataOptions _options;
     private readonly Plan[] _plans;
     private readonly FkPlan[] _foreignKeys;
@@ -112,7 +112,7 @@ public sealed class TestDataGenerator
     {
         ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(options);
-        (_options, _random) = (options, new Random(options.Seed));
+        (_options, _random) = (options, new SeededRandom(options.Seed));
         var settings = options.Settings.ToDictionary(s => s.Column, StringComparer.OrdinalIgnoreCase);
         var unique = UniqueColumns(table);
         var plans = new List<Plan>();

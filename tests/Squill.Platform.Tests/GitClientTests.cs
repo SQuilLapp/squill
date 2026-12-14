@@ -24,6 +24,17 @@ public sealed class GitClientTests : IDisposable
     }
 
     [Fact]
+    public void GitPath_whenFound_isAnAbsoluteExistingFile()
+    {
+        Assert.Equal(GitClient.GitPath is not null, _git.IsAvailable);
+        if (GitClient.GitPath is { } path)
+        {
+            Assert.True(Path.IsPathRooted(path));
+            Assert.True(File.Exists(path));
+        }
+    }
+
+    [Fact]
     public void Parse_PorcelainV2_MapsLettersAndSkipsOriginalPathOfRename()
     {
         var output = string.Join(
