@@ -601,6 +601,9 @@ Depends on: <card ids, ranges allowed>
 | [P24-06](phase-24/P24-06-presentation-cli-panel-and-preview.md) | Presentation: CLI readiness, errors in the panel and the command in the preview | P24-05 | todo |
 | [P24-07](phase-24/P24-07-winui-cli-assistant.md) | WinUI: choose an AI CLI in Settings and use it from the assistant panel | P24-06, P23-03 | todo |
 | [P24-08](phase-24/P24-08-avalonia-cli-assistant-and-docs.md) | Avalonia: the AI CLI in Settings and the panel; README, changelog and ADR 0020 | P24-07, P23-05 | todo |
+| [P24-09](phase-24/P24-09-presentation-preview-text-language.md) | Presentation: which preview text is shown highlighted, and the wrap switch | none | todo |
+| [P24-10](phase-24/P24-10-winui-json-text-loomeditor.md) | WinUI: the JSON text of the preview pane in LoomEditor | P24-09 | todo |
+| [P24-11](phase-24/P24-11-avalonia-json-text-loomeditor-and-docs.md) | Avalonia: the JSON text of the preview pane in LoomEditor; README and changelog | P24-10 | todo |
 
 ### Phase 9 - Visual conformance
 
@@ -894,6 +897,8 @@ Kept as they are: `assistant.title`, `assistant.noKey`, `assistant.noSql`, `assi
 
 ### Phase 24 - AI assistant through a local AI CLI, and distinct Settings icons
 
+Phase 24 also carries a third, independent owner request of 2026-12-15, **JSON text with LoomEditor** (P24-09 ... P24-11, section at the end of this phase).
+
 Goal: two owner requests of 2026-12-15. (1) **Settings icons**: in both heads the Settings navigation shows the same "sun" (`SquillIconSettings`, a circle with eight rays) for three sections, Keymap, AI assistant and Advanced; each section gets its own icon from SQuilL's own line-icon set (keyboard, sparkle, sliders; new path strings, no package). (2) **AI CLI provider**: the assistant (P21-92 ... P21-96, redrawn by phase 23) can also answer through an AI command-line program the user already installed and signed in to (Claude Code, Codex, Gemini CLI or a custom command) instead of an API key. Sources: the code at `97eeb7a`, the phase 23 cards, and `D:\yaapic` (read-only): **Yaapic has no CLI provider** (only the Anthropic and OpenAI-compatible HTTP APIs, `Yaapic.Core/Ai/AiProviderKind.cs`), so nothing is reused; its `ProcessSecretTool` follows the same no-shell pattern SQuilL already has. Shared rules: the [phase 21 recipe](phase-21/recipe.md) (tests first, head drives on the published exe, the last head card writes README and changelog); phase 23's rules that do not move apply unchanged (exact preview and `Send`, Production redaction, the assistant never runs SQL, no call without a user action).
 
 - Branch: implement phase 24 on `phase-24-cli-assistant` (cut from `main` at `97eeb7a`); do not create another branch. P24-01 ... P24-03 can start at once. P24-04 onwards build on phase 23 (P23-01 ... P23-05, implemented on `feat/competitive-gaps`): once phase 23 is merged into `main`, merge `main` into this branch (a merge, never a rebase or a force-push) before P24-04. `SquillIconSparkle` is added by whichever of P23-02 / P24-01 (and P23-04 / P24-02) runs first; the merge keeps one copy.
@@ -952,3 +957,29 @@ Preset names `Claude Code (CLI)`, `Codex (CLI)` and `Gemini CLI` are product nam
 
 - Riskiest cards: P24-03 (stdin and stdout must not deadlock; the kill must take the whole tree, `.cmd` shims start `cmd.exe` then `node`), P24-04 (the stdin text must equal the preview exactly; third-party flags drift with versions: verify with `--help` or mark not verified), P24-07 / P24-08 (drives with fake CLIs only; check that `Enter` in the preview starts nothing and that a timeout or `Stop` leaves no child process).
 - Not built: streaming output, multi-turn tool use or agent mode, resuming a CLI session (`--continue`, `--resume`), model lists, reading "not signed in" from a CLI's output, signing in to a CLI from SQuilL, Linux and macOS drives (the code is portable), a configurable working directory, a prompt passed as an argument, a new icon package or font.
+
+#### JSON text with LoomEditor (P24-09 ... P24-11)
+
+Goal: in the cell preview pane of both heads, the `Text` side of a JSON value (beside `Tree`) is shown in the LoomEditor control with JSON colouring, line numbers, folding of objects and arrays, find (`Ctrl+F`) and a `Wrap lines` switch, instead of the plain text box; read-only or editable as the cell allows, applied through the existing `Apply`. Owner request of 2026-12-15.
+
+- Order: P24-09 (Presentation, small) -> P24-10 (WinUI, medium, mostly the drive) -> P24-11 (Avalonia, medium; README and changelog). Independent of P24-01 ... P24-08: run before, between or after them; no phase 23 dependency.
+- What the packages offer (both **0.7.0**, `Directory.Packages.props`; read in the package XML docs and embedded resources, not run): `LoomEditor.WinUI` and `LoomEditor.Avalonia` (the Avalonia head already uses LoomEditor for its SQL editor, not AvaloniaEdit) expose `LanguageId` (one of `BuiltInLanguages.Ids`), `IsReadOnly`, `WordWrap`, `LineNumbersEnabled`, `FoldingEnabled` (indentation folding), `MinimapEnabled`, `StickyScrollEnabled`, `TabMovesFocus`, `Theme` (`EditorTheme.Light` / `Dark`), `ResetText` and a find widget; `LoomEditor.TextMate` embeds TextMate grammars including `json`, `xml`, `sql` and `yaml`, with Oniguruma native libraries for win, linux and osx. No `Dispose` API. Both head cards stop and report if the package does not deliver a step in the published exe; no workaround.
+- Decisions (final, details in the cards): the decision is in `CellPreviewViewModel` (`PreviewTextLanguage { PlainText, Json }`, `TextLanguage`, `UseHighlightedText`, both set only when a cell is shown, never while typing); only JSON that parses is highlighted (an invalid value stays in the box); the text is pretty-printed as today; a parsed JSON up to `MaxHighlightedChars` = 1,000,000 characters is shown whole (no 10,000-char head: those caps were measured on the native box), above it today's head, notice and `Show all` on the plain box stay; no new abstraction in Presentation or Platform: each head hosts a small `JsonTextView` over the package control in its pane, lazily created once per pane and cleared when unused or closed; editing writes back `Text`, so `Apply`, `Format`, the error line and the dirty state are unchanged; copy and paste are the editor's own for a highlighted value (the whole-value copy hook and the long-paste popup stay on the box); the editor follows the light / dark base theme like the SQL editor; WinUI from the NuGet package only, never `D:\LoomEditor`; no `ItemsSource`, no reflection, no WebView.
+
+##### Texts (EN / FR; added by P24-09)
+
+| Key | EN | FR |
+|---|---|---|
+| `preview.wrap` | Wrap lines | Retour à la ligne |
+
+##### Open questions for the owner (defaults used by the cards until answered)
+
+1. Pretty-printed or as stored in the editor? Default: pretty-printed, as today (indentation folding needs it); a "pretty / as stored" switch is a later card if wanted.
+2. Size cap for the highlighted editor? Default: 1,000,000 characters of pretty text, measured by P24-10 and lowered there if 1 MB takes clearly more than 500 ms to show.
+3. Remember `Wrap lines` across restarts? Default: no, per result for the session.
+4. Editor chrome in a narrow pane: line numbers and folding on, minimap and sticky scroll off. Default: as listed.
+5. Colours from SQuilL's custom theme presets? Default: no, LoomEditor's light / dark themes, as the SQL editor.
+6. Optional later cards, not written: XML highlighting (needs XML detection and an `xml` column kind), SQL text in cells (view or routine bodies, `sql` grammar), LoomEditor in plain-text mode for long non-JSON text (would lift the 10,000-char head for all text), a context menu on the editor (copy value / path as the tree has).
+
+- Riskiest card: P24-10 (first use of the TextMate JSON grammar in a published AOT exe; the normalized-text guard must stop `ResetText` from resetting the caret on each keystroke; two editors per query tab).
+- Not built: anything in open question 6, persisted wrap, Linux and macOS drives.
