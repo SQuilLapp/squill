@@ -271,10 +271,27 @@
                 <TextBlock Foreground="{DynamicResource SquillFgBrush}" VerticalAlignment="Center" Text="{loc:Text assistant.settings.provider}" />
                 <ComboBox Name="AssistantProviderBox" Grid.Column="1" HorizontalAlignment="Stretch" SelectionChanged="OnAssistantSelectionChanged" AutomationProperties.Name="{loc:Text assistant.settings.provider}" />
               </Grid>
-              <Grid ColumnDefinitions="180,*" ColumnSpacing="16">
+              <Grid Name="AssistantBaseUrlRow" ColumnDefinitions="180,*" ColumnSpacing="16">
                 <TextBlock Foreground="{DynamicResource SquillFgBrush}" VerticalAlignment="Center" Text="{loc:Text assistant.settings.baseUrl}" />
                 <TextBox Name="AssistantBaseUrl" Grid.Column="1" LostFocus="OnAssistantChanged" AutomationProperties.Name="{loc:Text assistant.settings.baseUrl}" />
               </Grid>
+              <StackPanel Name="AssistantCliRows" Spacing="10" IsVisible="False">
+                <Grid ColumnDefinitions="180,*,Auto" ColumnSpacing="16">
+                  <TextBlock Foreground="{DynamicResource SquillFgBrush}" VerticalAlignment="Center" Text="{loc:Text assistant.cli.command}" />
+                  <TextBox Name="AssistantCliCommand" Grid.Column="1" LostFocus="OnAssistantChanged" AutomationProperties.Name="{loc:Text assistant.cli.command}" />
+                  <Button Name="AssistantCliDetect" Grid.Column="2" Classes="ghost" Content="{loc:Text assistant.cli.detect}" Click="OnAssistantDetect" />
+                </Grid>
+                <TextBlock Name="AssistantCliStatus" Classes="rowDesc" />
+                <Grid ColumnDefinitions="180,*" ColumnSpacing="16">
+                  <TextBlock Foreground="{DynamicResource SquillFgBrush}" VerticalAlignment="Center" Text="{loc:Text assistant.cli.arguments}" />
+                  <TextBox Name="AssistantCliArguments" Grid.Column="1" FontFamily="{DynamicResource SquillFontMono}" LostFocus="OnAssistantChanged" AutomationProperties.Name="{loc:Text assistant.cli.arguments}" />
+                </Grid>
+                <TextBlock Classes="rowDesc" Text="{loc:Text assistant.cli.argumentsDesc}" />
+                <Grid ColumnDefinitions="180,*" ColumnSpacing="16">
+                  <TextBlock Foreground="{DynamicResource SquillFgBrush}" VerticalAlignment="Center" Text="{loc:Text assistant.cli.timeout}" />
+                  <NumericUpDown Name="AssistantCliTimeout" Grid.Column="1" Width="140" HorizontalAlignment="Left" Minimum="10" Maximum="600" Increment="10" FormatString="0" ValueChanged="OnAssistantNumberChanged" AutomationProperties.Name="{loc:Text assistant.cli.timeout}" />
+                </Grid>
+              </StackPanel>
               <Grid ColumnDefinitions="180,*" ColumnSpacing="16">
                 <TextBlock Foreground="{DynamicResource SquillFgBrush}" VerticalAlignment="Center" Text="{loc:Text assistant.settings.model}" />
                 <TextBox Name="AssistantModel" Grid.Column="1" LostFocus="OnAssistantChanged" AutomationProperties.Name="{loc:Text assistant.settings.model}" />
@@ -289,6 +306,15 @@
               <TextBlock Name="AssistantKeyState" Classes="rowDesc" />
               <TextBlock Classes="rowDesc" Text="{loc:Text assistant.settings.keyDesc}" />
               </StackPanel>
+            </StackPanel>
+          </Border>
+          <Border Name="AssistantCliNotice" Classes="card" IsVisible="False">
+            <StackPanel Margin="20,12" Spacing="6">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <Path Classes="icon" Width="16" Height="16" VerticalAlignment="Top" Margin="0,2,0,0" Data="{StaticResource SquillIconWarning}" Fill="{DynamicResource SquillWarningBrush}" />
+                <TextBlock Name="AssistantThirdParty" TextWrapping="Wrap" MaxWidth="640" Foreground="{DynamicResource SquillFgBrush}" />
+              </StackPanel>
+              <TextBlock Name="AssistantToolsWarning" TextWrapping="Wrap" Foreground="{DynamicResource SquillDangerBrush}" IsVisible="False" />
             </StackPanel>
           </Border>
           <Border Classes="card">
@@ -309,7 +335,7 @@
                   <TextBlock Foreground="{DynamicResource SquillFgBrush}" Text="{loc:Text assistant.settings.maxTablesTitle}" />
                   <TextBlock Classes="rowDesc" Text="{loc:Text assistant.settings.maxTablesDesc}" />
                 </StackPanel>
-                <NumericUpDown Name="AssistantMaxTables" Grid.Column="1" Width="140" VerticalAlignment="Center" Minimum="1" Maximum="500" Increment="10" FormatString="0" ValueChanged="OnAssistantMaxTablesChanged" AutomationProperties.Name="{loc:Text assistant.settings.maxTablesTitle}" />
+                <NumericUpDown Name="AssistantMaxTables" Grid.Column="1" Width="140" VerticalAlignment="Center" Minimum="1" Maximum="500" Increment="10" FormatString="0" ValueChanged="OnAssistantNumberChanged" AutomationProperties.Name="{loc:Text assistant.settings.maxTablesTitle}" />
               </Grid>
             </StackPanel>
           </Border>

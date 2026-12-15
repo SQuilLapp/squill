@@ -8,6 +8,7 @@
 
 ### Added
 
+- AI assistant: use a locally installed AI CLI (Claude Code, Codex, Gemini CLI or a custom command) instead of an API key; the previewed text goes to its standard input and the CLI keeps its own sign-in.
 - Cell preview: the Text view of a JSON value uses the code editor, with JSON colours, line numbers, folding, find and a Wrap lines switch (both heads).
 
 ### Changed

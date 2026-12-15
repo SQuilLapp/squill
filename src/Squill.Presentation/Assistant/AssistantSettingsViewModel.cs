@@ -66,8 +66,10 @@ public sealed partial class AssistantSettingsViewModel : ViewModelBase
 
     private static string ProgramName(AssistantSettings s)
     {
+        if (s.CliCommand.Length > 0)
+            return Path.GetFileName(s.CliCommand);
         var program = AssistantPreset.CliPresetFor(s).Program;
-        return program.Length > 0 ? program : s.CliCommand.Length > 0 ? s.CliCommand : UiText.Get("assistant.settings.preset.customCommand");
+        return program.Length > 0 ? program : UiText.Get("assistant.settings.preset.customCommand");
     }
 
     /// <summary>Looks the selected CLI preset's program up on <c>PATH</c> and stores the path when found; nothing is started.</summary>

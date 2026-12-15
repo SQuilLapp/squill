@@ -375,13 +375,13 @@ public sealed class AssistantUiTests
         }, TestContext.Current.CancellationToken);
     }
 
-    private static async Task<(SettingsWindow Window, AssistantSettingsViewModel Vm, Store Store)> OpenSettingsAsync(AssistantSettings? assistant = null, bool key = false)
+    private static async Task<(SettingsWindow Window, AssistantSettingsViewModel Vm, Store Store)> OpenSettingsAsync(AssistantSettings? assistant = null, bool key = false, Func<string, string?>? find = null)
     {
         var store = new Store { Current = AppSettings.Default with { EditorFontSize = 17, Assistant = assistant } };
         var secrets = new InMemorySecretStore();
         if (key)
             await secrets.SetAsync(SecretKeys.AssistantKey(AssistantProviderKind.OpenAiCompatible.ToString()), "k", CancellationToken.None);
-        var vm = new AssistantSettingsViewModel(store, secrets, _ => new NoProvider());
+        var vm = new AssistantSettingsViewModel(store, secrets, _ => new NoProvider(), find);
         var window = new SettingsWindow { Assistant = vm };
         window.Show();
         for (var i = 0; i < 200 && window.FindControl<TextBlock>("AssistantStatus")!.Text is not { Length: > 0 }; i++)
@@ -461,6 +461,87 @@ public sealed class AssistantUiTests
             window.FindControl<TextBox>("AssistantModel")!.Focus();
             await WaitForAsync(() => vm.SelectedPreset.IsCustom && row.IsVisible ? row : null);
             window.Close();
+        }, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task SettingsPage_CliPreset_SwapsTheRows_ShowsTheToolsWarningOnlyWhenNeeded_DetectFillsTheCommand_AndAnArgumentEditTurnsItOff()
+    {
+        var file = Path.GetTempFileName();
+        try
+        {
+            await Headless.Session.Dispatch(async () =>
+            {
+                var (window, vm, store) = await OpenSettingsAsync(new AssistantSettings(Model: "m"), find: n => n == "codex" ? file : null);
+                var combo = window.FindControl<ComboBox>("AssistantProviderBox")!;
+                var urlRow = window.FindControl<Control>("AssistantBaseUrlRow")!;
+                var keyRow = window.FindControl<Control>("AssistantKeyRow")!;
+                var cliRows = window.FindControl<Control>("AssistantCliRows")!;
+                var notice = window.FindControl<Control>("AssistantCliNotice")!;
+                var tools = window.FindControl<TextBlock>("AssistantToolsWarning")!;
+                Assert.True(urlRow.IsVisible);
+                Assert.False(cliRows.IsVisible);
+                Assert.False(notice.IsVisible);
+
+                var presets = AssistantSettingsViewModel.Presets.ToList();
+                combo.SelectedIndex = presets.FindIndex(p => p.Cli?.Program == "claude");
+                await WaitForAsync(() => cliRows.IsVisible ? cliRows : null);
+                Assert.False(urlRow.IsVisible);
+                Assert.False(keyRow.IsVisible);
+                Assert.True(notice.IsVisible);
+                Assert.Equal(vm.ThirdPartyText, window.FindControl<TextBlock>("AssistantThirdParty")!.Text);
+                Assert.False(tools.IsVisible);
+
+                combo.SelectedIndex = presets.FindIndex(p => p.Cli?.Program == "codex");
+                await WaitForAsync(() => tools.IsVisible ? tools : null);
+                Assert.Equal(Text("assistant.cli.toolsWarning"), tools.Text);
+                Assert.Equal(file, store.Current.Assistant!.CliCommand);
+                Assert.Equal(file, window.FindControl<TextBox>("AssistantCliCommand")!.Text);
+
+                window.FindControl<TextBox>("AssistantCliCommand")!.Text = "";
+                await vm.UpdateAsync(s => s with { CliCommand = "" });
+                Click(window.FindControl<Button>("AssistantCliDetect")!);
+                await WaitForAsync(() => window.FindControl<TextBox>("AssistantCliCommand")!.Text == file ? window : null);
+                Assert.Equal(Squill.Presentation.Localization.UiText.Format("assistant.cli.found", file), window.FindControl<TextBlock>("AssistantCliStatus")!.Text);
+
+                await vm.UpdateAsync(s => s with { Enabled = true });
+                var args = window.FindControl<TextBox>("AssistantCliArguments")!;
+                args.Focus();
+                args.Text = "--other {model}";
+                window.FindControl<TextBox>("AssistantModel")!.Focus();
+                var error = window.FindControl<TextBlock>("AssistantError")!;
+                await WaitForAsync(() => error.IsVisible ? error : null);
+                Assert.Equal(Text("assistant.cli.turnedOff"), error.Text);
+                Assert.False(store.Current.Assistant!.Enabled);
+                window.Close();
+            }, TestContext.Current.CancellationToken);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Fact]
+    public async Task PreviewWindow_ForACli_ShowsTheNoteAndTheCommandSectionFirst()
+    {
+        await Headless.Session.Dispatch(async () =>
+        {
+            var owner = new Window();
+            owner.Show();
+            var settings = new AssistantSettings(Enabled: true, Provider: AssistantProviderKind.Cli, Model: "m", CliCommand: "C:\\tools\\claude.exe", CliArguments: "-p");
+            var input = new AssistantContextInput("hi", "", "", "", [], new SchemaSnapshot(null, []), ConnectionEnvironment.None, false);
+            var preview = AssistantContextBuilder.Build(input, settings);
+            var model = new AssistantPreviewViewModel(preview);
+            var shown = AssistantPreviewWindow.ShowAsync(owner, preview);
+            var window = owner.OwnedWindows.OfType<AssistantPreviewWindow>().Single();
+            Assert.NotEqual("", model.CliNoteText);
+            Assert.Contains(Parts<TextBlock>(window), t => t.Text == model.CliNoteText);
+            Assert.Equal(model.Sections[0].Title, Parts<Expander>(window).First().Header);
+            Assert.True(Parts<Expander>(window).First().IsExpanded);
+            window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            Assert.False(await shown);
+            owner.Close();
         }, TestContext.Current.CancellationToken);
     }
 

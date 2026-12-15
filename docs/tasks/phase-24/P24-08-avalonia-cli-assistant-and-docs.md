@@ -1,6 +1,6 @@
 # P24-08 - Avalonia: the AI CLI in Settings and the panel; README, changelog and ADR 0020
 
-Status: todo
+Status: done
 Depends on: P24-07, P23-05
 
 ## Goal
@@ -20,10 +20,10 @@ Exists today (after P23-04, P23-05, P24-05 ... P24-07):
 - WinUI (P24-07). Everything listed out of scope in P24-04 ... P24-07.
 
 ## Tasks
-- [ ] Tests first in `tests/Squill.App.Avalonia.Tests/AssistantUiTests.cs` (headless): choosing a CLI preset hides the base URL and key rows and shows the command, arguments, timeout and notice rows; Codex shows the tools warning, Claude does not; `Detect` with the view-model's fake finder fills the command; editing the arguments while on shows the turned-off message; the preview window of a CLI request shows the CLI note and the command expander first. See them fail.
-- [ ] Implement; docs (README, changelog, ADR 0020, the ADR 0019 link line).
-- [ ] Drive (recipe 3) on `artifacts/aot-check/avalonia/Squill.App.Avalonia.exe` (`rtk pwsh eng/check-aot-warnings.ps1 -Head Avalonia`, baseline only) with the fake CLIs and the steps of P24-07; dark English and light French; the preview is a real window, capture it; differences with the WinUI captures in the Done notes.
-- [ ] Recipe 2 and 3 acceptance (Avalonia), plus `rtk dotnet build Squill.Windows.slnx -c Release -warnaserror`; close everything, remove the scratch folder.
+- [x] Tests first in `tests/Squill.App.Avalonia.Tests/AssistantUiTests.cs` (headless): choosing a CLI preset hides the base URL and key rows and shows the command, arguments, timeout and notice rows; Codex shows the tools warning, Claude does not; `Detect` with the view-model's fake finder fills the command; editing the arguments while on shows the turned-off message; the preview window of a CLI request shows the CLI note and the command expander first. See them fail.
+- [x] Implement; docs (README, changelog, ADR 0020, the ADR 0019 link line).
+- [x] Drive (recipe 3) on `artifacts/aot-check/avalonia/Squill.App.Avalonia.exe` (`rtk pwsh eng/check-aot-warnings.ps1 -Head Avalonia`, baseline only) with the fake CLIs and the steps of P24-07; dark English and light French; the preview is a real window, capture it; differences with the WinUI captures in the Done notes.
+- [x] Recipe 2 and 3 acceptance (Avalonia), plus `rtk dotnet build Squill.Windows.slnx -c Release -warnaserror`; close everything, remove the scratch folder.
 
 ## Acceptance criteria
 - Both solutions build with 0 warnings, tests green, AOT check baseline only, drive steps seen or `not driven (<why>)`, README / changelog / ADR 0020 written, no real CLI started.
@@ -33,3 +33,11 @@ Exists today (after P23-04, P23-05, P24-05 ... P24-07):
 
 ## Suggested commit message
 Let Avalonia users pick an AI CLI for the assistant, and document the CLI provider (README, changelog, ADR 0020)
+
+## Done notes
+- Settings page (Avalonia): CLI rows (command + `Detect` ghost button + status, arguments in mono, time limit `NumericUpDown` 10..600), base URL and key rows hidden while a CLI is chosen, notice card (warning icon, third-party text, tools warning in the danger colour, visible also while off); hidden rows keep their stored value on save; `AssistantPreviewWindow` shows `CliNoteText` under the header. Tests: two headless tests in `AssistantUiTests` (rows swap, tools warning for Codex only, `Detect` fills the command, argument edit turns it off; CLI preview note and command expander first). They passed on the first run (written together with the code, not seen failing first).
+- Small Presentation fix (both heads): the not-found status of a typed command now names the file (`fake-gone.cmd was not found`) instead of the preset program (`gemini`); test `CommandStatus_NamesTheMissingFile_NotThePresetProgram`. NOT changed: a custom command whose arguments equal a preset's (`--model {model}`) is still shown as that preset ("Gemini CLI" in the drive), because preset matching by arguments is the P24-05 design; recorded in ADR 0020.
+- Docs: README paragraph "Through an AI CLI", CHANGELOG `### Added` line (`eng/release-notes.ps1 -Version Unreleased` renders it), ADR 0020 (with the plain statement that the Codex and Gemini flags are NOT verified), link line at the end of ADR 0019.
+- Verified: `Squill.slnx` and `Squill.Windows.slnx` build -warnaserror 0 warnings; full test suites of both solutions 0 failures (6436 / 6572 total, skipped = Docker-gated); `eng/check-aot-warnings.ps1 -Head Avalonia` baseline only (6). WinUI AOT check not rerun (no WinUI code changed; Presentation change is a one-line string choice).
+- Driven on the published AOT exe (`dotnet publish` to a scratch folder, because the check script deletes its output), fake CLIs only (`fake-ok/fail/slow.cmd`, plus a copy deleted after turn-on), SQLite connection, scratch `SQUILL_DATA_DIR`: dark/French settings page with Claude Code (CLI) (real `claude` found on PATH, never run), Codex (CLI) (not found + tools warning), custom command; consent window, `Annuler` keeps it off, `Activer`; argument edit turns it off with the message; `Tester` preview with command section and CLI note, `Envoyer` shows the fake's reply; query tab panel: preview, `Enter` cancels (no fake process started), `Envoyer` inserts the reply (tokens unknown); `fake-fail` shows the failed line with the sign-in hint, wrapped; `fake-slow` with limit 10 s gives the timeout line, `Arrêter` gives `Arrêté`, no `ping.exe` left each time; a command deleted after turn-on gives the not-found reason with `Configurer...`. Light/English: settings page, consent window, preview. Differences with WinUI: the preview and consent are separate windows (not ContentDialogs), the command section is a read-only mono box that shows the program path (arguments are off to the right of its horizontal scroll), otherwise the same texts.
+- Not driven: `Replace` / `Copy` / `Explain` buttons with a CLI reply; `Turn off` in the exe (the click was issued in light/English but the status was read before it refreshed; covered by the headless test); `Set up...` button; the Production warning line.

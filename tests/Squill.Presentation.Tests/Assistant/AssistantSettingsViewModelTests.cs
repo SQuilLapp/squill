@@ -191,6 +191,13 @@ public sealed class AssistantSettingsViewModelTests
         new(enabled, AssistantProviderKind.Cli, "", "m", CliCommand: command, CliArguments: AssistantCliPresets.All.Single(p => p.Name == name).Arguments);
 
     [Fact]
+    public async Task CommandStatus_NamesTheMissingFile_NotThePresetProgram()
+    {
+        var (vm, _) = await Loaded(Cli("Codex", "C:\\nowhere\\fake-ok.cmd"), find: _ => null);
+        Assert.Equal(UiText.Format("assistant.cli.notFound", "fake-ok.cmd"), vm.CommandStatusText);
+    }
+
+    [Fact]
     public void Presets_ListHttpThenCliThenCustom()
     {
         var names = AssistantSettingsViewModel.Presets.Select(p => p.Name).ToList();

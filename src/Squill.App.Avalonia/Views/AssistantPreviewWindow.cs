@@ -21,6 +21,8 @@ internal sealed class AssistantPreviewWindow : AssistantDialogWindow
         if (model.WarningText.Length > 0)
             head.Children.Add(Line(model.WarningText, "SquillDangerBrush", bold: true));
         head.Children.Add(Line(model.HeaderText, "SquillFgBrush", bold: true));
+        if (model.CliNoteText.Length > 0)
+            head.Children.Add(Line(model.CliNoteText, "SquillFg2Brush", size: 12));
         AddDocked(head, Dock.Top);
         AddDocked(Line(model.NoteText, "SquillFg3Brush", size: 12), Dock.Bottom).Margin = new Thickness(0, 4, 0, 8);
         AddDocked(Line(model.SummaryText, "SquillFgBrush", bold: true), Dock.Bottom).Margin = new Thickness(0, 8, 0, 0);

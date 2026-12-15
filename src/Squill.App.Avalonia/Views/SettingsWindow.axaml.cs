@@ -76,12 +76,22 @@ public sealed partial class SettingsWindow : Window
         AssistantProviderBox.SelectedIndex = _presets.IndexOf(_assistant.SelectedPreset);
         AssistantBaseUrl.Text = s.BaseUrl;
         AssistantModel.Text = s.Model;
+        AssistantCliCommand.Text = s.CliCommand;
+        AssistantCliArguments.Text = s.CliArguments;
+        AssistantCliTimeout.Value = s.CliTimeoutSeconds;
         AssistantSampleRows.IsChecked = s.SendSampleRows;
         AssistantMaxTables.Value = s.MaxSchemaTables;
         _loadingAssistant = false;
         AssistantError.Text = _assistant.ErrorText;
         AssistantError.IsVisible = _assistant.ErrorText.Length > 0;
-        AssistantKeyRow.IsVisible = !s.IsLocal;
+        AssistantKeyRow.IsVisible = !s.IsLocal && !_assistant.IsCli;
+        AssistantBaseUrlRow.IsVisible = !_assistant.IsCli;
+        AssistantCliRows.IsVisible = _assistant.IsCli;
+        AssistantCliStatus.Text = _assistant.CommandStatusText;
+        AssistantCliNotice.IsVisible = _assistant.IsCli;
+        AssistantThirdParty.Text = _assistant.ThirdPartyText;
+        AssistantToolsWarning.Text = _assistant.ToolsWarningText;
+        AssistantToolsWarning.IsVisible = _assistant.ToolsWarningText.Length > 0;
         AssistantKeyState.Text = UiText.Get(_assistant.HasKey ? "assistant.settings.keyStored" : "assistant.settings.keyNone");
         AssistantKeyClear.IsEnabled = _assistant.HasKey;
         AssistantTestResult.Text = _assistant.TestResult;
@@ -96,7 +106,11 @@ public sealed partial class SettingsWindow : Window
         var model = (AssistantModel.Text ?? "").Trim();
         var rows = AssistantSampleRows.IsChecked == true;
         var tables = (int)(AssistantMaxTables.Value ?? 0);
-        await _assistant.UpdateAsync(s => s with { BaseUrl = baseUrl, Model = model, SendSampleRows = rows, MaxSchemaTables = tables });
+        var command = (AssistantCliCommand.Text ?? "").Trim();
+        var arguments = (AssistantCliArguments.Text ?? "").Trim();
+        var seconds = (int)(AssistantCliTimeout.Value ?? 120);
+        // A hidden row keeps the stored value: only the rows of the current provider are read.
+        await _assistant.UpdateAsync(s => (_assistant.IsCli ? s with { CliCommand = command, CliArguments = arguments, CliTimeoutSeconds = seconds } : s with { BaseUrl = baseUrl }) with { Model = model, SendSampleRows = rows, MaxSchemaTables = tables });
         ShowAssistant();
     }
 
@@ -111,7 +125,15 @@ public sealed partial class SettingsWindow : Window
         ShowAssistant();
     }
 
-    private async void OnAssistantMaxTablesChanged(object? sender, NumericUpDownValueChangedEventArgs e) => await SaveAssistantAsync();
+    private async void OnAssistantDetect(object? sender, RoutedEventArgs e)
+    {
+        if (_assistant is null)
+            return;
+        await _assistant.DetectCommandAsync();
+        ShowAssistant();
+    }
+
+    private async void OnAssistantNumberChanged(object? sender, NumericUpDownValueChangedEventArgs e) => await SaveAssistantAsync();
 
     private async void OnAssistantToggle(object? sender, RoutedEventArgs e)
     {
