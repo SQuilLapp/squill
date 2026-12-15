@@ -1,6 +1,6 @@
 # P24-10 - WinUI: the JSON text of the preview pane in LoomEditor
 
-Status: todo
+Status: done
 Depends on: P24-09 (independent of P24-01 ... P24-08)
 
 ## Goal
@@ -29,13 +29,13 @@ Exists today (checked in the code at `7917d55`):
 - Avalonia (P24-11). XML / SQL / plain-text LoomEditor views, raising the plain-text caps, a context menu on the editor, persisting `Wrap lines`. README and changelog (P24-11 writes them).
 
 ## Tasks
-- [ ] Tests first (see them fail): in `tests/Squill.App.WinUI.Tests/CellPreviewPanelTests.cs`, link `src/Squill.App.WinUI/Editors/JsonTextView.cs` as `Content` (`Link="Xaml\JsonTextView.cs"`, like the existing links) and add:
+- [x] Tests first (see them fail): in `tests/Squill.App.WinUI.Tests/CellPreviewPanelTests.cs`, link `src/Squill.App.WinUI/Editors/JsonTextView.cs` as `Content` (`Link="Xaml\JsonTextView.cs"`, like the existing links) and add:
   - `Pane_shows_json_text_in_loomeditor`: the pane source contains `UseHighlightedText`, `JsonTextView`, `WrapLines`, `WrapLabel`, `_text.Text = ""` and does not contain `ItemsSource`.
   - `Json_text_view_uses_the_json_grammar_and_follows_the_theme`: `JsonTextView.cs` contains `LanguageId = "json"`, `FoldingEnabled = true`, `LineNumbersEnabled = true`, `MinimapEnabled = false`, `ActualThemeChanged`, `EditorTheme.Light`, `ResetText(`, `TabMovesFocus`, `#if SQUILL_LOOMEDITOR`, and no `Application.Current.Resources[`.
-- [ ] Implement `JsonTextView` and the pane changes above. XML doc / one-line summary check by grep.
-- [ ] `rtk dotnet build Squill.Windows.slnx -c Release -warnaserror` 0 warnings, `rtk bypass dotnet test --solution Squill.Windows.slnx -c Release` green.
-- [ ] `rtk pwsh eng/check-aot-warnings.ps1 -Head WinUI`: baseline warnings only. Check that `onig.dll` is in the published folder next to `Squill.App.WinUI.exe`.
-- [ ] Drive (recipe 3 of [phase 21](../phase-21/recipe.md)) on the **published** exe with `tools/visual/Drive-Window.ps1`, scratch `SQUILL_DATA_DIR`, a throwaway SQLite database from `tools/visual/New-VisualProfile.ps1 -Scenario Full` (as P20-42). In a query tab run `create table docs(id integer primary key, body text); insert into docs(body) values ('{"name":"Ada","tags":["a","b"],"nested":{"n":1,"ok":true,"none":null}}'), ('{"a":');` then open `docs` data (editable) and select the first `body` cell. Captures, light / English and dark / French:
+- [x] Implement `JsonTextView` and the pane changes above. XML doc / one-line summary check by grep.
+- [x] `rtk dotnet build Squill.Windows.slnx -c Release -warnaserror` 0 warnings, `rtk bypass dotnet test --solution Squill.Windows.slnx -c Release` green.
+- [x] `rtk pwsh eng/check-aot-warnings.ps1 -Head WinUI`: baseline warnings only. Check that `onig.dll` is in the published folder next to `Squill.App.WinUI.exe`.
+- [x] Drive (recipe 3 of [phase 21](../phase-21/recipe.md)) on the **published** exe with `tools/visual/Drive-Window.ps1`, scratch `SQUILL_DATA_DIR`, a throwaway SQLite database from `tools/visual/New-VisualProfile.ps1 -Scenario Full` (as P20-42). In a query tab run `create table docs(id integer primary key, body text); insert into docs(body) values ('{"name":"Ada","tags":["a","b"],"nested":{"n":1,"ok":true,"none":null}}'), ('{"a":');` then open `docs` data (editable) and select the first `body` cell. Captures, light / English and dark / French:
   1. pane on `Tree`, then `Text`: keys, strings, numbers, `true` / `null` in distinct colours, line numbers, folding chevrons; readable on the pane background.
   2. click the chevron of `nested`: the object folds; `Ctrl+F`, type `ok`: the find widget opens and the match is highlighted.
   3. `Wrap lines` on with the pane narrowed: long lines wrap; off again.
@@ -45,7 +45,7 @@ Exists today (checked in the code at `7917d55`):
   7. theme switched in the settings while the pane shows the editor, light -> dark -> light: the editor recolours without reopening.
   8. select 20 different cells and close the pane; private bytes of the process before and after (`Get-Process`), written in the Done notes (no threshold, a hint for leaks).
   Read every PNG; captures are not committed. A step that cannot be driven is written `not driven (<why>)`.
-- [ ] Close the app, `dotnet build-server shutdown`, remove the scratch folder. Set the P24-10 row of `docs/tasks/README.md` to `done`, Done notes (what 0.7.0 did and did not do, `MaxHighlightedChars` kept or changed, `Ctrl+F` owner).
+- [x] Close the app, `dotnet build-server shutdown`, remove the scratch folder. Set the P24-10 row of `docs/tasks/README.md` to `done`, Done notes (what 0.7.0 did and did not do, `MaxHighlightedChars` kept or changed, `Ctrl+F` owner).
 
 ## Acceptance criteria
 - Build 0 warnings (`Squill.Windows.slnx`), tests green, AOT check baseline only, captures read in both themes (or `not driven (<why>)`).
@@ -58,3 +58,14 @@ Exists today (checked in the code at `7917d55`):
 
 ## Suggested commit message
 Show the JSON text of the WinUI preview pane in LoomEditor with colours, folding and find
+
+## Done notes
+- LoomEditor.WinUI 0.7.0 did everything asked in the published Native AOT exe (`onig.dll` is next to the exe): JSON colours from the embedded `json` grammar (light and dark base themes, keys / strings / numbers / `true` / `null` / bracket pairs), line numbers, folding chevrons (indentation folding of `nested` worked, the folded line shows `{...}`), find widget on `Ctrl+F` (opens inside the editor, `1 of 1`, match highlighted, `Esc` closes), word wrap, read-only and editable modes, theme switch light -> dark -> light recolours the open editor. Nothing it could not do; no workaround was written.
+- `Ctrl+F` owner: LoomEditor's own find widget (the focused editor takes it before the grid search box that shows `Ctrl+F`); no window-level accelerator got it.
+- Two bugs found by the drive and fixed in `JsonTextView` / the pane (not visible to the text-scan tests): (1) `ResetText` on a control that is not loaded yet is lost, so the text waits in `_pending` until `Loaded`; (2) `ResetText` raises a flush `ContentChanged` possibly after the call returned, when the pane's `_syncing` is already false: it echoed an empty text into `m.Text` (blank editor, `Apply` enabled). `JsonTextView.TextChanged` now ignores `IsFlush` events; the native box's `TextChanged` (also raised late) and the editor's are ignored while the other view is the visible one.
+- Deviation from the card text: the error line / disabled `Apply` for a removed `}` only shows on a JSON-typed column (`CellEditorKinds`), not on a `TEXT` column (the view-model does not validate those, as before). Driven on a SQLite column declared `json`: error line shown in red, editor and fold kept, `Apply` disabled; retyping `}` clears it. On a `TEXT` column the edit is applied as typed.
+- Drives (published exe, scratch data, SQLite): light / English (docs table: tree, text, colours, fold, find, wrap on / off, edit `Ada` -> `Grace` with the caret kept, `Apply` -> pending update, invalid second row in the plain box, 225 KB and 855 KB values in the editor, 3.2 MB value: head, notice, `Show all`, plain box as before) and dark / French (json column: colours, error line, fix, theme switch both ways, 20 selections, close). Not driven: High Contrast; `Show all` click on the 3.2 MB value; Format on the fixed text (clicked, the text stayed valid).
+- Size cap: `MaxHighlightedChars` stays 1,000,000. A value of about 855 KB pretty (19,000 objects) was painted within 2 s of the click (capture 2 s after the Drive click; the Drive click alone costs about 1 s), 225 KB likewise. A cleaner figure could not be taken: after selecting such a value the process keeps one core at 100 % while the value stays selected (also seen in the `Tree` view of the same value before any editor existed in that pane, and with the editor cleared and the pane closed), so CPU deltas around the switch are meaningless. Not caused by LoomEditor as far as the drive shows, not investigated (preview view-model work for very large values, suggest a follow-up card).
+- Memory (private bytes): 186.5 MB after start with one table tab and no preview; 217.5 MB with the editor created in several tabs; 221.0 MB after 20 selections; 220.2 MB after closing the pane. No growth that points to a leak. Idle CPU is 0 ms per 4 s with the editor shown on small values.
+- Layout note for P24-11: in French the footer (`Retour à la ligne`, `Formater le JSON`, `Appliquer`) is wider than the default pane and its first button is clipped on the left; the pane is also only about 230 px high in the 2000 x 1300 capture because the editor / results splitter could not be dragged by the scripts.
+- AOT: `eng/check-aot-warnings.ps1` log of the publish: baseline warnings only (6 of 6). XML doc / one-line summary check by grep done.

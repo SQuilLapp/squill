@@ -9,6 +9,24 @@ public class CellPreviewPanelTests
         Assert.Contains("NormalizeLineBreaks(", File.ReadAllText(Path.Combine("Xaml", "CellPreviewPanel.cs")));
 
     [Fact]
+    public void Pane_shows_json_text_in_loomeditor()
+    {
+        var text = File.ReadAllText(Path.Combine("Xaml", "CellPreviewPanel.cs"));
+        foreach (var needle in new[] { "UseHighlightedText", "JsonTextView", "WrapLines", "WrapLabel", "_text.Text = \"\"" })
+            Assert.Contains(needle, text);
+        Assert.DoesNotContain("ItemsSource", text);
+    }
+
+    [Fact]
+    public void Json_text_view_uses_the_json_grammar_and_follows_the_theme()
+    {
+        var text = File.ReadAllText(Path.Combine("Xaml", "JsonTextView.cs"));
+        foreach (var needle in new[] { "LanguageId = \"json\"", "FoldingEnabled = true", "LineNumbersEnabled = true", "MinimapEnabled = false", "ActualThemeChanged", "EditorTheme.Light", "ResetText(", "TabMovesFocus", "#if SQUILL_LOOMEDITOR" })
+            Assert.Contains(needle, text);
+        Assert.DoesNotContain("Application.Current.Resources[", text);
+    }
+
+    [Fact]
     public void Pane_paints_from_its_own_theme()
     {
         var text = File.ReadAllText(Path.Combine("Xaml", "CellPreviewPanel.cs"));

@@ -1,4 +1,5 @@
 using Microsoft.UI.Text;
+using Squill.App.WinUI.Editors;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -27,6 +28,9 @@ public sealed partial class CellPreviewPanel : UserControl
         VerticalAlignment = VerticalAlignment.Stretch,
     };
 
+    private readonly ToggleButton _wrap = new() { Height = 26, MinHeight = 26, Padding = new Thickness(10, 0, 10, 0), VerticalContentAlignment = VerticalAlignment.Center, Content = CellPreviewViewModel.WrapLabel };
+    private JsonTextView? _json;
+    private Grid? _root;
     private readonly BinaryViewer _binary = new() { Visibility = Visibility.Collapsed };
     private readonly JsonTreeList _tree = new() { Visibility = Visibility.Collapsed };
     private readonly ToggleButton _viewText = new() { Height = 26, MinHeight = 26, Padding = new Thickness(10, 0, 10, 0), VerticalContentAlignment = VerticalAlignment.Center, Content = UiText.Get("json.viewText") };
@@ -68,6 +72,7 @@ public sealed partial class CellPreviewPanel : UserControl
         Grid.SetColumn(_viewMap, 3);
         _views.Children.Add(_viewMap);
         var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 6, Margin = new Thickness(6) };
+        footer.Children.Add(_wrap);
         footer.Children.Add(_format);
         footer.Children.Add(_apply);
 
@@ -92,6 +97,7 @@ public sealed partial class CellPreviewPanel : UserControl
         root.Children.Add(_notice);
         root.Children.Add(_error);
         root.Children.Add(footer);
+        _root = root;
         _frame.Child = root;
         Content = _frame;
         Paint();
@@ -100,7 +106,8 @@ public sealed partial class CellPreviewPanel : UserControl
 
         _text.TextChanged += (_, _) =>
         {
-            if (_model is not null && !_syncing && _model.Text != _text.Text)
+            // TextChanged of the native box is raised late: ignore the echo of the emptying done while the editor is shown.
+            if (_model is not null && !_syncing && _json?.Control.Visibility != Visibility.Visible && _model.Text != _text.Text)
                 _model.Text = _text.Text;
         };
         // While only the start of a long value is shown, copying all the shown text copies the whole value.
@@ -118,6 +125,11 @@ public sealed partial class CellPreviewPanel : UserControl
         {
             e.Handled = true;
             _ = PasteAsync();
+        };
+        _wrap.Click += (_, _) =>
+        {
+            if (_model is not null)
+                _model.WrapLines = _wrap.IsChecked == true;
         };
         _viewText.Click += (_, _) => SetMode(JsonViewMode.Text);
         _viewTree.Click += (_, _) => SetMode(JsonViewMode.Tree);
@@ -211,6 +223,43 @@ public sealed partial class CellPreviewPanel : UserControl
 
     private void OnModelChanged(object? sender, EventArgs e) => Sync();
 
+    // The big value goes to one control only: the editor when it is highlighted, else the native box.
+    private void SyncText(CellPreviewViewModel m, bool highlighted)
+    {
+        if (highlighted)
+        {
+            if (_json is null)
+            {
+                _json = new JsonTextView();
+                Grid.SetRow(_json.Control, 3);
+                _root!.Children.Add(_json.Control);
+                _json.TextChanged += (_, _) =>
+                {
+                    if (_model is not null && !_syncing && _json.Control.Visibility == Visibility.Visible && _model.Text != _json.Text)
+                        _model.Text = _json.Text;
+                };
+            }
+
+            _text.Text = "";
+            if (CellPreviewViewModel.NormalizeLineBreaks(_json.Text) != CellPreviewViewModel.NormalizeLineBreaks(m.Text))
+                _json.SetText(m.Text);
+            _json.IsReadOnly = !m.CanEdit;
+            _json.WordWrap = m.WrapLines;
+            _json.Control.Visibility = Visibility.Visible;
+            return;
+        }
+
+        if (_json is not null && _json.Control.Visibility == Visibility.Visible)
+        {
+            _json.SetText("");
+            _json.Control.Visibility = Visibility.Collapsed;
+        }
+
+        if (CellPreviewViewModel.NormalizeLineBreaks(_text.Text) != CellPreviewViewModel.NormalizeLineBreaks(m.Text))
+            _text.Text = m.Text;
+        _text.IsReadOnly = !m.CanEdit || m.IsTruncated;
+    }
+
     private void Sync()
     {
         var open = _model?.IsOpen == true;
@@ -221,9 +270,6 @@ public sealed partial class CellPreviewPanel : UserControl
             {
                 _title.Text = m.Title;
                 _type.Text = m.TypeText;
-                if (CellPreviewViewModel.NormalizeLineBreaks(_text.Text) != CellPreviewViewModel.NormalizeLineBreaks(m.Text))
-                    _text.Text = m.Text;
-                _text.IsReadOnly = !m.CanEdit || m.IsTruncated;
                 var binary = m.IsBinary;
                 var source = binary ? null : m.FullValue ?? m.Text;
                 var canMap = !binary && GeometryParser.LooksLikeGeometry(source);
@@ -241,12 +287,17 @@ public sealed partial class CellPreviewPanel : UserControl
                 _views.Visibility = (hasTree || canMap) && !binary ? Visibility.Visible : Visibility.Collapsed;
                 _viewText.Visibility = _viewTree.Visibility = hasTree ? Visibility.Visible : Visibility.Collapsed;
                 var treeShown = m.IsTreeShown && !map;
+                var highlighted = m.UseHighlightedText && !treeShown && !binary && !map;
+                SyncText(m, highlighted);
                 _viewTree.IsChecked = treeShown;
                 _viewText.IsChecked = !treeShown && !map;
                 _tree.Attach(treeShown && !binary ? m.Tree : null);
                 _tree.Visibility = treeShown && !binary ? Visibility.Visible : Visibility.Collapsed;
                 _tree.SearchBox.Visibility = _tree.Visibility;
-                _text.Visibility = treeShown || binary || map ? Visibility.Collapsed : Visibility.Visible;
+                _text.Visibility = treeShown || binary || map || highlighted ? Visibility.Collapsed : Visibility.Visible;
+                _text.TextWrapping = m.WrapLines ? TextWrapping.Wrap : TextWrapping.NoWrap;
+                _wrap.Visibility = m.ShowWrap && !treeShown && !map ? Visibility.Visible : Visibility.Collapsed;
+                _wrap.IsChecked = m.WrapLines;
                 _error.Text = m.Error ?? "";
                 _error.Visibility = m.HasError ? Visibility.Visible : Visibility.Collapsed;
                 _format.Visibility = m.ShowFormat && !treeShown && !binary && !map ? Visibility.Visible : Visibility.Collapsed;
@@ -261,6 +312,9 @@ public sealed partial class CellPreviewPanel : UserControl
                 _syncing = false;
             }
         }
+
+        if (!open)
+            _json?.SetText("");
 
         var visibility = open ? Visibility.Visible : Visibility.Collapsed;
         if (Visibility != visibility)
