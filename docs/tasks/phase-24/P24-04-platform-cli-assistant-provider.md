@@ -1,6 +1,6 @@
 # P24-04 - Platform: an assistant provider that runs a locally installed AI CLI
 
-Status: todo
+Status: done
 Depends on: P24-03, P23-01
 
 ## Goal
@@ -38,9 +38,9 @@ Exists today (checked in the code at `97eeb7a`, plus what P23-01 adds):
 - Any UI, readiness, consent or text (P24-05 ... P24-08). Streaming output, reading token counts (JSON output modes), resuming the CLI's own session (`--continue`, `--resume`), multi-turn tool use, model lists, user-defined environment variables, a configurable working directory, Linux / macOS runs (the code is portable; not driven).
 
 ## Tasks
-- [ ] Tests first, `tests/Squill.Platform.Tests/Assistant/CliAssistantProviderTests.cs` with a fake runner (records the request) and, for the end-to-end cases, the real `BoundedProcessRunner` with a fake CLI (`powershell.exe` / `sh` scripts written by the test into a temp folder; never `claude`, `codex` or `gemini`): stdin equals `preview.Text` exactly (the fake echoes stdin; with and without history); `{model}` replaced; bad model characters and an unknown placeholder refused before any start; the prompt is in no argument (scan the recorded request); the working directory is a new empty folder under `squill-assistant` and is gone after the call, also after a timeout; exit code 1 with stderr gives `CommandFailed` with the code and the stderr start, never stdout; missing program gives `CommandNotFound`; timeout gives `Timeout`; empty output and over-long output give `BadResponse`; disabled and empty model refused without starting anything; `CommandLine` of the preview shows the resolved program and arguments, and is `null` for HTTP. `AssistantCliPrompt.Format` without history equals the HTTP preview `Text`. Settings: old JSON without the new fields loads `CliTimeoutSeconds = 120`, `Cli` round-trips by name, `Clamp` 5 -> 10 and 9999 -> 600. Presets: every preset's arguments split, contain `{model}` at most once and pass the batch file guard.
-- [ ] Implement 1 ... 9; check the preset flags with `--help` where a CLI is installed.
-- [ ] Recipe 2 acceptance.
+- [x] Tests first, `tests/Squill.Platform.Tests/Assistant/CliAssistantProviderTests.cs` with a fake runner (records the request) and, for the end-to-end cases, the real `BoundedProcessRunner` with a fake CLI (`powershell.exe` / `sh` scripts written by the test into a temp folder; never `claude`, `codex` or `gemini`): stdin equals `preview.Text` exactly (the fake echoes stdin; with and without history); `{model}` replaced; bad model characters and an unknown placeholder refused before any start; the prompt is in no argument (scan the recorded request); the working directory is a new empty folder under `squill-assistant` and is gone after the call, also after a timeout; exit code 1 with stderr gives `CommandFailed` with the code and the stderr start, never stdout; missing program gives `CommandNotFound`; timeout gives `Timeout`; empty output and over-long output give `BadResponse`; disabled and empty model refused without starting anything; `CommandLine` of the preview shows the resolved program and arguments, and is `null` for HTTP. `AssistantCliPrompt.Format` without history equals the HTTP preview `Text`. Settings: old JSON without the new fields loads `CliTimeoutSeconds = 120`, `Cli` round-trips by name, `Clamp` 5 -> 10 and 9999 -> 600. Presets: every preset's arguments split, contain `{model}` at most once and pass the batch file guard.
+- [x] Implement 1 ... 9; check the preset flags with `--help` where a CLI is installed.
+- [x] Recipe 2 acceptance.
 
 ## Acceptance criteria
 - `rtk dotnet build Squill.slnx -c Release -warnaserror` and `rtk dotnet build Squill.Windows.slnx -c Release -warnaserror` 0 warnings (the heads still build; they do not show `Cli` yet), tests green, `AssistantPayloadPreview.ConfirmAndSend` still the only send path (grep), no `ProcessStartInfo` in `Assistant/` (the runner is the only place).
@@ -51,3 +51,8 @@ Exists today (checked in the code at `97eeb7a`, plus what P23-01 adds):
 
 ## Suggested commit message
 Add an assistant provider that runs a locally installed AI CLI with the previewed text on stdin
+
+## Done notes
+- Flags checked with `claude --help` (installed here): `-p/--print`, `--output-format text`, `--model`, `--tools ""` (help: `Use "" to disable all tools`), `--strict-mcp-config`, `--no-session-persistence` (only with `--print`) all confirmed. `codex` and `gemini` are not installed on this machine: their flags are **not verified** and kept as written (defaults the user can edit; `DisablesTools = false` for both). No real prompt was sent.
+- `AssistantPayloadPreview.CommandLine` is `null` for HTTP providers and also when the command cannot be resolved (nothing to display). The model is only validated when the template contains `{model}`; an empty model is always `NotConfigured`.
+- Tests use a fake runner plus one real fake CLI (PowerShell on Windows, `sh` elsewhere; the `sh` branch is not run here). No head shows `Cli` yet (P24-05 onwards).

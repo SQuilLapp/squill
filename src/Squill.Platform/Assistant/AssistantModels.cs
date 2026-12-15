@@ -43,6 +43,12 @@ public enum AssistantErrorKind
 
     /// <summary>The provider answered with a body that is not the expected shape.</summary>
     BadResponse,
+
+    /// <summary>The CLI program could not be found or started.</summary>
+    CommandNotFound,
+
+    /// <summary>The CLI program exited with a non-zero code.</summary>
+    CommandFailed,
 }
 
 /// <summary>An assistant call failed; the message never contains the API key.</summary>

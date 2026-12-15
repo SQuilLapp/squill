@@ -68,8 +68,19 @@ public sealed class AssistantPayloadPreview
         BaseUrl = baseUrl;
         Warning = warning;
         Parts = parts;
-        Text = request.System + "\n\n" + string.Join("\n\n", request.Messages.Select(m => m.Content));
+        if (settings.IsCli)
+        {
+            Text = AssistantCliPrompt.Format(request);
+            CommandLine = AssistantCliInvocation.TryDescribe(settings);
+        }
+        else
+        {
+            Text = request.System + "\n\n" + string.Join("\n\n", request.Messages.Select(m => m.Content));
+        }
     }
+
+    /// <summary>Gets the program and arguments a CLI provider will run, for display; <see langword="null"/> for HTTP providers or when the command cannot be resolved.</summary>
+    public string? CommandLine { get; }
 
     /// <summary>Gets the request the provider will receive, as the same object.</summary>
     public AssistantRequest Request { get; }
@@ -86,7 +97,7 @@ public sealed class AssistantPayloadPreview
     /// <summary>Gets the request split into readable parts, in the order they are sent.</summary>
     public IReadOnlyList<AssistantPayloadPart> Parts { get; }
 
-    /// <summary>Gets the readable text of the system and user messages.</summary>
+    /// <summary>Gets the readable text of the system and user messages; for a CLI provider, exactly what is written to its standard input.</summary>
     public string Text { get; }
 
     /// <summary>Gets the size of <see cref="Text"/> in characters.</summary>
