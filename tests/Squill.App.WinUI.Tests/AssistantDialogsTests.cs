@@ -56,4 +56,20 @@ public class AssistantDialogsTests
         Assert.DoesNotContain("ItemsSource", Settings);
         Assert.DoesNotContain("ItemsSource", SettingsXaml);
     }
+
+    [Fact]
+    public void Settings_page_draws_the_cli_rows_and_stores_them_through_update()
+    {
+        foreach (var name in new[] { "IsCli", "CommandStatusText", "ThirdPartyText", "ToolsWarningText", "DetectCommandAsync", "CliCommand =", "CliArguments =", "CliTimeoutSeconds =" })
+            Assert.Contains(name, Settings);
+        foreach (var name in new[] { "AssistantCliCommand", "AssistantCliArguments", "AssistantCliTimeout", "assistant.cli.detect", "assistant.cli.timeout" })
+            Assert.Contains(name, SettingsXaml);
+        Assert.DoesNotContain("Brush\"]", Settings);
+    }
+
+    [Fact]
+    public void Preview_dialog_shows_the_cli_note()
+    {
+        Assert.Contains("model.CliNoteText", Preview);
+    }
 }

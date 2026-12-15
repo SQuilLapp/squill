@@ -31,6 +31,8 @@ internal static class AssistantPreviewDialog
         if (model.WarningText.Length > 0)
             body.Children.Add(Line(model.WarningText, "SquillDangerBrush", bold: true));
         body.Children.Add(Line(model.HeaderText, "SquillFgBrush", bold: true));
+        if (model.CliNoteText.Length > 0)
+            body.Children.Add(Line(model.CliNoteText, "SquillFg2Brush", size: 12));
         var parts = new StackPanel { Spacing = 6 };
         foreach (var section in model.Sections)
         {

@@ -149,6 +149,7 @@ public sealed partial class SettingsWindow : Window
         Nav(NavKeymap, "SquillIconKeyboard", "settings.keymap");
         Nav(NavAssistant, "SquillIconSparkle", "settings.assistant");
         Nav(NavAdvanced, "SquillIconSliders", "settings.advanced");
+        AssistantCliIcon.Child = Icons.Create("SquillIconWarning", 16, Tokens.Brush(Root, "SquillWarningBrush"));
     }
 
     private void Nav(RadioButton item, string icon, string key) =>
@@ -182,12 +183,22 @@ public sealed partial class SettingsWindow : Window
         AssistantProviderBox.SelectedIndex = _presets.IndexOf(_assistant.SelectedPreset);
         AssistantBaseUrl.Text = s.BaseUrl;
         AssistantModel.Text = s.Model;
+        AssistantCliCommand.Text = s.CliCommand;
+        AssistantCliArguments.Text = s.CliArguments;
+        AssistantCliTimeout.Value = s.CliTimeoutSeconds;
         AssistantSampleRows.IsOn = s.SendSampleRows;
         AssistantMaxTables.Value = s.MaxSchemaTables;
         _loading = false;
         AssistantError.Text = _assistant.ErrorText;
         AssistantError.Visibility = Show(_assistant.ErrorText.Length > 0);
-        AssistantKeyRow.Visibility = Show(!s.IsLocal);
+        AssistantKeyRow.Visibility = Show(!s.IsLocal && !_assistant.IsCli);
+        AssistantBaseUrlRow.Visibility = Show(!_assistant.IsCli);
+        AssistantCliRows.Visibility = Show(_assistant.IsCli);
+        AssistantCliStatus.Text = _assistant.CommandStatusText;
+        AssistantCliNotice.Visibility = Show(_assistant.IsCli);
+        AssistantThirdParty.Text = _assistant.ThirdPartyText;
+        AssistantToolsWarning.Text = _assistant.ToolsWarningText;
+        AssistantToolsWarning.Visibility = Show(_assistant.ToolsWarningText.Length > 0);
         AssistantKeyState.Text = UiText.Get(_assistant.HasKey ? "assistant.settings.keyStored" : "assistant.settings.keyNone");
         AssistantKeyClear.IsEnabled = _assistant.HasKey;
         AssistantTestResult.Text = _assistant.TestResult;
@@ -201,7 +212,10 @@ public sealed partial class SettingsWindow : Window
         var baseUrl = AssistantBaseUrl.Text.Trim();
         var model = AssistantModel.Text.Trim();
         var rows = AssistantSampleRows.IsOn;
-        await _assistant.UpdateAsync(s => s with { BaseUrl = baseUrl, Model = model, SendSampleRows = rows });
+        var command = AssistantCliCommand.Text.Trim();
+        var arguments = AssistantCliArguments.Text.Trim();
+        // A hidden row keeps the stored value: only the rows of the current provider are read.
+        await _assistant.UpdateAsync(s => (_assistant.IsCli ? s with { CliCommand = command, CliArguments = arguments } : s with { BaseUrl = baseUrl }) with { Model = model, SendSampleRows = rows });
         ShowAssistant();
     }
 
@@ -256,6 +270,20 @@ public sealed partial class SettingsWindow : Window
             return;
         var tables = (int)e.NewValue;
         await _assistant.UpdateAsync(s => s with { MaxSchemaTables = tables });
+    }
+
+    private async void OnAssistantCliTimeoutChanged(NumberBox sender, NumberBoxValueChangedEventArgs e)
+    {
+        if (_loading || double.IsNaN(e.NewValue))
+            return;
+        var seconds = (int)e.NewValue;
+        await _assistant.UpdateAsync(s => s with { CliTimeoutSeconds = seconds });
+    }
+
+    private async void OnAssistantDetect(object sender, RoutedEventArgs e)
+    {
+        await _assistant.DetectCommandAsync();
+        ShowAssistant();
     }
 
     private async void OnAssistantKeySave(object sender, RoutedEventArgs e)
