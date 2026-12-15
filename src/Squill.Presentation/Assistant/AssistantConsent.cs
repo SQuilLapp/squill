@@ -11,6 +11,8 @@ public static class AssistantConsent
     /// <returns>The title and the body paragraphs separated by blank lines.</returns>
     public static (string Title, string Body) Build(AssistantSettings settings)
     {
+        if (settings.IsCli)
+            return BuildCli(settings);
         var url = settings.EffectiveBaseUrl;
         var host = Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri.Host : url;
         List<string> paragraphs =
@@ -22,6 +24,22 @@ public static class AssistantConsent
         ];
         if (!settings.IsLocal)
             paragraphs.Add(UiText.Get("assistant.consent.retention"));
+        return (UiText.Get("assistant.consent.title"), string.Join("\n\n", paragraphs));
+    }
+
+    private static (string Title, string Body) BuildCli(AssistantSettings settings)
+    {
+        List<string> paragraphs =
+        [
+            UiText.Format("assistant.consent.sentToCli", Path.GetFileName(settings.CliCommand)),
+            UiText.Get("assistant.consent.sent"),
+            UiText.Get("assistant.consent.neverSent"),
+            UiText.Get("assistant.consent.preview"),
+            UiText.Get("assistant.consent.cliThirdParty"),
+        ];
+        if (!AssistantPreset.CliPresetFor(settings).DisablesTools)
+            paragraphs.Add(UiText.Get("assistant.consent.cliTools"));
+        paragraphs.Add(UiText.Get("assistant.consent.retention"));
         return (UiText.Get("assistant.consent.title"), string.Join("\n\n", paragraphs));
     }
 }

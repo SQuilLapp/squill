@@ -81,13 +81,13 @@ public sealed class AssistantSettingsViewModelTests
         await vm.SendTestAsync(vm.PrepareTest(), TestContext.Current.CancellationToken);
         Assert.Contains("unreachable", vm.TestResult);
     }
-    private static async Task<(AssistantSettingsViewModel Vm, Store Store)> Loaded(AssistantSettings settings, string? key = null)
+    private static async Task<(AssistantSettingsViewModel Vm, Store Store)> Loaded(AssistantSettings settings, string? key = null, Func<string, string?>? find = null, IAssistantProvider? provider = null)
     {
         var store = new Store { Current = AppSettings.Default with { Assistant = settings } };
         var secrets = new InMemorySecretStore();
         if (key is not null)
             await secrets.SetAsync(SecretKeys.AssistantKey(settings.Provider.ToString()), key, TestContext.Current.CancellationToken);
-        var vm = new AssistantSettingsViewModel(store, secrets, _ => new Provider());
+        var vm = new AssistantSettingsViewModel(store, secrets, _ => provider ?? new Provider(), find);
         await vm.LoadAsync(TestContext.Current.CancellationToken);
         return (vm, store);
     }
@@ -154,7 +154,7 @@ public sealed class AssistantSettingsViewModelTests
     {
         var (vm, store) = await Loaded(new AssistantSettings());
         Assert.Equal("OpenAI", vm.SelectedPreset.Name);
-        foreach (var preset in AssistantSettingsViewModel.Presets.Where(p => !p.IsCustom))
+        foreach (var preset in AssistantSettingsViewModel.Presets.Where(p => !p.IsCustom && p.Cli is null))
         {
             await vm.ApplyPresetAsync(preset, TestContext.Current.CancellationToken);
             Assert.Equal(preset.Name, vm.SelectedPreset.Name);
@@ -176,5 +176,169 @@ public sealed class AssistantSettingsViewModelTests
         Assert.NotEqual("", vm.ErrorText);
         await vm.ApplyPresetAsync(AssistantSettingsViewModel.Presets.Single(p => p.Name == "Ollama"), TestContext.Current.CancellationToken);
         Assert.Equal("", vm.ErrorText);
+    }
+
+    private static readonly CancellationToken Ct = TestContext.Current.CancellationToken;
+
+    private static string TempFile()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"fake-cli-{Guid.NewGuid():N}.exe");
+        File.WriteAllText(path, "");
+        return path;
+    }
+
+    private static AssistantSettings Cli(string name, string command = "", bool enabled = false) =>
+        new(enabled, AssistantProviderKind.Cli, "", "m", CliCommand: command, CliArguments: AssistantCliPresets.All.Single(p => p.Name == name).Arguments);
+
+    [Fact]
+    public void Presets_ListHttpThenCliThenCustom()
+    {
+        var names = AssistantSettingsViewModel.Presets.Select(p => p.Name).ToList();
+        Assert.Equal(["Claude Code (CLI)", "Codex (CLI)", "Gemini CLI", UiText.Get("assistant.settings.preset.customCommand"), UiText.Get("assistant.settings.preset.custom")], names.Skip(names.Count - 5));
+        Assert.True(AssistantSettingsViewModel.Presets[^1].IsCustom);
+        Assert.Equal(AssistantProviderKind.Cli, AssistantSettingsViewModel.Presets[^2].Provider);
+    }
+
+    [Fact]
+    public async Task ApplyingACliPreset_StoresArgumentsAndTheFoundPath_OrAnEmptyCommand()
+    {
+        var (vm, store) = await Loaded(new AssistantSettings(), find: n => $"C:\\tools\\{n}.exe");
+        var claude = AssistantSettingsViewModel.Presets.Single(p => p.Cli?.Program == "claude");
+        await vm.ApplyPresetAsync(claude, Ct);
+        Assert.Equal(AssistantProviderKind.Cli, store.Current.Assistant!.Provider);
+        Assert.Equal(claude.Cli!.Arguments, store.Current.Assistant.CliArguments);
+        Assert.Equal("C:\\tools\\claude.exe", store.Current.Assistant.CliCommand);
+        Assert.Equal(claude, vm.SelectedPreset);
+        Assert.True(vm.IsCli);
+
+        var (none, noneStore) = await Loaded(new AssistantSettings(), find: _ => null);
+        await none.ApplyPresetAsync(claude, Ct);
+        Assert.Equal("", noneStore.Current.Assistant!.CliCommand);
+        Assert.Equal(UiText.Format("assistant.cli.notFound", "claude"), none.CommandStatusText);
+    }
+
+    [Fact]
+    public async Task DetectCommand_StoresThePathWhenFound_AndNothingOtherwise()
+    {
+        var file = TempFile();
+        try
+        {
+            var (vm, store) = await Loaded(Cli("Codex"), find: n => n == "codex" ? file : null);
+            await vm.DetectCommandAsync(Ct);
+            Assert.Equal(file, store.Current.Assistant!.CliCommand);
+            Assert.Equal(UiText.Format("assistant.cli.found", file), vm.CommandStatusText);
+            var (gone, goneStore) = await Loaded(Cli("Codex", "keep"), find: _ => null);
+            await gone.DetectCommandAsync(Ct);
+            Assert.Equal("keep", goneStore.Current.Assistant!.CliCommand);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Fact]
+    public async Task CustomCommand_KeepsTheCommand_AndAHandEditedArgumentIsCustom()
+    {
+        var (vm, store) = await Loaded(Cli("Claude Code", "C:\\x\\mycli.exe"));
+        await vm.UpdateAsync(s => s with { CliArguments = s.CliArguments + " --extra" }, Ct);
+        Assert.Equal(AssistantSettingsViewModel.Presets[^2], vm.SelectedPreset);
+        await vm.ApplyPresetAsync(vm.SelectedPreset, Ct);
+        Assert.EndsWith("--extra", store.Current.Assistant!.CliArguments);
+        var (fresh, freshStore) = await Loaded(Cli("Claude Code", "C:\\x\\mycli.exe"), find: _ => "other");
+        await fresh.ApplyPresetAsync(AssistantSettingsViewModel.Presets[^2], Ct);
+        Assert.Equal("C:\\x\\mycli.exe", freshStore.Current.Assistant!.CliCommand);
+        Assert.Equal("", freshStore.Current.Assistant.CliArguments);
+    }
+
+    [Fact]
+    public async Task ThirdPartyAndToolsTexts_FollowThePreset()
+    {
+        var (http, _) = await Loaded(new AssistantSettings());
+        Assert.Equal("", http.ThirdPartyText);
+        Assert.Equal("", http.ToolsWarningText);
+        Assert.Equal("", http.CommandStatusText);
+        foreach (var (name, warned) in new[] { ("Claude Code", false), ("Codex", true), ("Gemini CLI", true), ("Custom command", true) })
+        {
+            var (vm, _) = await Loaded(Cli(name));
+            Assert.Equal(UiText.Get("assistant.cli.thirdParty"), vm.ThirdPartyText);
+            Assert.Equal(warned ? UiText.Get("assistant.cli.toolsWarning") : "", vm.ToolsWarningText);
+        }
+    }
+
+    [Fact]
+    public async Task ChangingTheCommandWhileOn_TurnsTheAssistantOff_ButChangingTheModelDoesNot()
+    {
+        var (vm, store) = await Loaded(Cli("Claude Code", "a", enabled: true));
+        await vm.UpdateAsync(s => s with { Model = "other" }, Ct);
+        Assert.True(store.Current.Assistant!.Enabled);
+        Assert.Equal("", vm.ErrorText);
+        await vm.UpdateAsync(s => s with { CliCommand = "b" }, Ct);
+        Assert.False(store.Current.Assistant.Enabled);
+        Assert.Equal(UiText.Get("assistant.cli.turnedOff"), vm.ErrorText);
+        foreach (Func<AssistantSettings, AssistantSettings> change in new Func<AssistantSettings, AssistantSettings>[] { s => s with { CliArguments = "x" }, s => s with { Provider = AssistantProviderKind.Anthropic } })
+        {
+            var (again, againStore) = await Loaded(Cli("Claude Code", "a", enabled: true));
+            await again.UpdateAsync(change, Ct);
+            Assert.False(againStore.Current.Assistant!.Enabled);
+            Assert.Equal(UiText.Get("assistant.cli.turnedOff"), again.ErrorText);
+        }
+    }
+
+    [Fact]
+    public async Task TurnOnForACli_ChecksModelCommandAndFile_NeverTheKey()
+    {
+        List<(string Title, string Body)> seen = [];
+        var (noModel, _) = await Loaded(Cli("Claude Code", "x") with { Model = "" });
+        Assert.False(await noModel.TurnOnAsync((t, b) => Answer(true, seen, t, b), Ct));
+        Assert.Equal(UiText.Get("assistant.settings.needModel"), noModel.ErrorText);
+        var (noCommand, _) = await Loaded(Cli("Claude Code"));
+        Assert.False(await noCommand.TurnOnAsync((t, b) => Answer(true, seen, t, b), Ct));
+        Assert.Equal(UiText.Get("assistant.cli.needCommand"), noCommand.ErrorText);
+        var missing = Path.Combine(Path.GetTempPath(), $"missing-{Guid.NewGuid():N}.exe");
+        var (noFile, _) = await Loaded(Cli("Claude Code", missing));
+        Assert.False(await noFile.TurnOnAsync((t, b) => Answer(true, seen, t, b), Ct));
+        Assert.Equal(UiText.Format("assistant.cli.notFound", Path.GetFileName(missing)), noFile.ErrorText);
+        Assert.Empty(seen);
+    }
+
+    [Fact]
+    public async Task TurnOnForACli_ShowsTheCliConsent_AndStoresOnlyWhenAccepted()
+    {
+        var file = TempFile();
+        try
+        {
+            List<(string Title, string Body)> seen = [];
+            var (vm, store) = await Loaded(Cli("Codex", file));
+            Assert.False(await vm.TurnOnAsync((t, b) => Answer(false, seen, t, b), Ct));
+            Assert.False(store.Current.Assistant!.Enabled);
+            Assert.True(await vm.TurnOnAsync((t, b) => Answer(true, seen, t, b), Ct));
+            Assert.True(store.Current.Assistant.Enabled);
+            var body = seen[0].Body;
+            Assert.Contains(UiText.Format("assistant.consent.sentToCli", Path.GetFileName(file)), body);
+            Assert.Contains(UiText.Get("assistant.consent.cliThirdParty"), body);
+            Assert.Contains(UiText.Get("assistant.consent.cliTools"), body);
+            Assert.DoesNotContain(UiText.Get("assistant.consent.sentTo").Replace("{0}", ""), body);
+            Assert.DoesNotContain(UiText.Get("assistant.cli.needCommand"), body);
+            var claude = AssistantConsent.Build(Cli("Claude Code", file));
+            Assert.DoesNotContain(UiText.Get("assistant.consent.cliTools"), claude.Body);
+            Assert.Contains(UiText.Get("assistant.consent.cliThirdParty"), claude.Body);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Fact]
+    public async Task Test_ShowsTheLocalizedCliFailure()
+    {
+        var failing = new Provider(new AssistantException(AssistantErrorKind.CommandFailed, "boom"));
+        var (vm, _) = await Loaded(Cli("Claude Code", "C:\\x\\claude.exe"), provider: failing);
+        await vm.SendTestAsync(vm.PrepareTest(), Ct);
+        Assert.Contains(UiText.Format("assistant.cli.error.failed", "claude.exe", "boom"), vm.TestResult);
+        Assert.Equal(UiText.Format("assistant.cli.error.timeout", "claude.exe", 120), AssistantErrorText.For(new AssistantException(AssistantErrorKind.Timeout, "t"), vm.Settings));
+        Assert.Equal(UiText.Format("assistant.cli.error.notFound", "claude.exe"), AssistantErrorText.For(new AssistantException(AssistantErrorKind.CommandNotFound, "n"), vm.Settings));
+        Assert.Equal("net", AssistantErrorText.For(new AssistantException(AssistantErrorKind.Network, "net"), vm.Settings));
     }
 }

@@ -1,6 +1,6 @@
 # P24-05 - Presentation: CLI presets, detection, turn-on rules and consent
 
-Status: todo
+Status: done
 Depends on: P24-04
 
 ## Goal
@@ -23,9 +23,9 @@ Exists today (after P23-01 and P24-04):
 - Panel readiness, errors in the panel and the preview (P24-06). Head code (P24-07, P24-08). A file picker for the command (phase open question 7), environment variables, a working directory setting, model lists.
 
 ## Tasks
-- [ ] Tests first in `tests/Squill.Presentation.Tests/Assistant/AssistantSettingsViewModelTests.cs`: presets list order and names; applying the Claude preset with a fake finder stores `Cli`, its arguments and the found path, and with a finder returning `null` stores an empty command and `CommandStatusText` "not found"; custom command keeps the command; `SelectedPreset` after a hand-edited argument is the custom command; `ToolsWarningText` empty for Claude, set for Codex, Gemini and custom; `ThirdPartyText` set for every CLI, empty for HTTP; changing `CliCommand`, `CliArguments` or `Provider` while on stores `Enabled = false` and sets `ErrorText`, changing the model does not; `TurnOnAsync` refuses an empty model, an empty command, a missing file (temp path that does not exist), does not ask for a key, shows the CLI consent body (third-party line present, tools line only when tools are not disabled, no "sent to {host}" line), cancelled stores nothing, accepted stores `Enabled`; `SendTestAsync` with a fake provider throwing `CommandFailed` shows the localized text. See them fail.
-- [ ] Implement 1 ... 7. UiText EN and FR; catalog parity and string scanner green.
-- [ ] Recipe 2 acceptance.
+- [x] Tests first in `tests/Squill.Presentation.Tests/Assistant/AssistantSettingsViewModelTests.cs`: presets list order and names; applying the Claude preset with a fake finder stores `Cli`, its arguments and the found path, and with a finder returning `null` stores an empty command and `CommandStatusText` "not found"; custom command keeps the command; `SelectedPreset` after a hand-edited argument is the custom command; `ToolsWarningText` empty for Claude, set for Codex, Gemini and custom; `ThirdPartyText` set for every CLI, empty for HTTP; changing `CliCommand`, `CliArguments` or `Provider` while on stores `Enabled = false` and sets `ErrorText`, changing the model does not; `TurnOnAsync` refuses an empty model, an empty command, a missing file (temp path that does not exist), does not ask for a key, shows the CLI consent body (third-party line present, tools line only when tools are not disabled, no "sent to {host}" line), cancelled stores nothing, accepted stores `Enabled`; `SendTestAsync` with a fake provider throwing `CommandFailed` shows the localized text. See them fail.
+- [x] Implement 1 ... 7. UiText EN and FR; catalog parity and string scanner green.
+- [x] Recipe 2 acceptance.
 
 ## Acceptance criteria
 - `rtk dotnet build Squill.slnx -c Release -warnaserror` and `Squill.Windows.slnx` 0 warnings, tests green, XML doc grep clean, no process started by the view-model (grep: no `BoundedProcessRunner` in Presentation outside `AppComposition`).
@@ -35,3 +35,9 @@ Exists today (after P23-01 and P24-04):
 
 ## Suggested commit message
 Offer AI CLIs as assistant presets with detection, a turn-off on command change and a third-party consent
+
+## Done notes
+- Detection is `DetectCommandAsync(ct)` (it stores the path, so it is async), not `DetectCommand()`. `ApplyPresetAsync` of the custom command keeps the command and sets empty arguments; applying the already selected CLI preset is a no-op (does not erase hand-edited arguments).
+- CLI preset display names: `Claude Code (CLI)`, `Codex (CLI)`, `Gemini CLI` (from `AssistantCliPresets` names, suffix added in `AssistantPreset.All`); `AssistantPreset.CliPresetFor(settings)` gives the matching CLI preset, used by the consent and the warning texts.
+- `AssistantErrorText.For` also maps `Timeout` (for a CLI) with the time limit; the `assistant.cli.error.*` keys were added here, the `assistant.preview.*` keys are left to P24-06.
+- Codex and Gemini flags are still unverified. `AppComposition` provider factory is now a switch expression.

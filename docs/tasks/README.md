@@ -597,7 +597,7 @@ Depends on: <card ids, ranges allowed>
 | [P24-02](phase-24/P24-02-avalonia-settings-nav-icons.md) | Avalonia: a distinct icon for each Settings section | P24-01 | todo |
 | [P24-03](phase-24/P24-03-platform-bounded-process-runner.md) | Platform: one bounded process runner shared by the password command and the CLI assistant | none | done |
 | [P24-04](phase-24/P24-04-platform-cli-assistant-provider.md) | Platform: an assistant provider that runs a locally installed AI CLI | P24-03, P23-01 | done |
-| [P24-05](phase-24/P24-05-presentation-cli-settings-and-consent.md) | Presentation: CLI presets, detection, turn-on rules and consent | P24-04 | todo |
+| [P24-05](phase-24/P24-05-presentation-cli-settings-and-consent.md) | Presentation: CLI presets, detection, turn-on rules and consent | P24-04 | done |
 | [P24-06](phase-24/P24-06-presentation-cli-panel-and-preview.md) | Presentation: CLI readiness, errors in the panel and the command in the preview | P24-05 | todo |
 | [P24-07](phase-24/P24-07-winui-cli-assistant.md) | WinUI: choose an AI CLI in Settings and use it from the assistant panel | P24-06, P23-03 | todo |
 | [P24-08](phase-24/P24-08-avalonia-cli-assistant-and-docs.md) | Avalonia: the AI CLI in Settings and the panel; README, changelog and ADR 0020 | P24-07, P23-05 | todo |
