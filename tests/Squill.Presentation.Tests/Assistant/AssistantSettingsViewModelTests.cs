@@ -193,7 +193,7 @@ public sealed class AssistantSettingsViewModelTests
     [Fact]
     public async Task CommandStatus_NamesTheMissingFile_NotThePresetProgram()
     {
-        var (vm, _) = await Loaded(Cli("Codex", "C:\\nowhere\\fake-ok.cmd"), find: _ => null);
+        var (vm, _) = await Loaded(Cli("Codex", Path.Combine(Path.GetTempPath(), "nowhere", "fake-ok.cmd")), find: _ => null);
         Assert.Equal(UiText.Format("assistant.cli.notFound", "fake-ok.cmd"), vm.CommandStatusText);
     }
 
@@ -341,7 +341,7 @@ public sealed class AssistantSettingsViewModelTests
     public async Task Test_ShowsTheLocalizedCliFailure()
     {
         var failing = new Provider(new AssistantException(AssistantErrorKind.CommandFailed, "boom"));
-        var (vm, _) = await Loaded(Cli("Claude Code", "C:\\x\\claude.exe"), provider: failing);
+        var (vm, _) = await Loaded(Cli("Claude Code", Path.Combine(Path.GetTempPath(), "x", "claude.exe")), provider: failing);
         await vm.SendTestAsync(vm.PrepareTest(), Ct);
         Assert.Contains(UiText.Format("assistant.cli.error.failed", "claude.exe", "boom"), vm.TestResult);
         Assert.Equal(UiText.Format("assistant.cli.error.timeout", "claude.exe", 120), AssistantErrorText.For(new AssistantException(AssistantErrorKind.Timeout, "t"), vm.Settings));
