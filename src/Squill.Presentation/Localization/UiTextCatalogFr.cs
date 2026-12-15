@@ -439,6 +439,7 @@ internal static class UiTextCatalogFr
         ("geometry.summary", "{0:N0} éléments, {1:N0} points"),
         ("geometry.featureId", "Élément {0}"),
         ("geometry.canvas", "Canevas de géométrie"),
+        ("preview.wrap", "Retour à la ligne"),
         ("preview.showAll", "Tout afficher"),
         ("results.copy", "Copier"),
         ("results.copyAs", "Copier en tant que"),

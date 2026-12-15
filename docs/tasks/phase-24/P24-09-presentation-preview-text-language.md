@@ -1,6 +1,6 @@
 # P24-09 - Presentation: which preview text is shown highlighted, and the wrap switch
 
-Status: todo
+Status: done
 Depends on: none (independent of P24-01 ... P24-08; can run in any order relative to them)
 
 ## Goal
@@ -27,7 +27,7 @@ Exists today (checked in the code at `7917d55`):
 - Head code (P24-10, P24-11). XML / SQL detection and highlighting, a plain-text LoomEditor for long non-JSON text, a "pretty / as stored" switch (phase section, optional later cards). Raising the plain-text caps.
 
 ## Tasks
-- [ ] Tests first in `tests/Squill.Presentation.Tests/Query/CellPreviewTests.cs` (reuse its fake result helpers), names `Method_Scenario_Expected`; see them fail:
+- [x] Tests first in `tests/Squill.Presentation.Tests/Query/CellPreviewTests.cs` (reuse its fake result helpers), names `Method_Scenario_Expected`; see them fail:
   - JSON object cell (text column, value `{"a":[1,2],"b":"x"}`): `TextLanguage == Json`, `UseHighlightedText`, `Text` is the pretty form.
   - JSON array in a JSON-typed column: same.
   - Plain long text (100 chars, no braces): `PlainText`, not highlighted.
@@ -37,9 +37,9 @@ Exists today (checked in the code at `7917d55`):
   - Binary cell: not highlighted.
   - Editing: on a highlighted, editable cell set `Text` to an invalid JSON: `UseHighlightedText` and `TextLanguage` unchanged, `Error` set, `IsDirty`.
   - `WrapLines` defaults to false; setting it raises `ViewChanged`; selecting another cell keeps it.
-- [ ] If an existing test asserts the head (`IsTruncated`, `Notice`) of a **JSON** value now under the cap, keep its intent by switching it to a non-JSON text or to a JSON value over `MaxHighlightedChars`, and list each changed test in the Done notes (never delete or loosen one).
-- [ ] Implement the enum, the constant, the properties and the cap rule; add `preview.wrap` to both catalogs (parity and used-keys tests green).
-- [ ] XML doc on every new public member (`<summary>`, no restating the name); grep check.
+- [x] If an existing test asserts the head (`IsTruncated`, `Notice`) of a **JSON** value now under the cap, keep its intent by switching it to a non-JSON text or to a JSON value over `MaxHighlightedChars`, and list each changed test in the Done notes (never delete or loosen one).
+- [x] Implement the enum, the constant, the properties and the cap rule; add `preview.wrap` to both catalogs (parity and used-keys tests green).
+- [x] XML doc on every new public member (`<summary>`, no restating the name); grep check.
 
 ## Acceptance criteria
 - `rtk dotnet build Squill.slnx -c Release -warnaserror` 0 warnings; `rtk bypass dotnet test --solution Squill.slnx -c Release` green (catalog parity, string scanner, the new facts).
@@ -50,3 +50,8 @@ Exists today (checked in the code at `7917d55`):
 
 ## Suggested commit message
 Decide in the preview view-model when a JSON value is shown highlighted, and add a wrap switch
+
+## Done notes
+- Implemented as specified. `WrapLabel` is `static` (CA1822 is an error, it reads no instance data); heads bind it as `CellPreviewViewModel.WrapLabel`.
+- Existing tests adapted (intent kept, none loosened): the big-JSON fixture for the head cases is now a new row 8 (`huge`, 120,000 objects, over `MaxHighlightedChars`): `Refresh_HugePrettyJson_ShowsHeadReadOnly`, `Text_TruncatedHeadRoundTrip_IsNeverDirty`, `Format_Truncated_ShowsWholeTextAndClearsNotice`, `Apply_AfterShowAll_StoresShownTextWithLf` (cell (7, 2) instead of (5, 2)); `Refresh_ShortMinifiedJsonWithManyLines_ShowsHead` became `Refresh_PlainTextWithManyLines_ShowsHead` (plain multi-line text, JSON under the cap is no longer cut). The old 3,000-object row (5) now serves the "50 KB JSON is whole and highlighted" test.
+- Hand-over for P24-10 / P24-11: route `UseHighlightedText` to the editor only; a pretty text up to 1,000,000 chars reaches `Text`; `TextLanguage.Json` maps to LoomEditor id `"json"`.

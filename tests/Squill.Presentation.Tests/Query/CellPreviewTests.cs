@@ -30,6 +30,7 @@ public sealed class CellPreviewTests : IAsyncLifetime
             "INSERT INTO t (short, doc) VALUES ('one' || char(13) || char(10) || 'two', NULL)",
             "INSERT INTO t (short, doc) VALUES ('big', '[' || (WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM c WHERE n < 3000) SELECT group_concat('{\"i\":' || n || ',\"p\":\"' || replace(hex(zeroblob(16)), '0', 'x') || '\"}') FROM c) || ']')",
             "INSERT INTO t (short, doc) VALUES (replace(hex(zeroblob(75000)), '0', 'k'), NULL)",
+            "INSERT INTO t (short, doc) VALUES ('huge', '[' || (WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM c WHERE n < 120000) SELECT group_concat('{\"i\":' || n || ',\"p\":1}') FROM c) || ']')",
             "UPDATE t SET bin = x'89504e470d0a1a0a' WHERE id = 1",
         })
             await (await _connection.ExecuteAsync(sql, [], CancellationToken.None)).DisposeAsync();
@@ -164,7 +165,7 @@ public sealed class CellPreviewTests : IAsyncLifetime
         Assert.False(result.Preview.CanEdit);
     }
 
-    private static string BigRaw(IGridDataSource grid) => (string)grid.GetCell(5, 2)!;
+    private static string BigRaw(IGridDataSource grid) => (string)grid.GetCell(7, 2)!;
 
     [Fact]
     public async Task Refresh_HugePrettyJson_ShowsHeadReadOnly()
@@ -173,7 +174,7 @@ public sealed class CellPreviewTests : IAsyncLifetime
         var preview = result.Preview!;
         using var ui = new QueueContext();
 
-        result.Selection!.SelectCell(5, 2, false);
+        result.Selection!.SelectCell(7, 2, false);
         ui.Pump(preview.Pending);
 
         var raw = BigRaw(result.DisplayGrid!);
@@ -187,9 +188,9 @@ public sealed class CellPreviewTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Refresh_ShortMinifiedJsonWithManyLines_ShowsHead()
+    public async Task Refresh_PlainTextWithManyLines_ShowsHead()
     {
-        var result = await RunAsync("SELECT '[' || (WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM c WHERE n < 1500) SELECT group_concat('{\"i\":' || n || '}') FROM c) || ']' AS doc");
+        var result = await RunAsync("SELECT (WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM c WHERE n < 1500) SELECT group_concat('line ' || n, char(10)) FROM c) AS doc");
 
         result.Selection!.SelectCell(0, 0, false);
 
@@ -229,7 +230,7 @@ public sealed class CellPreviewTests : IAsyncLifetime
         var result = await RunAsync("SELECT * FROM t ORDER BY id");
         var preview = result.Preview!;
         using var ui = new QueueContext();
-        result.Selection!.SelectCell(5, 2, false);
+        result.Selection!.SelectCell(7, 2, false);
         ui.Pump(preview.Pending);
 
         preview.Text = preview.Text.Replace("\n", "\r");
@@ -246,7 +247,7 @@ public sealed class CellPreviewTests : IAsyncLifetime
         var result = await RunAsync("SELECT * FROM t ORDER BY id");
         var preview = result.Preview!;
         using var ui = new QueueContext();
-        result.Selection!.SelectCell(5, 2, false);
+        result.Selection!.SelectCell(7, 2, false);
         ui.Pump(preview.Pending);
 
         preview.FormatCommand.Execute(null);
@@ -266,7 +267,7 @@ public sealed class CellPreviewTests : IAsyncLifetime
         var result = await RunAsync("SELECT * FROM t ORDER BY id");
         var preview = result.Preview!;
         using var ui = new QueueContext();
-        result.Selection!.SelectCell(5, 2, false);
+        result.Selection!.SelectCell(7, 2, false);
         ui.Pump(preview.Pending);
         preview.FormatCommand.Execute(null);
         ui.Pump(preview.Pending);
@@ -276,7 +277,7 @@ public sealed class CellPreviewTests : IAsyncLifetime
         ui.Pump(preview.Pending);
         preview.ApplyCommand.Execute(null);
 
-        Assert.Equal(edited, result.Editor!.Grid.GetCell(5, 2));
+        Assert.Equal(edited, result.Editor!.Grid.GetCell(7, 2));
     }
 
     [Fact]
@@ -288,6 +289,136 @@ public sealed class CellPreviewTests : IAsyncLifetime
         var copy = result.Selection.ToTsv(result.DisplayGrid!);
 
         Assert.Equal(copy[..^1], result.Preview!.FullValue);
+    }
+
+    [Fact]
+    public async Task Show_JsonObjectInTextColumn_IsHighlightedAndPretty()
+    {
+        var result = await RunAsync("SELECT '{\"a\":[1,2],\"b\":\"x\"}' AS v");
+
+        result.Selection!.SelectCell(0, 0, false);
+
+        var preview = result.Preview!;
+        Assert.Equal(PreviewTextLanguage.Json, preview.TextLanguage);
+        Assert.True(preview.UseHighlightedText);
+        CellPreviewViewModel.TryPretty("{\"a\":[1,2],\"b\":\"x\"}", out var pretty, out _);
+        Assert.Equal(pretty, preview.Text);
+    }
+
+    [Fact]
+    public async Task Show_JsonArrayInJsonColumn_IsHighlighted()
+    {
+        var result = await RunAsync("SELECT * FROM t ORDER BY id");
+
+        result.Selection!.SelectCell(0, 2, false);
+
+        Assert.Equal(PreviewTextLanguage.Json, result.Preview!.TextLanguage);
+        Assert.True(result.Preview.UseHighlightedText);
+    }
+
+    [Fact]
+    public async Task Show_LongPlainText_IsNotHighlighted()
+    {
+        var result = await RunAsync("SELECT replace(hex(zeroblob(50)), '0', 'k') AS v");
+
+        result.Selection!.SelectCell(0, 0, false);
+
+        Assert.Equal(PreviewTextLanguage.PlainText, result.Preview!.TextLanguage);
+        Assert.False(result.Preview.UseHighlightedText);
+    }
+
+    [Fact]
+    public async Task Show_InvalidJsonInJsonColumn_StaysPlain()
+    {
+        var result = await RunAsync("SELECT * FROM t ORDER BY id");
+
+        result.Selection!.SelectCell(3, 2, false);
+
+        var preview = result.Preview!;
+        Assert.False(preview.IsJson);
+        Assert.Equal(PreviewTextLanguage.PlainText, preview.TextLanguage);
+        Assert.False(preview.UseHighlightedText);
+    }
+
+    [Fact]
+    public async Task Show_FiftyKilobytesOfJson_IsWholeHighlightedAndEditable()
+    {
+        var result = await RunAsync("SELECT * FROM t ORDER BY id");
+        var preview = result.Preview!;
+        using var ui = new QueueContext();
+
+        result.Selection!.SelectCell(5, 2, false);
+        ui.Pump(preview.Pending);
+
+        Assert.True(preview.Text.Length > CellPreviewViewModel.MaxShownChars);
+        Assert.True(preview.Text.Length < CellPreviewViewModel.MaxHighlightedChars);
+        Assert.False(preview.IsTruncated);
+        Assert.Null(preview.Notice);
+        Assert.True(preview.UseHighlightedText);
+        Assert.True(preview.CanEdit);
+    }
+
+    [Fact]
+    public async Task Show_JsonOverTheHighlightCap_KeepsTheHead_AndShowAllStaysPlain()
+    {
+        var result = await RunAsync("SELECT * FROM t ORDER BY id");
+        var preview = result.Preview!;
+        using var ui = new QueueContext();
+
+        result.Selection!.SelectCell(7, 2, false);
+        ui.Pump(preview.Pending);
+
+        Assert.True(preview.IsTruncated);
+        Assert.NotNull(preview.Notice);
+        Assert.False(preview.UseHighlightedText);
+
+        preview.FormatCommand.Execute(null);
+        ui.Pump(preview.Pending);
+
+        Assert.False(preview.IsTruncated);
+        Assert.False(preview.UseHighlightedText);
+    }
+
+    [Fact]
+    public async Task Show_BinaryCell_IsNotHighlighted()
+    {
+        var result = await RunAsync("SELECT * FROM t ORDER BY id");
+
+        result.Selection!.SelectCell(0, 3, false);
+
+        Assert.False(result.Preview!.UseHighlightedText);
+        Assert.False(result.Preview.ShowWrap);
+    }
+
+    [Fact]
+    public async Task Text_InvalidJsonWhileEditing_KeepsTheEditorAndLanguage()
+    {
+        var result = await RunAsync("SELECT * FROM t ORDER BY id");
+        var preview = result.Preview!;
+        result.Selection!.SelectCell(0, 2, false);
+
+        preview.Text = "{\"a\":";
+
+        Assert.True(preview.UseHighlightedText);
+        Assert.Equal(PreviewTextLanguage.Json, preview.TextLanguage);
+        Assert.False(string.IsNullOrEmpty(preview.Error));
+        Assert.True(preview.IsDirty);
+    }
+
+    [Fact]
+    public async Task WrapLines_DefaultsOff_RaisesViewChanged_AndSurvivesAnotherCell()
+    {
+        var result = await RunAsync("SELECT * FROM t ORDER BY id");
+        var preview = result.Preview!;
+        var raised = 0;
+        preview.ViewChanged += (_, _) => raised++;
+        Assert.False(preview.WrapLines);
+
+        preview.WrapLines = true;
+        result.Selection!.SelectCell(2, 2, false);
+
+        Assert.True(raised > 0);
+        Assert.True(preview.WrapLines);
     }
 
     private sealed class History : IQueryHistoryStore
