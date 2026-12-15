@@ -604,6 +604,21 @@ Depends on: <card ids, ranges allowed>
 | [P24-09](phase-24/P24-09-presentation-preview-text-language.md) | Presentation: which preview text is shown highlighted, and the wrap switch | none | done |
 | [P24-10](phase-24/P24-10-winui-json-text-loomeditor.md) | WinUI: the JSON text of the preview pane in LoomEditor | P24-09 | done |
 | [P24-11](phase-24/P24-11-avalonia-json-text-loomeditor-and-docs.md) | Avalonia: the JSON text of the preview pane in LoomEditor; README and changelog | P24-10 | done |
+| [P25-01](phase-25/P25-01-data-server-version-never-throws.md) | Data: the server version is read once at open and never throws | none | todo |
+| [P25-02](phase-25/P25-02-shared-crash-log-and-error-reporter.md) | Shared crash log and an unexpected-error reporter for both heads | none | todo |
+| [P25-03](phase-25/P25-03-winui-last-resort-handler.md) | WinUI: an exception nobody caught is logged and shown, the app keeps running | P25-02 | todo |
+| [P25-04](phase-25/P25-04-avalonia-last-resort-handler.md) | Avalonia: an exception nobody caught is logged and shown, the app keeps running | P25-03 | todo |
+| [P25-05](phase-25/P25-05-data-connection-health-contract.md) | Data: a connection-health contract, with PostgreSQL, SQLite and ClickHouse | P25-01 | todo |
+| [P25-06](phase-25/P25-06-data-connection-health-other-engines.md) | Data: connection health for MySQL / MariaDB, SQL Server, Oracle and Informix | P25-05 | todo |
+| [P25-07](phase-25/P25-07-presentation-no-escaping-db-exceptions.md) | Presentation: no database exception escapes a command or a fire-and-forget call | P25-02 | todo |
+| [P25-08](phase-25/P25-08-presentation-session-connection-state.md) | Presentation: a session knows its connection was lost (transaction, edits, timers) | P25-05, P25-06, P25-07 | todo |
+| [P25-09](phase-25/P25-09-presentation-reconnect.md) | Presentation: Reconnect a lost session in place, tunnel and secrets included | P25-08 | todo |
+| [P25-10](phase-25/P25-10-presentation-idle-check-and-read-retry.md) | Presentation: idle check before use, automatic reconnect, retry reads once, never writes | P25-09 | todo |
+| [P25-11](phase-25/P25-11-data-platform-keep-alive.md) | Data and Platform: keep-alive on database connections and tunnels | P25-01 | todo |
+| [P25-12](phase-25/P25-12-presentation-connection-state-for-views.md) | Presentation: what the views show for a lost session, and the resilience settings | P25-10, P25-11 | todo |
+| [P25-13](phase-25/P25-13-winui-connection-lost-ui.md) | WinUI: connection-lost banner, Reconnect, explorer and status bar state, settings | P25-12, P25-03 | todo |
+| [P25-14](phase-25/P25-14-avalonia-connection-lost-ui-and-docs.md) | Avalonia: connection-lost banner, Reconnect, state, settings; README and changelog | P25-13, P25-04 | todo |
+| [P25-15](phase-25/P25-15-verification-lost-connection-matrix.md) | Verification: the lost-connection matrix as container tests and head drives | P25-14 | todo |
 
 ### Phase 9 - Visual conformance
 
@@ -983,3 +998,27 @@ Goal: in the cell preview pane of both heads, the `Text` side of a JSON value (b
 
 - Riskiest card: P24-10 (first use of the TextMate JSON grammar in a published AOT exe; the normalized-text guard must stop `ResetText` from resetting the caret on each keystroke; two editors per query tab).
 - Not built: anything in open question 6, persisted wrap, Linux and macOS drives.
+
+### Phase 25 - Connection resilience (lost connections must not crash the app)
+
+Owner report of 2026-12-15: "after some idle time the connections to the databases seem to be closed, and the slightest operation then crashes the app". Investigation, root causes with file:line evidence, the reproduction matrix (real containers, published AOT exes of both heads) and the exception audit: [phase-25/investigation.md](phase-25/investigation.md).
+
+- Root causes, in order: (1) `IDatabaseConnection.ServerVersion` throws once the driver marked the connection dead and both status bars read it on every tab property change, so the first operation after an idle drop ends the process (reproduced in both heads, stack trace in the investigation); (2) no last-resort handler: WinUI never sets `Handled` and its dispatcher exceptions bypass `Application.UnhandledException` (stowed `0xC000027B`, empty `crash.log`), Avalonia has no handler at all; (3) uncaught provider exceptions in explorer refresh, monitor actions and the MySQL transaction probe; (4) a lost connection with an open transaction blocks Disconnect forever. Nothing keeps connections or SSH tunnels alive and nothing reconnects.
+- Branch: `phase-25-connection-resilience`, cut from `main` at `9fac241`; one signed commit per card, pushed.
+- Order: **P25-01 first** (it alone removes the crash the owner sees; small) -> P25-02 -> P25-03 (WinUI) -> P25-04 (Avalonia); P25-05 -> P25-06; P25-07 (after P25-02); P25-08 -> P25-09 -> P25-10; P25-11 (after P25-01, independent of the rest); P25-12 -> P25-13 (WinUI) -> P25-14 (Avalonia, docs) -> P25-15 (verification). Sizes: P25-01, P25-02, P25-04 small; P25-03, P25-05, P25-06, P25-07, P25-11, P25-12 medium; P25-08, P25-09, P25-10 medium to large (the riskiest); P25-13, P25-14 medium (mostly the drives); P25-15 medium.
+- Decisions (final, details in the cards): `ServerVersion` captured at open; one shared crash log and an `UnexpectedErrorReporter` (one dialog at a time, repeats collapsed, fatal types still end the process); WinUI wraps the UI `SynchronizationContext`, Avalonia handles `Dispatcher.UIThread.UnhandledException`; `IConnectionHealth` (`IsBroken`, `IsConnectionLost(Exception)`, `PingAsync`) per engine, classified by exception type and documented error codes, plus `ConnectionLostException`; a session has a `Connected / Lost / Reconnecting` state, nothing is sent to a lost connection, the open transaction is reported as rolled back by the server and Disconnect never blocks, pending grid edits are kept and can be saved after Reconnect; Reconnect reopens the same `ConnectionSession` in place (fresh secrets, new SSH tunnel, derived databases), server-side session state (temp tables, `SET`, `USE`, the transaction) is not restored and the user is told; a session idle for more than 5 minutes is pinged before use and reconnected automatically (not for `Ask` passwords, not after a loss with an open transaction); only idempotent reads are retried once, never writes, scripts, manual-mode statements or anything in a transaction; keep-alive 60 s by default (Npgsql `KeepAlive` + TCP keepalive, MySqlConnector `Keepalive`, SSH.NET `KeepAliveInterval`, proxy socket keepalive; SqlClient keeps its own keepalive and transparent reconnect); tests use a `FlakyProvider` that loses its connection on demand and container tests that kill sessions server-side.
+
+#### Open questions for the owner (defaults used by the cards until answered)
+
+1. Reconnect automatically when a lost connection is detected? Default: yes, once, only when no password prompt is needed and no transaction was open; a setting turns it off.
+2. Idle period after which a session is pinged before use? Default: 5 minutes (one `SELECT 1` round trip, 5 s timeout); 0 disables it.
+3. Keep-alive interval? Default: 60 s for every new and existing profile, overridable per profile, 0 = off.
+4. Retry a read-only statement once after an automatic reconnect? Default: yes for a single read-only statement in auto-commit mode; never for a script, a write, `ANALYZE`, or anything in a transaction.
+5. Keep pending grid edits across a loss? Default: yes, kept in the grid and saveable after Reconnect (the save re-checks rows as today).
+6. Restore session settings (`search_path`, `USE db`, `SET` statements typed in a tab) after a reconnect? Default: no, the user is told they were reset.
+7. Show the "Unexpected error" dialog for an exception that was logged but harmless? Default: yes, at most one at a time with repeats collapsed; the details go to `logs/crash.log`.
+8. Oracle and Informix keep-alive (`SQLNET.EXPIRE_TIME`, ODBC options)? Default: not carded; the idle check of P25-10 covers them.
+9. A background heartbeat per open session (a ping every minute even while idle) instead of the idle check? Default: no (traffic and server load for nothing while the user is away; keep-alive plus the check before use cover it).
+
+- Riskiest cards: P25-03 (whether WinUI keeps the guarded `SynchronizationContext` across callbacks: the card stops with a report if not), P25-08 (marking lost from many catch sites without missing one; SQL Server must not be marked lost when SqlClient recovered), P25-09 (anything that cached `session.Connection` keeps the dead one), P25-10 (a read with side effects must never be retried).
+- Not built: a heartbeat timer, restoring server session state, retrying writes, queuing operations during a reconnect, Oracle / Informix keep-alive, Linux and macOS drives.
