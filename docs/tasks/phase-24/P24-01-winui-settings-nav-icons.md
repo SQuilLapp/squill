@@ -1,6 +1,6 @@
 # P24-01 - WinUI: a distinct icon for each Settings section
 
-Status: todo
+Status: done
 Depends on: none
 
 ## Goal
@@ -33,10 +33,10 @@ Exists today (checked in the code at `97eeb7a`):
 - Avalonia (P24-02). Redrawing `SquillIconSettings` itself (it stays the main window's settings button; phase open question 9). Any other icon, any change to the pages.
 
 ## Tasks
-- [ ] Test first, `tests/Squill.App.WinUI.Tests/SettingsNavIconsTests.cs` (source scan like `AutoRefreshButtonTests.Timer_icon_exists`): the six `Nav(` calls of `SettingsWindow.xaml.cs` use six distinct icon keys; Keymap uses `SquillIconKeyboard`, Assistant `SquillIconSparkle`, Advanced `SquillIconSliders`; each of the three keys exists in `Styles/Icons.xaml`. See it fail.
-- [ ] Add the three paths (or two, if `SquillIconSparkle` exists), change the three `Nav(...)` lines.
-- [ ] Drive (recipe 3 of [phase 21](../phase-21/recipe.md)): `rtk pwsh eng/check-aot-warnings.ps1 -Head WinUI` (baseline warnings only), start `artifacts/aot-check/winui/Squill.App.WinUI.exe` with a scratch `SQUILL_DATA_DIR` (see `tools/visual/README.md`), open Settings (`tools/visual/Drive-Window.ps1 -Action Click -Process Squill.App.WinUI -Name <settings button name from a Dump>`), capture the Settings window with `tools/visual/Capture-Window.ps1` (if it picks the main window, bring the Settings window to the front and use `-Method Screen`; if neither works, write `not driven (<why>)`). Dark theme French (`SQUILL_LANGUAGE=fr`) and light theme English. Read each PNG zoomed on the navigation column: six different icons, keyboard, sparkle and sliders readable at 18 px, the checked entry's accent bar unchanged. Captures are not committed.
-- [ ] Recipe 2 acceptance (WinUI): close the app, `dotnet build-server shutdown`, remove the scratch folder.
+- [x] Test first, `tests/Squill.App.WinUI.Tests/SettingsNavIconsTests.cs` (source scan like `AutoRefreshButtonTests.Timer_icon_exists`): the six `Nav(` calls of `SettingsWindow.xaml.cs` use six distinct icon keys; Keymap uses `SquillIconKeyboard`, Assistant `SquillIconSparkle`, Advanced `SquillIconSliders`; each of the three keys exists in `Styles/Icons.xaml`. See it fail.
+- [x] Add the three paths (or two, if `SquillIconSparkle` exists), change the three `Nav(...)` lines.
+- [x] Drive (recipe 3 of [phase 21](../phase-21/recipe.md)): `rtk pwsh eng/check-aot-warnings.ps1 -Head WinUI` (baseline warnings only), start `artifacts/aot-check/winui/Squill.App.WinUI.exe` with a scratch `SQUILL_DATA_DIR` (see `tools/visual/README.md`), open Settings (`tools/visual/Drive-Window.ps1 -Action Click -Process Squill.App.WinUI -Name <settings button name from a Dump>`), capture the Settings window with `tools/visual/Capture-Window.ps1` (if it picks the main window, bring the Settings window to the front and use `-Method Screen`; if neither works, write `not driven (<why>)`). Dark theme French (`SQUILL_LANGUAGE=fr`) and light theme English. Read each PNG zoomed on the navigation column: six different icons, keyboard, sparkle and sliders readable at 18 px, the checked entry's accent bar unchanged. Captures are not committed.
+- [x] Recipe 2 acceptance (WinUI): close the app, `dotnet build-server shutdown`, remove the scratch folder.
 
 ## Acceptance criteria
 - `rtk dotnet build Squill.Windows.slnx -c Release -warnaserror` 0 warnings, `rtk bypass dotnet test --solution Squill.Windows.slnx -c Release` green, AOT check baseline only, the PNGs read (or `not driven (<why>)` in the Done notes).
@@ -46,3 +46,9 @@ Exists today (checked in the code at `97eeb7a`):
 
 ## Suggested commit message
 Give the WinUI Settings sections a distinct icon each (keyboard, sparkle, sliders)
+
+## Done notes
+- `SquillIconSparkle` already existed (P23-02): reused. Added `SquillIconKeyboard` and `SquillIconSliders` with the card's paths; Keymap, Assistant and Advanced entries changed. `SettingsNavIconsTests` written first (failed: 4 distinct icons), then green. The main window rail keeps `SquillIconSettings`.
+- Build `-warnaserror` 0 warnings on `Squill.slnx` and `Squill.Windows.slnx`; both test suites green (0 failures). `eng/check-aot-warnings.ps1 -Head WinUI`: baseline only.
+- Driven on a published exe (own `-o` folder, because the script's output is not kept): Settings window captured by a screen copy of its rectangle (`Capture-Window.ps1` targets the main window), dark/French and light/English; both PNGs read: six distinct icons (eye, `< >`, table, keyboard, sparkle, sliders), accent bar on the checked entry unchanged. Not driven: a capture of the main window's settings button (code untouched, `MainWindowTitle` rail still uses `SquillIconSettings`).
+- Hand-over P24-02: the Avalonia head needs the same two new path strings (sparkle may already exist there).

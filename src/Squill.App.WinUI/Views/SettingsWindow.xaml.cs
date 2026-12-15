@@ -146,9 +146,9 @@ public sealed partial class SettingsWindow : Window
         Nav(NavAppearance, "SquillIconView", "settings.appearance");
         Nav(NavEditor, "SquillIconSnippets", "settings.editor");
         Nav(NavGrid, "SquillIconTable", "settings.grid");
-        Nav(NavKeymap, "SquillIconSettings", "settings.keymap");
-        Nav(NavAssistant, "SquillIconSettings", "settings.assistant");
-        Nav(NavAdvanced, "SquillIconSettings", "settings.advanced");
+        Nav(NavKeymap, "SquillIconKeyboard", "settings.keymap");
+        Nav(NavAssistant, "SquillIconSparkle", "settings.assistant");
+        Nav(NavAdvanced, "SquillIconSliders", "settings.advanced");
     }
 
     private void Nav(RadioButton item, string icon, string key) =>
