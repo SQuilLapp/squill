@@ -256,19 +256,19 @@
         <StackPanel x:Name="PageAssistant" Spacing="12" Visibility="Collapsed">
           <TextBlock Style="{StaticResource PageTitleStyle}" loc:Loc.Key="settings.assistant" />
           <Border Style="{StaticResource CardStyle}">
-            <Grid MinHeight="56" ColumnDefinitions="*,Auto" Margin="20,10" ColumnSpacing="16">
-              <StackPanel VerticalAlignment="Center">
-                <TextBlock Style="{StaticResource RowTitleStyle}" loc:Loc.Key="assistant.settings.enableTitle" />
-                <TextBlock Style="{StaticResource RowDescStyle}" loc:Loc.Key="assistant.settings.enableDesc" />
-              </StackPanel>
-              <ToggleSwitch x:Name="AssistantEnabled" Grid.Column="1" VerticalAlignment="Center" OnContent="" OffContent="" MinWidth="0" Toggled="OnAssistantChanged" />
-            </Grid>
+            <StackPanel Margin="20,10" Spacing="4">
+              <Grid MinHeight="56" ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <TextBlock x:Name="AssistantStatus" Style="{StaticResource RowTitleStyle}" VerticalAlignment="Center" />
+                <Button x:Name="AssistantToggle" Grid.Column="1" VerticalAlignment="Center" Click="OnAssistantToggle" />
+              </Grid>
+              <TextBlock x:Name="AssistantError" Style="{StaticResource RowDescStyle}" Foreground="{ThemeResource SquillDangerBrush}" Visibility="Collapsed" />
+            </StackPanel>
           </Border>
           <Border Style="{StaticResource CardStyle}">
             <StackPanel Margin="20,14,20,14" Spacing="10">
               <Grid ColumnDefinitions="180,*" ColumnSpacing="16">
                 <TextBlock Foreground="{ThemeResource SquillFgBrush}" VerticalAlignment="Center" loc:Loc.Key="assistant.settings.provider" />
-                <ComboBox x:Name="AssistantProviderBox" Grid.Column="1" HorizontalAlignment="Stretch" SelectionChanged="OnAssistantChanged" />
+                <ComboBox x:Name="AssistantProviderBox" Grid.Column="1" HorizontalAlignment="Stretch" SelectionChanged="OnAssistantPresetChanged" />
               </Grid>
               <Grid ColumnDefinitions="180,*" ColumnSpacing="16">
                 <TextBlock Foreground="{ThemeResource SquillFgBrush}" VerticalAlignment="Center" loc:Loc.Key="assistant.settings.baseUrl" />
@@ -278,14 +278,16 @@
                 <TextBlock Foreground="{ThemeResource SquillFgBrush}" VerticalAlignment="Center" loc:Loc.Key="assistant.settings.model" />
                 <TextBox x:Name="AssistantModel" Grid.Column="1" LostFocus="OnAssistantFieldLostFocus" />
               </Grid>
+              <StackPanel x:Name="AssistantKeyRow" Spacing="10">
               <Grid ColumnDefinitions="180,*,Auto,Auto" ColumnSpacing="16">
                 <TextBlock Foreground="{ThemeResource SquillFgBrush}" VerticalAlignment="Center" loc:Loc.Key="assistant.settings.key" />
-                <PasswordBox x:Name="AssistantKey" Grid.Column="1" />
+                <PasswordBox x:Name="AssistantKey" Grid.Column="1" PasswordRevealMode="Peek" />
                 <Button x:Name="AssistantKeySave" Grid.Column="2" Click="OnAssistantKeySave" loc:Loc.Key="assistant.settings.keySave" />
                 <Button x:Name="AssistantKeyClear" Grid.Column="3" Click="OnAssistantKeyClear" loc:Loc.Key="assistant.settings.keyClear" />
               </Grid>
               <TextBlock x:Name="AssistantKeyState" Style="{StaticResource RowDescStyle}" />
               <TextBlock Style="{StaticResource RowDescStyle}" loc:Loc.Key="assistant.settings.keyDesc" />
+              </StackPanel>
             </StackPanel>
           </Border>
           <Border Style="{StaticResource CardStyle}">

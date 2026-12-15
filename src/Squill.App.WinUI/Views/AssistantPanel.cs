@@ -44,13 +44,10 @@ internal sealed partial class AssistantPanel : UserControl
     private readonly StackPanel _notReady = new() { Spacing = 12, Padding = new Thickness(14, 16, 14, 16) };
     private readonly Grid _chips = new() { Margin = new Thickness(12, 4, 12, 4), ColumnSpacing = 6 };
     private readonly Grid _input = new() { Margin = new Thickness(12, 4, 12, 4), ColumnSpacing = 8 };
-    private readonly Grid _diff = new() { ColumnSpacing = 8 };
     private readonly Border _header = new() { Height = 40, Padding = new Thickness(14, 0, 8, 0), BorderThickness = new Thickness(0, 0, 0, 1) };
     private readonly List<(Button Button, string Icon)> _iconButtons = [];
     private readonly List<Border> _bubbles = [];
     private readonly List<FrameworkElement> _sampleIcon = [];
-    private DdlPane? _failedPane;
-    private DdlPane? _fixedPane;
     private AssistantViewModel? _vm;
     private bool _previewOpen;
     private bool _pinToEnd;
@@ -285,7 +282,6 @@ internal sealed partial class AssistantPanel : UserControl
         _schemaText.Foreground = Tokens.Brush(this, _vm.IsProduction ? "SquillEnvProdBrush" : "SquillFg2Brush");
         _sampleChip.Visibility = _vm.CanIncludeSampleRows ? Visibility.Visible : Visibility.Collapsed;
         ShowSampleChip(_vm.IncludeSampleRows);
-        ShowDiff(_vm.Diff);
     }
 
     // A check mark in front of the text while the next request carries sample rows.
@@ -307,30 +303,6 @@ internal sealed partial class AssistantPanel : UserControl
         _sampleChip.Background = Tokens.Brush(this, on ? "SquillBgActiveBrush" : "SquillBgRaisedBrush");
     }
 
-    // The two panes are created the first time a diff exists, not per tab.
-    private void ShowDiff(IReadOnlyList<Squill.Presentation.Compare.AlignedLine> diff)
-    {
-        _diff.Height = Math.Min(diff.Count, 12) * 24; // DdlPane row height
-        _diff.Visibility = diff.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (diff.Count == 0 || ReferenceEquals(_failedPane?.Lines, diff))
-            return;
-        if (_failedPane is null || _fixedPane is null)
-        {
-            _failedPane = new DdlPane(sourceSide: true);
-            _fixedPane = new DdlPane(sourceSide: false);
-            Grid.SetColumn(_fixedPane, 1);
-            _diff.ColumnDefinitions.Add(new ColumnDefinition());
-            _diff.ColumnDefinitions.Add(new ColumnDefinition());
-            _diff.Children.Add(_failedPane);
-            _diff.Children.Add(_fixedPane);
-            _failedPane.Scrolled += (_, _) => _fixedPane.Follow(_failedPane.Offset);
-            _fixedPane.Scrolled += (_, _) => _failedPane.Follow(_fixedPane.Offset);
-        }
-
-        _failedPane.Lines = diff;
-        _fixedPane.Lines = diff;
-    }
-
     private void SizeBubbles()
     {
         var max = Math.Max(120, _scroll.ActualWidth * 0.85);
@@ -343,8 +315,6 @@ internal sealed partial class AssistantPanel : UserControl
     {
         var offset = _scroll.VerticalOffset;
         var atEnd = scrollToEnd || offset >= _scroll.ScrollableHeight - 24;
-        if (_diff.Parent is Panel owner)
-            owner.Children.Remove(_diff);
         _conversation.Children.Clear();
         _bubbles.Clear();
         if (_vm is not null)
@@ -354,7 +324,6 @@ internal sealed partial class AssistantPanel : UserControl
         }
 
         SizeBubbles();
-        ShowDiff(_vm?.Diff ?? []);
         _scroll.UpdateLayout();
         _pinToEnd = atEnd;
         if (atEnd)
@@ -467,11 +436,15 @@ internal sealed partial class AssistantPanel : UserControl
         return new StackPanel { Spacing = 4, Children = { header, SqlBox(block) } };
     }
 
-    // The proposed fix: the SQL, the two linked diff panes (moved here, one instance) and the button that puts it in the editor.
+    // The proposed fix: the SQL and the button that opens the review dialog (diff and Apply fix).
     private Border BuildProposal(AssistantBlock block)
     {
-        var apply = new Button { Style = Res("PrimaryButtonStyle"), Content = UiText.Get("assistant.apply"), HorizontalAlignment = HorizontalAlignment.Left };
-        apply.Click += (_, _) => _vm?.Apply(block);
+        var review = new Button { Content = UiText.Get("assistant.review"), HorizontalAlignment = HorizontalAlignment.Left };
+        review.Click += async (_, _) =>
+        {
+            if (_vm is { } vm && XamlRoot is not null)
+                await AssistantReviewDialog.ShowAsync((FrameworkElement)XamlRoot.Content, vm, block);
+        };
         var title = new TextBlock { Text = UiText.Get("assistant.proposedFix"), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Tokens.Brush(this, "SquillFgBrush") };
         return new Border
         {
@@ -480,7 +453,7 @@ internal sealed partial class AssistantPanel : UserControl
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(6),
             Padding = new Thickness(10, 8, 10, 8),
-            Child = new StackPanel { Spacing = 8, Children = { title, SqlBox(block), _diff, apply } },
+            Child = new StackPanel { Spacing = 8, Children = { title, SqlBox(block), review } },
         };
     }
 }

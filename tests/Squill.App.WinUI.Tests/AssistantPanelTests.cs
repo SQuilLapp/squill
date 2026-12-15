@@ -10,13 +10,12 @@ public class AssistantPanelTests
     private static readonly string Icons = File.ReadAllText("Styles/Icons.xaml");
 
     [Fact]
-    public void Panel_draws_the_fix_diff_in_two_linked_ddl_panes_created_lazily_under_the_proposal_card()
+    public void Proposal_card_holds_the_title_the_sql_and_a_review_button_only()
     {
-        Assert.Contains("new DdlPane(sourceSide: true)", Code);
-        Assert.Contains("new DdlPane(sourceSide: false)", Code);
-        Assert.Contains("_vm.Diff", Code);
-        Assert.Contains("Follow(", Code);
-        Assert.Contains("_failedPane is null", Code);
+        Assert.DoesNotContain("DdlPane", Code);
+        Assert.DoesNotContain("assistant.apply", Code);
+        Assert.Contains("assistant.review\"", Code);
+        Assert.Contains("AssistantReviewDialog.ShowAsync", Code);
         Assert.Contains("assistant.proposedFix", Code);
         Assert.Contains("FixProposal", Code);
     }

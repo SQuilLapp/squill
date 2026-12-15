@@ -87,7 +87,7 @@ public sealed partial class MainWindow : Window
         _workspace = services.Workspace;
         _settings = services.Settings;
         _services = services;
-        Views.AssistantPanel.OpenSettings = () => OnSettingsClicked(null!, null!);
+        Views.AssistantPanel.OpenSettings = () => OpenSettings(assistantPage: true);
         _dataDirectory = dataDirectory;
         KeymapInput.Service = services.Keymap;
         KeymapInput.Changed += (_, _) => RefreshHints();
@@ -146,15 +146,19 @@ public sealed partial class MainWindow : Window
         _accelerators.Add("assistant.toggle", () => _workspace?.ToggleAssistantCommand.Execute(null));
     }
 
-    private void OnSettingsClicked(object sender, RoutedEventArgs e)
+    private void OnSettingsClicked(object sender, RoutedEventArgs e) => OpenSettings(assistantPage: false);
+
+    internal void OpenSettings(bool assistantPage)
     {
         if (_settingsWindow is { } open)
         {
+            if (assistantPage)
+                open.ShowAssistantPage();
             open.Activate();
             return;
         }
 
-        var window = new SettingsWindow(this, _settings!, _dataDirectory!, _services!.Updates, new KeymapViewModel(_services.Keymap), _services.Assistant);
+        var window = new SettingsWindow(this, _settings!, _dataDirectory!, _services!.Updates, new KeymapViewModel(_services.Keymap), _services.Assistant, assistantPage);
         _settingsWindow = window;
         window.Closed += (_, _) =>
         {

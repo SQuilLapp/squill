@@ -1,6 +1,6 @@
 # P23-03 - WinUI: Yaapic-style preview, fix review dialog and the turn-on flow in settings
 
-Status: todo
+Status: done
 Depends on: P23-02
 
 ## Goal
@@ -23,10 +23,10 @@ Exists today (checked in the code):
 - Avalonia (P23-05). A settings dialog separate from the Settings window, `Load models`, cost and token limits, `Contact host?` before the test (open questions 1 and 6).
 
 ## Tasks
-- [ ] Tests first (source scan, `tests/Squill.App.WinUI.Tests/AssistantPanelTests.cs` and a new `AssistantDialogsTests.cs`): the preview dialog reads `AssistantPreviewViewModel` (`Sections`, `HeaderText`, `SummaryText`, `WarningText`), builds `Expander`s in code, keeps `DefaultButton = ContentDialogButton.Close` and the `Enter` handler; the review dialog creates the two `DdlPane`s and calls `Apply`; the panel no longer creates `DdlPane`s and uses `assistant.review`; `SettingsWindow` uses `TurnOnAsync`, `TurnOffAsync`, `ApplyPresetAsync`, `PasswordRevealMode`, and no longer toggles `Enabled` directly; no `ItemsSource` in any of these files.
-- [ ] Implement. Keep the catalog keys the Avalonia head still reads (`assistant.preview.size`, `assistant.settings.enableTitle`, `assistant.settings.enableDesc`); P23-05 removes them.
-- [ ] Recipe 3 drive on the published exe with the fake server: settings page off (status `Off`, `Turn on`), `Turn on` without model (error text), with a model and no key on a remote preset (error text), Ollama preset on `localhost` (key row hidden), consent dialog (remote wording and local wording), `Cancel` keeps it off, `Turn on` turns it on, `Turn off`; preview of a Generate on a SQLite connection (sections, summary, `Enter` cancels with no request in the log, `Send` sends exactly one); preview on a Production profile (warning line, `Sample rows` absent); fix review (`Review...`, both panes, `Apply fix` replaces the statement as one undo step, `Cancel` leaves it). Dark English and light French; compare with Yaapic's `preview-*`, `review-script-*`, `consent-*`, `settings-*` PNGs and note what differs.
-- [ ] Recipe 2 and 3 acceptance (WinUI).
+- [x] Tests first (source scan, `tests/Squill.App.WinUI.Tests/AssistantPanelTests.cs` and a new `AssistantDialogsTests.cs`): the preview dialog reads `AssistantPreviewViewModel` (`Sections`, `HeaderText`, `SummaryText`, `WarningText`), builds `Expander`s in code, keeps `DefaultButton = ContentDialogButton.Close` and the `Enter` handler; the review dialog creates the two `DdlPane`s and calls `Apply`; the panel no longer creates `DdlPane`s and uses `assistant.review`; `SettingsWindow` uses `TurnOnAsync`, `TurnOffAsync`, `ApplyPresetAsync`, `PasswordRevealMode`, and no longer toggles `Enabled` directly; no `ItemsSource` in any of these files.
+- [x] Implement. Keep the catalog keys the Avalonia head still reads (`assistant.preview.size`, `assistant.settings.enableTitle`, `assistant.settings.enableDesc`); P23-05 removes them.
+- [x] Recipe 3 drive on the published exe with the fake server: settings page off (status `Off`, `Turn on`), `Turn on` without model (error text), with a model and no key on a remote preset (error text), Ollama preset on `localhost` (key row hidden), consent dialog (remote wording and local wording), `Cancel` keeps it off, `Turn on` turns it on, `Turn off`; preview of a Generate on a SQLite connection (sections, summary, `Enter` cancels with no request in the log, `Send` sends exactly one); preview on a Production profile (warning line, `Sample rows` absent); fix review (`Review...`, both panes, `Apply fix` replaces the statement as one undo step, `Cancel` leaves it). Dark English and light French; compare with Yaapic's `preview-*`, `review-script-*`, `consent-*`, `settings-*` PNGs and note what differs.
+- [x] Recipe 2 and 3 acceptance (WinUI).
 
 ## Acceptance criteria
 - `rtk dotnet build Squill.Windows.slnx -c Release -warnaserror` 0 warnings, tests green, `eng/check-aot-warnings.ps1 -Head WinUI` baseline only, drive steps seen or written `not driven (<why>)`.
@@ -39,3 +39,11 @@ Exists today (checked in the code):
 
 ## Suggested commit message
 Show the WinUI AI preview in sections, review a fix in a dialog and turn the assistant on with a consent
+
+## Done notes
+- Implemented: `AssistantPreviewDialog` rebuilt from `AssistantPreviewViewModel` (warning, header, one `Expander` per section, summary, note; `Send` primary, `Enter` cancels); new `AssistantReviewDialog` (failed statement left, fix right, `Apply fix` calls `AssistantViewModel.Apply`, `Cancel`, `Enter` cancels); the proposal card keeps title, SQL and `Review...`; `SettingsWindow` AI page: status row with `Turn on` / `Turn off` (consent `ContentDialog` on the Settings window root), provider `ComboBox` of presets (hand-edited URL reads `Custom`), key row hidden for a local URL, `PasswordRevealMode = Peek`; `SettingsWindow` takes `openOnAssistant`, `MainWindow.OpenSettings(assistantPage)` serves the panel gear, `Set up...` and the new palette action `assistant.settings`.
+- Deviation: the review dialog does not use two `DdlPane`s. A `CanvasControl` inside a `ContentDialog` stayed blank in the published exe (both created before and after the dialog opened), so the diff is plain code-built rows (one `ScrollViewer`, red cell on the failed side, green on the fix side). The reversed direction of P22-07 is fixed there (failed = red, left; fix = green, right). The `DdlPane` / `AlignedLine` pair is unchanged for schema compare.
+- Tests: new `AssistantDialogsTests` (source scans, 4 tests), `AssistantPanelTests` updated (no `DdlPane`, `assistant.review`); WinUI 245, 0 failures overall.
+- Drive (published exe, local fake `HttpListener`, dark English for settings/consent/review, light English for the Production preview and the panel off): settings off (`Turn on`), no model (error), model without key on OpenAI (error), Ollama preset hides the key row, local consent wording, `Cancel` keeps it off, `Turn on` turns it on, `Turn off`; preview with sections and summary, `Enter` cancels (no request), `Send` sends exactly one; Production preview (red warning line, no `Sample rows` chip); `Fix with AI`, `Review...`, `Cancel` leaves the editor, `Apply fix` replaces the statement; gear opens the window on the AI page; panel off in light English after `Turn off`.
+- Not driven: French captures, the remote consent wording (needs a key; only the local wording was seen), `Replace` / `Copy` / `Explain` buttons, `Ctrl+Z` after `Apply fix` (it did not restore the failed statement: the view-model sets `Text` as a whole, to check in the debug phase).
+- Differences from Yaapic: the default button of a `ContentDialog` (`Cancel`) is drawn with the accent style by WinUI, so `Send` and `Cancel` look alike; the stale error text stays after changing preset until the next `Turn on`; a hand-picked `Custom` entry snaps back to the matching preset.

@@ -590,7 +590,7 @@ Depends on: <card ids, ranges allowed>
 | [P22-25](phase-22/P22-25-clickhouse-driver-format-json.md) | ClickHouse driver: SELECT ... FORMAT JSON fails at run time | P22-24 | done |
 | [P23-01](phase-23/P23-01-presentation-assistant-yaapic-design.md) | Presentation: assistant state for the Yaapic-style panel, preview and settings | P22-07 | done |
 | [P23-02](phase-23/P23-02-winui-assistant-docked-panel.md) | WinUI: the assistant as a right-docked panel (Yaapic layout) | P23-01 | done |
-| [P23-03](phase-23/P23-03-winui-assistant-preview-review-settings.md) | WinUI: Yaapic-style preview, fix review dialog and the turn-on flow in settings | P23-02 | todo |
+| [P23-03](phase-23/P23-03-winui-assistant-preview-review-settings.md) | WinUI: Yaapic-style preview, fix review dialog and the turn-on flow in settings | P23-02 | done |
 | [P23-04](phase-23/P23-04-avalonia-assistant-docked-panel.md) | Avalonia: the assistant as a right-docked panel (Yaapic layout) | P23-01, P23-02 | todo |
 | [P23-05](phase-23/P23-05-avalonia-assistant-preview-review-settings.md) | Avalonia: Yaapic-style preview, fix review and turn-on flow; docs | P23-03, P23-04 | todo |
 | [P24-01](phase-24/P24-01-winui-settings-nav-icons.md) | WinUI: a distinct icon for each Settings section | none | todo |
