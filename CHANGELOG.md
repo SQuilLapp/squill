@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Cell preview: the Text view of a JSON value uses the code editor, with JSON colours, line numbers, folding, find and a Wrap lines switch (both heads).
+
 ### Changed
 
 - Settings: the Keymap, AI assistant and Advanced sections have their own icons (keyboard, sparkle, sliders) instead of the same sun icon.

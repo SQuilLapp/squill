@@ -603,7 +603,7 @@ Depends on: <card ids, ranges allowed>
 | [P24-08](phase-24/P24-08-avalonia-cli-assistant-and-docs.md) | Avalonia: the AI CLI in Settings and the panel; README, changelog and ADR 0020 | P24-07, P23-05 | todo |
 | [P24-09](phase-24/P24-09-presentation-preview-text-language.md) | Presentation: which preview text is shown highlighted, and the wrap switch | none | done |
 | [P24-10](phase-24/P24-10-winui-json-text-loomeditor.md) | WinUI: the JSON text of the preview pane in LoomEditor | P24-09 | done |
-| [P24-11](phase-24/P24-11-avalonia-json-text-loomeditor-and-docs.md) | Avalonia: the JSON text of the preview pane in LoomEditor; README and changelog | P24-10 | todo |
+| [P24-11](phase-24/P24-11-avalonia-json-text-loomeditor-and-docs.md) | Avalonia: the JSON text of the preview pane in LoomEditor; README and changelog | P24-10 | done |
 
 ### Phase 9 - Visual conformance
 

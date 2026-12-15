@@ -86,7 +86,7 @@ public sealed partial class QueryTabView : UserControl
         EditorHost.AddHandler(KeyDownEvent, OnEditorPreviewKeyDown, RoutingStrategies.Tunnel);
         var keys = new KeyBindingSet(ResultsPanel);
         keys.Add("script.save", () => _result?.Editor?.CommitCommand.Execute(null));
-        keys.Add("grid.find", ResultSearch.FocusSearch);
+        keys.Add("grid.find", ResultSearch.FocusSearch, () => !Preview.IsEditorFocused);
         new KeyBindingSet(ParametersPanel).AddCommand("query.run", () => _tab?.RunParametersCommand);
         KeymapInput.Follow(this, ShowShortcuts);
         BuildHeader();
