@@ -104,13 +104,13 @@
         <StackPanel Orientation="Horizontal" Spacing="12"><Path Classes="icon" Width="18" Height="18" Data="{StaticResource SquillIconTable}" /><TextBlock Text="{loc:Text settings.grid}" /></StackPanel>
       </RadioButton>
       <RadioButton Name="NavKeymap" Classes="nav" GroupName="Nav" IsCheckedChanged="OnNavChecked">
-        <StackPanel Orientation="Horizontal" Spacing="12"><Path Classes="icon" Width="18" Height="18" Data="{StaticResource SquillIconSettings}" /><TextBlock Text="{loc:Text settings.keymap}" /></StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="12"><Path Classes="icon" Width="18" Height="18" Data="{StaticResource SquillIconKeyboard}" /><TextBlock Text="{loc:Text settings.keymap}" /></StackPanel>
       </RadioButton>
       <RadioButton Name="NavAssistant" Classes="nav" GroupName="Nav" IsCheckedChanged="OnNavChecked">
-        <StackPanel Orientation="Horizontal" Spacing="12"><Path Classes="icon" Width="18" Height="18" Data="{StaticResource SquillIconSettings}" /><TextBlock Text="{loc:Text settings.assistant}" /></StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="12"><Path Classes="icon" Width="18" Height="18" Data="{StaticResource SquillIconSparkle}" /><TextBlock Text="{loc:Text settings.assistant}" /></StackPanel>
       </RadioButton>
       <RadioButton Name="NavAdvanced" Classes="nav" GroupName="Nav" IsCheckedChanged="OnNavChecked">
-        <StackPanel Orientation="Horizontal" Spacing="12"><Path Classes="icon" Width="18" Height="18" Data="{StaticResource SquillIconSettings}" /><TextBlock Text="{loc:Text settings.advanced}" /></StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="12"><Path Classes="icon" Width="18" Height="18" Data="{StaticResource SquillIconSliders}" /><TextBlock Text="{loc:Text settings.advanced}" /></StackPanel>
       </RadioButton>
     </StackPanel>
 

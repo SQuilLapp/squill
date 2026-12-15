@@ -25,6 +25,8 @@
   <StreamGeometry x:Key="SquillIconTrash">M4,7 H20 M9,7 V4 H15 V7 M6,7 L7,20 H17 L18,7</StreamGeometry>
   <StreamGeometry x:Key="SquillIconCheck">M5,12 L10,17 L19,7</StreamGeometry>
   <StreamGeometry x:Key="SquillIconSparkle">M12,3 L13.6,10.4 L21,12 L13.6,13.6 L12,21 L10.4,13.6 L3,12 L10.4,10.4 Z M19,2.5 V6.5 M17,4.5 H21</StreamGeometry>
+  <StreamGeometry x:Key="SquillIconKeyboard">M3,6 H21 V18 H3 Z M6.5,9.5 H7.5 M10,9.5 H11 M13,9.5 H14 M16.5,9.5 H17.5 M6.5,12.5 H7.5 M10,12.5 H11 M13,12.5 H14 M16.5,12.5 H17.5 M8,15.5 H16</StreamGeometry>
+  <StreamGeometry x:Key="SquillIconSliders">M4,6 H20 M4,12 H20 M4,18 H20 M8,4 V8 M16,10 V14 M11,16 V20</StreamGeometry>
   <StreamGeometry x:Key="SquillIconUndo">M9,6 L4,11 L9,16 M4,11 H14 C18,11 20,13 20,17</StreamGeometry>
   <StreamGeometry x:Key="SquillIconArrowUp">M12,19 V5 M6,11 L12,5 L18,11</StreamGeometry>
   <StreamGeometry x:Key="SquillIconArrowDown">M12,5 V19 M6,13 L12,19 L18,13</StreamGeometry>
