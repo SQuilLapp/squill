@@ -27,17 +27,60 @@ public sealed record AssistantContextInput(
     IReadOnlyList<string>? SampleColumns = null,
     IReadOnlyList<IReadOnlyList<string?>>? SampleRows = null);
 
+/// <summary>Which part of the request a <see cref="AssistantPayloadPart"/> is.</summary>
+public enum AssistantPayloadPartKind
+{
+    /// <summary>The system prompt.</summary>
+    System,
+
+    /// <summary>An earlier message of the conversation.</summary>
+    History,
+
+    /// <summary>The database line of the last message.</summary>
+    Database,
+
+    /// <summary>The table definitions of the last message.</summary>
+    Schema,
+
+    /// <summary>The current SQL of the last message.</summary>
+    Sql,
+
+    /// <summary>The sample rows of the last message.</summary>
+    SampleRows,
+
+    /// <summary>The user's request in the last message.</summary>
+    Request,
+}
+
+/// <summary>One readable piece of the request; the pieces after the history concatenate to the last message exactly.</summary>
+/// <param name="Kind">What the piece is.</param>
+/// <param name="Text">The piece as sent.</param>
+/// <param name="Count">Tables for <see cref="AssistantPayloadPartKind.Schema"/>, rows for <see cref="AssistantPayloadPartKind.SampleRows"/>, 0 otherwise.</param>
+public sealed record AssistantPayloadPart(AssistantPayloadPartKind Kind, string Text, int Count);
+
 /// <summary>The exact request that will be sent, shown to the user before anything leaves the machine.</summary>
 public sealed class AssistantPayloadPreview
 {
-    internal AssistantPayloadPreview(AssistantRequest request, AssistantSettings settings, string baseUrl, string? warning)
+    internal AssistantPayloadPreview(AssistantRequest request, AssistantSettings settings, string baseUrl, string? warning, IReadOnlyList<AssistantPayloadPart> parts)
     {
         Request = request;
         Settings = settings;
         BaseUrl = baseUrl;
         Warning = warning;
-        Text = request.System + "\n\n" + string.Join("\n\n", request.Messages.Select(m => m.Content));
+        Parts = parts;
+        if (settings.IsCli)
+        {
+            Text = AssistantCliPrompt.Format(request);
+            CommandLine = AssistantCliInvocation.TryDescribe(settings);
+        }
+        else
+        {
+            Text = request.System + "\n\n" + string.Join("\n\n", request.Messages.Select(m => m.Content));
+        }
     }
+
+    /// <summary>Gets the program and arguments a CLI provider will run, for display; <see langword="null"/> for HTTP providers or when the command cannot be resolved.</summary>
+    public string? CommandLine { get; }
 
     /// <summary>Gets the request the provider will receive, as the same object.</summary>
     public AssistantRequest Request { get; }
@@ -51,7 +94,10 @@ public sealed class AssistantPayloadPreview
     /// <summary>Gets a warning line for production connections, or <see langword="null"/>.</summary>
     public string? Warning { get; }
 
-    /// <summary>Gets the readable text of the system and user messages.</summary>
+    /// <summary>Gets the request split into readable parts, in the order they are sent.</summary>
+    public IReadOnlyList<AssistantPayloadPart> Parts { get; }
+
+    /// <summary>Gets the readable text of the system and user messages; for a CLI provider, exactly what is written to its standard input.</summary>
     public string Text { get; }
 
     /// <summary>Gets the size of <see cref="Text"/> in characters.</summary>
@@ -83,41 +129,60 @@ public static partial class AssistantContextBuilder
     public static AssistantPayloadPreview Build(AssistantContextInput input, AssistantSettings settings, IReadOnlyList<AssistantMessage>? history = null)
     {
         var sb = new StringBuilder();
+        List<AssistantPayloadPart> parts = [];
+        var start = 0;
+        void Mark(AssistantPayloadPartKind kind, int count = 0)
+        {
+            parts.Add(new(kind, sb.ToString(start, sb.Length - start), count));
+            start = sb.Length;
+        }
+
         sb.Append("Database: ").Append(input.Dialect);
         if (input.EngineVersion.Length > 0)
         {
             sb.Append(' ').Append(input.EngineVersion);
         }
 
+        Mark(AssistantPayloadPartKind.Database);
         sb.Append("\n\nSchema:\n");
-        foreach (var table in SelectTables(input, settings.MaxSchemaTables))
+        var tables = SelectTables(input, settings.MaxSchemaTables);
+        foreach (var table in tables)
         {
             AppendTable(sb, table);
         }
 
+        Mark(AssistantPayloadPartKind.Schema, tables.Count);
+
         if (input.Sql.Length > 0)
         {
             sb.Append("\nCurrent SQL:\n").Append(input.RedactLiterals ? Redact(input.Sql) : input.Sql).Append('\n');
+            Mark(AssistantPayloadPartKind.Sql);
         }
 
         if (settings.SendSampleRows && input.SampleColumns is { Count: > 0 } cols && input.SampleRows is { } rows)
         {
             sb.Append("\nSample rows (").Append(string.Join(", ", cols)).Append("):\n");
-            foreach (var row in rows.Take(MaxSampleRows))
+            var taken = rows.Take(MaxSampleRows).ToList();
+            foreach (var row in taken)
             {
                 sb.AppendJoin(" | ", row.Select(Cap)).Append('\n');
             }
+
+            Mark(AssistantPayloadPartKind.SampleRows, taken.Count);
         }
 
         sb.Append("\nRequest:\n").Append(input.Instruction);
+        Mark(AssistantPayloadPartKind.Request);
 
         const string system = "You are a SQL assistant. Use only the schema given; never invent tables or columns.";
         var request = new AssistantRequest(system, [.. history ?? [], new("user", sb.ToString())]);
-        var baseUrl = string.IsNullOrWhiteSpace(settings.BaseUrl) ? "(provider default)" : settings.BaseUrl;
         var warning = input.Environment == ConnectionEnvironment.Production
             ? "Warning: this is a Production connection. Review the text below before sending it."
             : null;
-        return new(request, settings, baseUrl, warning);
+        List<AssistantPayloadPart> all = [new(AssistantPayloadPartKind.System, system, 0)];
+        all.AddRange((history ?? []).Select(m => new AssistantPayloadPart(AssistantPayloadPartKind.History, m.Content, 1)));
+        all.AddRange(parts);
+        return new(request, settings, settings.EffectiveBaseUrl, warning, all);
     }
 
     /// <summary>Replaces every string literal of a SQL text by <c>'?'</c>.</summary>

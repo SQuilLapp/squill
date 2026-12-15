@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Squill.Core;
 using Squill.Platform.Assistant;
+using Squill.Platform.NativeTools;
 using Squill.Platform.Secrets;
 using Squill.Platform.Settings;
 using Squill.Presentation.Localization;
@@ -13,13 +14,16 @@ public sealed partial class AssistantSettingsViewModel : ViewModelBase
     private readonly ISettingsStore _store;
     private readonly ISecretStore _secrets;
     private readonly Func<AssistantSettings, IAssistantProvider> _providers;
+    private readonly Func<string, string?> _findCommand;
 
     /// <summary>Creates the page's view-model.</summary>
     /// <param name="store">Holds <see cref="AppSettings.Assistant"/>.</param>
     /// <param name="secrets">Holds the API key.</param>
     /// <param name="providers">Creates the provider for the settings being tested.</param>
-    public AssistantSettingsViewModel(ISettingsStore store, ISecretStore secrets, Func<AssistantSettings, IAssistantProvider> providers)
+    /// <param name="findCommand">Looks an AI CLI program up on <c>PATH</c>; defaults to <see cref="NativeBackupTools.Find(string)"/>.</param>
+    public AssistantSettingsViewModel(ISettingsStore store, ISecretStore secrets, Func<AssistantSettings, IAssistantProvider> providers, Func<string, string?>? findCommand = null)
     {
+        _findCommand = findCommand ?? NativeBackupTools.Find;
         _store = store;
         _secrets = secrets;
         _providers = providers;
@@ -27,7 +31,128 @@ public sealed partial class AssistantSettingsViewModel : ViewModelBase
 
     /// <summary>Gets the settings being edited; <see cref="UpdateAsync"/> stores them.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEnabled))]
+    [NotifyPropertyChangedFor(nameof(StatusText))]
+    [NotifyPropertyChangedFor(nameof(SelectedPreset))]
+    [NotifyPropertyChangedFor(nameof(IsCli))]
+    [NotifyPropertyChangedFor(nameof(CommandStatusText))]
+    [NotifyPropertyChangedFor(nameof(ThirdPartyText))]
+    [NotifyPropertyChangedFor(nameof(ToolsWarningText))]
     public partial AssistantSettings Settings { get; private set; } = AssistantSettings.Default;
+
+    /// <summary>Gets whether the assistant is turned on.</summary>
+    public bool IsEnabled => Settings.Enabled;
+
+    /// <summary>Gets the "on" or "off" sentence.</summary>
+    public string StatusText => UiText.Get(IsEnabled ? "assistant.settings.statusOn" : "assistant.settings.statusOff");
+
+    /// <summary>Gets why the last <see cref="TurnOnAsync"/> refused, empty otherwise.</summary>
+    [ObservableProperty]
+    public partial string ErrorText { get; private set; } = "";
+
+    /// <summary>Gets whether the provider is an AI CLI, so the heads show the command rows instead of the address and key.</summary>
+    public bool IsCli => Settings.IsCli;
+
+    /// <summary>Gets the third-party notice for a CLI, empty for an HTTP provider.</summary>
+    public string ThirdPartyText => IsCli ? UiText.Get("assistant.cli.thirdParty") : "";
+
+    /// <summary>Gets the warning that the selected CLI keeps its own tools, empty when the preset turns them off or the provider is HTTP.</summary>
+    public string ToolsWarningText => IsCli && !AssistantPreset.CliPresetFor(Settings).DisablesTools ? UiText.Get("assistant.cli.toolsWarning") : "";
+
+    /// <summary>Gets whether the command is a file that exists ("Found: path") or not, empty for an HTTP provider. Nothing is started.</summary>
+    public string CommandStatusText => !IsCli ? ""
+        : File.Exists(Settings.CliCommand) ? UiText.Format("assistant.cli.found", Settings.CliCommand)
+        : UiText.Format("assistant.cli.notFound", ProgramName(Settings));
+
+    private static string ProgramName(AssistantSettings s)
+    {
+        if (s.CliCommand.Length > 0)
+            return Path.GetFileName(s.CliCommand);
+        var program = AssistantPreset.CliPresetFor(s).Program;
+        return program.Length > 0 ? program : UiText.Get("assistant.settings.preset.customCommand");
+    }
+
+    /// <summary>Looks the selected CLI preset's program up on <c>PATH</c> and stores the path when found; nothing is started.</summary>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task that completes when the settings are stored.</returns>
+    public Task DetectCommandAsync(CancellationToken ct = default)
+    {
+        var found = Settings.IsCli ? FindProgram(AssistantPreset.CliPresetFor(Settings)) : null;
+        return found is null ? Task.CompletedTask : UpdateAsync(s => s with { CliCommand = found }, ct);
+    }
+
+    private string? FindProgram(AssistantCliPreset preset) => preset.Program.Length == 0 ? null : _findCommand(preset.Program);
+
+    /// <summary>Gets the provider presets: HTTP providers, AI CLIs, then "Custom".</summary>
+    public static IReadOnlyList<AssistantPreset> Presets => AssistantPreset.All;
+
+    /// <summary>Gets the preset whose provider and address equal the settings, otherwise the "Custom" entry.</summary>
+    public AssistantPreset SelectedPreset
+    {
+        get
+        {
+            var all = AssistantPreset.All;
+            if (Settings.IsCli)
+            {
+                var cli = AssistantPreset.CliPresetFor(Settings);
+                return all.First(p => p.Cli == cli);
+            }
+
+            return all.FirstOrDefault(p => !p.IsCustom && p.Provider == Settings.Provider
+                    && string.Equals(new AssistantSettings(Provider: p.Provider, BaseUrl: p.BaseUrl).EffectiveBaseUrl.TrimEnd('/'), Settings.EffectiveBaseUrl.TrimEnd('/'), StringComparison.OrdinalIgnoreCase))
+                ?? all[^1];
+        }
+    }
+
+    /// <summary>Stores a preset's provider and address and clears the last refusal; the "Custom" entry changes nothing.</summary>
+    /// <param name="preset">An entry of <see cref="Presets"/>.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task that completes when the settings are stored.</returns>
+    public Task ApplyPresetAsync(AssistantPreset preset, CancellationToken ct = default)
+    {
+        if (preset.IsCustom)
+            return Task.CompletedTask;
+        ErrorText = "";
+        if (preset.Cli is not { } cli)
+            return UpdateAsync(s => s with { Provider = preset.Provider, BaseUrl = preset.BaseUrl }, ct);
+        if (SelectedPreset == preset)
+            return Task.CompletedTask;
+        var command = FindProgram(cli);
+        return UpdateAsync(s => s with { Provider = AssistantProviderKind.Cli, CliArguments = cli.Arguments, CliCommand = cli.Program.Length == 0 ? s.CliCommand : command ?? "" }, ct);
+    }
+
+    /// <summary>Checks the model and the key, asks the user to accept the consent text and, when accepted, turns the assistant on.</summary>
+    /// <param name="confirm">Shows the consent (title, body) and returns whether the user accepted.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns><see langword="true"/> when the assistant is now on.</returns>
+    public async Task<bool> TurnOnAsync(Func<string, string, ValueTask<bool>> confirm, CancellationToken ct = default)
+    {
+        await RefreshKeyAsync(ct);
+        ErrorText = string.IsNullOrWhiteSpace(Settings.Model) ? UiText.Get("assistant.settings.needModel")
+            : Settings.IsCli ? CliRefusal()
+            : !Settings.IsLocal && !HasKey ? UiText.Get("assistant.settings.needKey")
+            : "";
+        if (ErrorText.Length > 0)
+            return false;
+        var (title, body) = AssistantConsent.Build(Settings);
+        if (!await confirm(title, body))
+            return false;
+        await UpdateAsync(s => s with { Enabled = true }, ct);
+        return true;
+    }
+
+    private string CliRefusal() => Settings.CliCommand.Length == 0 ? UiText.Get("assistant.cli.needCommand")
+        : !File.Exists(Settings.CliCommand) ? UiText.Format("assistant.cli.notFound", Path.GetFileName(Settings.CliCommand))
+        : "";
+
+    /// <summary>Turns the assistant off without asking; provider, address, model and key stay.</summary>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task that completes when the settings are stored.</returns>
+    public Task TurnOffAsync(CancellationToken ct = default)
+    {
+        ErrorText = "";
+        return UpdateAsync(s => s with { Enabled = false }, ct);
+    }
 
     /// <summary>Gets whether an API key is stored for the selected provider.</summary>
     [ObservableProperty]
@@ -52,7 +177,16 @@ public sealed partial class AssistantSettingsViewModel : ViewModelBase
     /// <returns>A task that completes when the settings are stored and the key state is refreshed.</returns>
     public async Task UpdateAsync(Func<AssistantSettings, AssistantSettings> change, CancellationToken ct = default)
     {
-        Settings = change(Settings).Clamp();
+        var before = Settings;
+        var after = change(before).Clamp();
+        // A new program or provider needs a new consent: the assistant is turned off until the user turns it on again.
+        if (before.Enabled && after.Enabled && (after.Provider != before.Provider || after.CliCommand != before.CliCommand || after.CliArguments != before.CliArguments))
+        {
+            after = after with { Enabled = false };
+            ErrorText = UiText.Get("assistant.cli.turnedOff");
+        }
+
+        Settings = after;
         // Other settings are owned by SettingsViewModel: only the assistant block is replaced.
         var stored = await _store.LoadAsync(ct);
         await _store.SaveAsync(stored with { Assistant = Settings }, ct);
@@ -98,7 +232,7 @@ public sealed partial class AssistantSettingsViewModel : ViewModelBase
         }
         catch (AssistantException ex)
         {
-            TestResult = UiText.Format("assistant.settings.testFailed", ex.Message);
+            TestResult = UiText.Format("assistant.settings.testFailed", AssistantErrorText.For(ex, preview.Settings));
         }
     }
 }

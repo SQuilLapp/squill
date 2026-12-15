@@ -17,9 +17,6 @@ public sealed class OpenAiCompatibleProvider : AssistantProviderBase
     }
 
     /// <inheritdoc/>
-    protected override string DefaultBaseUrl => "https://api.openai.com/v1";
-
-    /// <inheritdoc/>
     protected override string Path => "/chat/completions";
 
     /// <inheritdoc/>

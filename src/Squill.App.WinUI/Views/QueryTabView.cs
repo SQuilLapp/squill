@@ -29,10 +29,16 @@ namespace Squill.App.WinUI.Views;
 public sealed partial class QueryTabView : UserControl
 {
     private Border? _toolbarBorder;
+    private Splitter? _assistantSplitter;
+    private Grid? _dock;
     private readonly Border _editorHost = new() { Background = Brush("SquillBgBaseBrush") };
     private readonly ParametersPanel _parameters = new();
     private readonly AssistantPanel _assistant = new();
-    private readonly Button _assistantButton = new() { Style = Res("GhostButtonStyle"), MinWidth = 0, Height = 28, MinHeight = 28, Padding = new Thickness(8, 0, 8, 0), Visibility = Visibility.Collapsed };
+    private readonly Button _assistantButton = new() { Style = Res("IconButtonStyle"), Width = 28, Height = 28, Visibility = Visibility.Collapsed };
+    private readonly Button _fixWithAi = new() { Style = Res("GhostButtonStyle"), Content = UiText.Get("assistant.fixWithAi"), Margin = new Thickness(12, 0, 12, 12), Visibility = Visibility.Collapsed };
+    private readonly StackPanel _messageHost = new() { Visibility = Visibility.Collapsed };
+    private readonly ColumnDefinition _assistantColumn = new() { Width = new GridLength(0), MaxWidth = 0 };
+    private readonly ColumnDefinition _assistantSplitterColumn = new() { Width = GridLength.Auto };
     private Squill.Presentation.Assistant.AssistantViewModel? _assistantVm;
     private readonly DiskConflictBar _conflict = new();
     private readonly Border _envStripe = new() { Width = 3, Visibility = Visibility.Collapsed };
@@ -72,7 +78,7 @@ public sealed partial class QueryTabView : UserControl
     private readonly DataGridView _grid = new();
     private readonly CellPreviewPanel _preview = new();
     private readonly BusyOverlay _busy = new();
-    private readonly TextBlock _message = new() { Margin = new Thickness(12), TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, Foreground = Brush("SquillFgBrush"), Visibility = Visibility.Collapsed };
+    private readonly TextBlock _message = new() { Margin = new Thickness(12), TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, Foreground = Brush("SquillFgBrush") };
     private readonly TextBlock _empty = new() { Margin = new Thickness(12), Text = UiText.Get("results.empty"), Foreground = Brush("SquillFg3Brush") };
     private readonly ProgressBar _progress = new() { IsIndeterminate = true, Height = 2, Visibility = Visibility.Collapsed };
     private readonly StackPanel _resultTabs = new() { Orientation = Orientation.Horizontal, Spacing = 2 };
@@ -158,7 +164,7 @@ public sealed partial class QueryTabView : UserControl
             RowDefinitions = { new RowDefinition(), new RowDefinition { Height = GridLength.Auto } },
         };
         Grid.SetColumn(_editorHost, 1);
-        var below = new StackPanel { Children = { _conflict, _parameters, _assistant } };
+        var below = new StackPanel { Children = { _conflict, _parameters } };
         Grid.SetRow(below, 1);
         Grid.SetColumnSpan(below, 2);
         editor.Children.Add(below);
@@ -209,7 +215,7 @@ public sealed partial class QueryTabView : UserControl
         var body = new Grid
         {
             ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(340), MaxWidth = 0 } },
-            Children = { _grid, _chartView, _message, _report, _empty },
+            Children = { _grid, _chartView, _messageHost, _report, _empty },
         };
         var previewSplitter = new Splitter(true) { ResizeBefore = false, Visibility = Visibility.Collapsed };
         Grid.SetColumn(previewSplitter, 1);
@@ -240,17 +246,42 @@ public sealed partial class QueryTabView : UserControl
         Grid.SetRow(body, 4);
         results.Children.Add(body);
 
+        // Editor, splitter and results share the left column of the dock; the assistant takes the right one, below the toolbar.
+        var work = new Grid();
+        work.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        work.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        work.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        Grid.SetRow(editor, 0);
+        Grid.SetRow(splitter, 1);
+        Grid.SetRow(results, 2);
+        work.Children.Add(editor);
+        work.Children.Add(splitter);
+        work.Children.Add(results);
+        var assistantSplitter = new Splitter(true) { ResizeBefore = false, Visibility = Visibility.Collapsed };
+        assistantSplitter.Resized += (_, size) =>
+        {
+            if (_assistantVm?.Panel is { } state)
+            {
+                state.Width = size;
+                _assistantColumn.Width = new GridLength(state.Width);
+            }
+        };
+        _assistantSplitter = assistantSplitter;
+        Grid.SetColumn(assistantSplitter, 1);
+        Grid.SetColumn(_assistant, 2);
+        var dock = new Grid { Children = { work, assistantSplitter, _assistant } };
+        _dock = dock;
+        dock.SizeChanged += (_, _) => SyncAssistantButton();
+        dock.ColumnDefinitions.Add(new ColumnDefinition());
+        dock.ColumnDefinitions.Add(_assistantSplitterColumn);
+        dock.ColumnDefinitions.Add(_assistantColumn);
+        _assistantSplitterColumn.MaxWidth = 0;
         var main = new Grid();
         main.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         main.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        main.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        main.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        Grid.SetRow(splitter, 2);
-        Grid.SetRow(results, 3);
+        Grid.SetRow(dock, 1);
         main.Children.Add(toolbar);
-        main.Children.Add(editor);
-        main.Children.Add(splitter);
-        main.Children.Add(results);
+        main.Children.Add(dock);
 
         var root = new Grid();
         root.ColumnDefinitions.Add(new ColumnDefinition());
@@ -530,6 +561,7 @@ public sealed partial class QueryTabView : UserControl
         ShowAutoRefresh();
         _parameters.Paint();
         _assistant.Paint();
+        SyncAssistantButton();
         _conflict.Paint();
         _viewRow.BorderBrush = _editRow.BorderBrush = ThemeBrush("SquillBorderSubtleBrush");
         _viewRow.Background = ThemeBrush("SquillBgBaseBrush");
@@ -568,12 +600,32 @@ public sealed partial class QueryTabView : UserControl
 
     private void OnAssistantChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(Squill.Presentation.Assistant.AssistantViewModel.IsFeatureEnabled))
+        if (e.PropertyName == nameof(Squill.Presentation.Assistant.AssistantViewModel.IsOpen))
             SyncAssistantButton();
+        if (e.PropertyName is nameof(Squill.Presentation.Assistant.AssistantViewModel.IsReady))
+            ShowFixWithAi();
     }
 
-    // The entry point only exists while the feature is on in the settings.
-    private void SyncAssistantButton() => LayoutToolbar();
+    // The entry point is there whenever the tab has an assistant, also while the feature is off; the open panel gives its column back when closed.
+    private void SyncAssistantButton()
+    {
+        var open = _assistantVm?.IsOpen == true;
+        _assistantButton.Background = open ? ThemeBrush("SquillBgActiveBrush") : new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        var width = _assistantVm?.Panel?.Width ?? 380;
+        _assistantColumn.MinWidth = open ? Squill.Presentation.Assistant.AssistantPanelState.MinWidth : 0;
+        // The editor keeps at least 300 px: a wide panel in a narrow window gives way instead of squeezing the editor to nothing.
+        var room = Math.Max(Squill.Presentation.Assistant.AssistantPanelState.MinWidth, (_dock?.ActualWidth ?? 0) - 300);
+        _assistantColumn.MaxWidth = open ? Math.Min(Squill.Presentation.Assistant.AssistantPanelState.MaxWidth, room) : 0;
+        _assistantColumn.Width = new GridLength(open ? width : 0);
+        _assistantSplitterColumn.MaxWidth = open ? double.PositiveInfinity : 0;
+        _assistantSplitter!.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        LayoutToolbar();
+    }
+
+    private void ShowFixWithAi()
+    {
+        _fixWithAi.Visibility = _result?.IsFailure == true && _assistantVm?.IsReady == true ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     private Border BuildToolbar()
     {
@@ -585,8 +637,12 @@ public sealed partial class QueryTabView : UserControl
         _historyToggle.Content = Icons.Create("SquillIconHistory", 14, Brush("SquillFg2Brush"));
         ToolTipService.SetToolTip(_format, FormatTip());
         ToolTipService.SetToolTip(_historyToggle, UiText.Get("editor.history"));
-        _assistantButton.Content = UiText.Get("assistant.button");
-        ToolTipService.SetToolTip(_assistantButton, UiText.Get("assistant.title"));
+        _assistantButton.Content = HeaderIcon("SquillIconSparkle", "SquillFg2Brush", 16);
+        ToolTipService.SetToolTip(_assistantButton, AssistantTip());
+        AutomationProperties.SetName(_assistantButton, UiText.Get("assistant.title"));
+        _fixWithAi.Click += (_, _) => _ = _assistantVm?.BeginAsync(Squill.Presentation.Assistant.AssistantAction.Fix);
+        _messageHost.Children.Add(_message);
+        _messageHost.Children.Add(_fixWithAi);
         _assistantButton.Click += (_, _) =>
         {
             if (_assistantVm is null)
@@ -618,11 +674,14 @@ public sealed partial class QueryTabView : UserControl
 
     private readonly List<(FrameworkElement Element, string ActionId)> _hints = [];
 
+    private static string AssistantTip() => UiText.Format("assistant.toggleTip", KeymapInput.Display("assistant.toggle"));
+
     private static string FormatTip() => $"{UiText.Get("menu.format")} ({KeymapInput.Display("query.format")})";
 
     private void RefreshHints()
     {
         ToolTipService.SetToolTip(_format, FormatTip());
+        ToolTipService.SetToolTip(_assistantButton, AssistantTip());
         _search.RefreshHints();
         SetEditTips();
         InvalidateHeader();
@@ -705,7 +764,7 @@ public sealed partial class QueryTabView : UserControl
         if (_toolbarRow is null || _toolbarRow.ActualWidth <= 0)
         {
             // Not laid out yet: the assistant entry point still follows the setting.
-            _assistantButton.Visibility = _assistantVm?.IsFeatureEnabled == true ? Visibility.Visible : Visibility.Collapsed;
+            _assistantButton.Visibility = _assistantVm is not null ? Visibility.Visible : Visibility.Collapsed;
             return;
         }
         var tx = _transaction;
@@ -723,7 +782,7 @@ public sealed partial class QueryTabView : UserControl
             foreach (var label in _txLabels)
                 label.Visibility = level >= 5 ? Visibility.Collapsed : Visibility.Visible;
             _format.Visibility = level >= 6 ? Visibility.Collapsed : Visibility.Visible;
-            _assistantButton.Visibility = level < 7 && _assistantVm?.IsFeatureEnabled == true ? Visibility.Visible : Visibility.Collapsed;
+            _assistantButton.Visibility = level < 7 && _assistantVm is not null ? Visibility.Visible : Visibility.Collapsed;
             _stop.Visibility = level >= 4 && _tab?.IsRunning != true ? Visibility.Collapsed : Visibility.Visible;
             _toolbarLeft.Measure(new Windows.Foundation.Size(double.PositiveInfinity, 38));
             _toolbarRight.Measure(new Windows.Foundation.Size(double.PositiveInfinity, 38));
@@ -1055,7 +1114,8 @@ public sealed partial class QueryTabView : UserControl
         ShowEditBar();
         ShowChart();
         var isText = result?.Kind is ResultKind.Message or ResultKind.Messages;
-        _message.Visibility = isText ? Visibility.Visible : Visibility.Collapsed;
+        _messageHost.Visibility = isText ? Visibility.Visible : Visibility.Collapsed;
+        ShowFixWithAi();
         _message.Style = result?.Kind == ResultKind.Messages ? Res("MonoTextBlockStyle") : null;
         _message.Text = result?.Text ?? "";
         _report.Visibility = result?.Kind == ResultKind.Script ? Visibility.Visible : Visibility.Collapsed;

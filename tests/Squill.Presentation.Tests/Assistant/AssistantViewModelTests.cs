@@ -4,6 +4,7 @@ using Squill.Platform.Secrets;
 using Squill.Platform.Settings;
 using Squill.Presentation.Assistant;
 using Squill.Presentation.Editor;
+using Squill.Presentation.Localization;
 using Squill.Presentation.Results;
 using Xunit;
 
@@ -11,18 +12,19 @@ namespace Squill.Presentation.Tests.Assistant;
 
 public sealed class AssistantViewModelTests
 {
-    private sealed class FakeProvider(string reply = "```sql\nselect 1\n```") : IAssistantProvider
+    internal sealed class FakeProvider(string reply = "```sql\nselect 1\n```") : IAssistantProvider
     {
         public List<AssistantRequest> Requests { get; } = [];
         public Exception? Throw { get; set; }
         public TaskCompletionSource? Gate { get; set; }
+        public (int In, int Out)? Tokens { get; set; }
 
         public async Task<AssistantReply> CompleteAsync(AssistantRequest request, CancellationToken ct)
         {
             Requests.Add(request);
             if (Gate is { } g)
                 await g.Task.WaitAsync(ct);
-            return Throw is { } t ? throw t : new AssistantReply(reply, null, null);
+            return Throw is { } t ? throw t : new AssistantReply(reply, Tokens?.In, Tokens?.Out);
         }
     }
 
@@ -35,9 +37,9 @@ public sealed class AssistantViewModelTests
     private static readonly SchemaSnapshot Schema = new(null,
         [new(null, "orders", TableKind.Table, [new("id", "int", false, true, null), new("note", "text", true, false, null)], [], [])]);
 
-    private static (AssistantViewModel Vm, StubSqlEditor Editor, FakeProvider Provider, InMemorySecretStore Secrets) Make(
+    internal static (AssistantViewModel Vm, StubSqlEditor Editor, FakeProvider Provider, InMemorySecretStore Secrets) Make(
         bool enabled = true, bool key = true, ConnectionEnvironment env = ConnectionEnvironment.None, AssistantFailure? failure = null, string reply = "```sql\nselect 1\n```",
-        bool sampleRows = false, IGridDataSource? grid = null)
+        bool sampleRows = false, IGridDataSource? grid = null, AssistantPanelState? panel = null, Func<AssistantFailure?>? failureFn = null)
     {
         var editor = new StubSqlEditor { Text = "select * from orders" };
         var provider = new FakeProvider(reply);
@@ -46,8 +48,74 @@ public sealed class AssistantViewModelTests
             secrets.SetAsync(SecretKeys.AssistantKey(AssistantProviderKind.OpenAiCompatible.ToString()), "k", TestContext.Current.CancellationToken).AsTask().Wait();
         var settings = AppSettings.Default with { Assistant = new AssistantSettings(Enabled: enabled, Model: "m", SendSampleRows: sampleRows) };
         var profile = new ConnectionProfile(Guid.NewGuid(), "p", DatabaseDialect.PostgreSql, "h", 1, "d", "u", null, null, env);
-        var vm = new AssistantViewModel(editor, profile, () => Schema, new MemorySettings(settings), secrets, _ => provider, () => failure, null, () => grid);
+        var vm = new AssistantViewModel(editor, profile, () => Schema, new MemorySettings(settings), secrets, _ => provider, failureFn ?? (() => failure), null, () => grid, panel);
         return (vm, editor, provider, secrets);
+    }
+
+    private static (AssistantViewModel Vm, FakeProvider Provider) MakeCli(string command)
+    {
+        var provider = new FakeProvider();
+        var cli = new AssistantSettings(Enabled: true, Provider: AssistantProviderKind.Cli, Model: "sonnet", CliCommand: command, CliArguments: "-p --model {model}");
+        var profile = new ConnectionProfile(Guid.NewGuid(), "p", DatabaseDialect.PostgreSql, "h", 1, "d", "u", null, null, ConnectionEnvironment.None);
+        var editor = new StubSqlEditor { Text = "select 1" };
+        var vm = new AssistantViewModel(editor, profile, () => Schema, new MemorySettings(AppSettings.Default with { Assistant = cli }), new InMemorySecretStore(), _ => provider, () => null);
+        return (vm, provider);
+    }
+
+    [Fact]
+    public async Task Cli_IsReadyWithoutKey_AndNamesTheProgram()
+    {
+        var exe = Environment.ProcessPath!;
+        var (vm, _) = MakeCli(exe);
+        await vm.RefreshAsync(TestContext.Current.CancellationToken);
+        Assert.True(vm.IsReady);
+        Assert.Equal(UiText.Format("assistant.providerLine", Path.GetFileNameWithoutExtension(exe), "sonnet"), vm.ProviderText);
+    }
+
+    [Fact]
+    public async Task Cli_EmptyCommandAndMissingFile_GiveTheirReasons()
+    {
+        var (empty, _) = MakeCli("");
+        await empty.RefreshAsync(TestContext.Current.CancellationToken);
+        Assert.False(empty.IsReady);
+        Assert.Equal(UiText.Get("assistant.cli.needCommand"), empty.DisabledReason);
+        var (missing, _) = MakeCli(Path.Combine(Path.GetTempPath(), "no-such-dir", "ghost.exe"));
+        await missing.RefreshAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(UiText.Format("assistant.cli.notFound", "ghost.exe"), missing.DisabledReason);
+    }
+
+    [Theory]
+    [InlineData(AssistantErrorKind.CommandNotFound)]
+    [InlineData(AssistantErrorKind.CommandFailed)]
+    [InlineData(AssistantErrorKind.Timeout)]
+    public async Task Cli_FailuresBecomeLocalizedSystemEntries(AssistantErrorKind kind)
+    {
+        var exe = Environment.ProcessPath!;
+        var (vm, provider) = MakeCli(exe);
+        provider.Throw = new AssistantException(kind, "exit code 1: please login");
+        vm.Action = AssistantAction.Explain;
+        await vm.BeginAsync(AssistantAction.Explain, TestContext.Current.CancellationToken);
+        await vm.SendAsync(TestContext.Current.CancellationToken);
+        var entry = vm.Entries[^1];
+        Assert.Equal(AssistantEntryKind.System, entry.Kind);
+        Assert.True(entry.IsError);
+        var program = Path.GetFileName(exe);
+        var expected = kind switch
+        {
+            AssistantErrorKind.CommandNotFound => UiText.Format("assistant.cli.error.notFound", program),
+            AssistantErrorKind.CommandFailed => UiText.Format("assistant.cli.error.failed", program, "exit code 1: please login"),
+            _ => UiText.Format("assistant.cli.error.timeout", program, 120),
+        };
+        Assert.Equal(expected, entry.Text);
+    }
+
+    [Fact]
+    public async Task Cli_ReplyWithoutTokenCounts_ShowsTheUnknownStatus()
+    {
+        var (vm, _) = MakeCli(Environment.ProcessPath!);
+        await vm.BeginAsync(AssistantAction.Explain, TestContext.Current.CancellationToken);
+        await vm.SendAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(UiText.Get("assistant.tokensUnknown"), vm.StatusText);
     }
 
     [Fact]
@@ -153,7 +221,10 @@ public sealed class AssistantViewModelTests
         provider.Throw = new AssistantException(AssistantErrorKind.RateLimited, "slow down");
         await vm.BeginAsync(AssistantAction.Explain, TestContext.Current.CancellationToken);
         await vm.SendAsync(TestContext.Current.CancellationToken);
-        Assert.Equal("slow down", vm.Error);
+        Assert.Equal("", vm.Error);
+        Assert.Equal(AssistantEntryKind.System, vm.Entries[^1].Kind);
+        Assert.True(vm.Entries[^1].IsError);
+        Assert.Equal("slow down", vm.Entries[^1].Text);
         Assert.False(vm.IsBusy);
         Assert.Equal(0, vm.HistoryCount);
     }
@@ -171,6 +242,134 @@ public sealed class AssistantViewModelTests
         Assert.False(vm.IsBusy);
         Assert.Empty(vm.Blocks);
         Assert.Equal("", vm.Error);
+        Assert.Equal([AssistantEntryKind.User, AssistantEntryKind.System], vm.Entries.Select(e => e.Kind));
+        Assert.Equal(UiText.Get("assistant.stopped"), vm.Entries[1].Text);
+    }
+
+    [Fact]
+    public void Panel_IsSharedByTheTabsOfAWorkspace_AndCloseStopsFollowing()
+    {
+        var panel = new AssistantPanelState();
+        var a = Make(panel: panel).Vm;
+        var b = Make(panel: panel).Vm;
+        var raised = new List<string?>();
+        b.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+        Assert.False(a.IsOpen);
+        a.IsOpen = true;
+        Assert.True(b.IsOpen);
+        Assert.Contains(nameof(AssistantViewModel.IsOpen), raised);
+        b.Close();
+        raised.Clear();
+        panel.IsOpen = false;
+        Assert.Empty(raised);
+    }
+
+    [Fact]
+    public void PanelWidth_StartsAt380_AndIsClamped()
+    {
+        var panel = new AssistantPanelState();
+        Assert.Equal(380, panel.Width);
+        panel.Width = 100;
+        Assert.Equal(300, panel.Width);
+        panel.Width = 9000;
+        Assert.Equal(640, panel.Width);
+    }
+
+    [Fact]
+    public async Task Transcript_HoldsUserAndAssistantEntries_AndGenerateClearsThePrompt()
+    {
+        var (vm, _, _, _) = Make();
+        vm.Prompt = "count orders";
+        await vm.PrepareAsync(TestContext.Current.CancellationToken);
+        Assert.Equal("count orders", vm.Prompt);
+        await vm.SendAsync(TestContext.Current.CancellationToken);
+        Assert.Equal("", vm.Prompt);
+        Assert.Equal([AssistantEntryKind.User, AssistantEntryKind.Assistant], vm.Entries.Select(e => e.Kind));
+        Assert.Equal("count orders", vm.Entries[0].Text);
+        Assert.False(vm.Entries[1].IsPending);
+        Assert.Equal("select 1", Assert.Single(vm.Entries[1].Blocks).Text);
+    }
+
+    [Fact]
+    public async Task CancelPreview_KeepsThePrompt()
+    {
+        var (vm, _, _, _) = Make();
+        vm.Prompt = "count orders";
+        await vm.PrepareAsync(TestContext.Current.CancellationToken);
+        vm.CancelPreview();
+        Assert.Equal("count orders", vm.Prompt);
+        Assert.Empty(vm.Entries);
+    }
+
+    [Fact]
+    public async Task Status_ShowsLastReplyAndConversationTotals_ThenUnknown_ThenEmptyAfterClear()
+    {
+        var (vm, _, provider, _) = Make();
+        Assert.Equal("", vm.StatusText);
+        provider.Tokens = (10, 5);
+        await vm.BeginAsync(AssistantAction.Explain, TestContext.Current.CancellationToken);
+        await vm.SendAsync(TestContext.Current.CancellationToken);
+        await vm.PrepareAsync(TestContext.Current.CancellationToken);
+        provider.Tokens = (1, 2);
+        await vm.SendAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(UiText.Format("assistant.tokens", 1, 2, 11, 7), vm.StatusText);
+        await vm.PrepareAsync(TestContext.Current.CancellationToken);
+        provider.Tokens = null;
+        await vm.SendAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(UiText.Get("assistant.tokensUnknown"), vm.StatusText);
+        vm.Clear();
+        Assert.Equal("", vm.StatusText);
+        Assert.Empty(vm.Entries);
+    }
+
+    [Fact]
+    public async Task FixProposal_IsSetOnlyAfterAFixReply_AndResetByTheNextSend()
+    {
+        var failure = new AssistantFailure("select * form orders", "syntax error\nsecond line");
+        var (vm, _, _, _) = Make(failure: failure, reply: "Typo.\n```sql\nselect * from orders\n```");
+        await vm.BeginAsync(AssistantAction.Fix, TestContext.Current.CancellationToken);
+        Assert.Null(vm.FixProposal);
+        await vm.SendAsync(TestContext.Current.CancellationToken);
+        Assert.Equal("select * from orders", vm.FixProposal?.Text);
+        Assert.Equal(UiText.Format("assistant.entry.fix", "syntax error"), vm.Entries[0].Text);
+        vm.Action = AssistantAction.Explain;
+        await vm.PrepareAsync(TestContext.Current.CancellationToken);
+        await vm.SendAsync(TestContext.Current.CancellationToken);
+        Assert.Null(vm.FixProposal);
+    }
+
+    [Fact]
+    public async Task ReadyHeaderAndChips_FollowTheSettings()
+    {
+        var (vm, _, _, _) = Make(env: ConnectionEnvironment.Production);
+        Assert.False(vm.IsReady);
+        await vm.RefreshAsync(TestContext.Current.CancellationToken);
+        Assert.True(vm.IsReady);
+        Assert.Equal(UiText.Format("assistant.providerLine", UiText.Get("assistant.provider.openAi"), "m"), vm.ProviderText);
+        Assert.True(vm.IsProduction);
+        Assert.Contains("p", vm.ContextChipText);
+        var (off, _, _, _) = Make(enabled: false);
+        await off.RefreshAsync(TestContext.Current.CancellationToken);
+        Assert.False(off.IsReady);
+        Assert.Equal("", off.ProviderText);
+        var (nokey, _, _, _) = Make(key: false);
+        await nokey.RefreshAsync(TestContext.Current.CancellationToken);
+        Assert.False(nokey.IsReady);
+    }
+
+    [Fact]
+    public async Task CanFix_FollowsReadinessAndNotifyFailureChanged()
+    {
+        AssistantFailure? failure = null;
+        var (vm, _, _, _) = Make(failureFn: () => failure);
+        await vm.RefreshAsync(TestContext.Current.CancellationToken);
+        Assert.False(vm.CanFix);
+        var raised = 0;
+        vm.PropertyChanged += (_, e) => raised += e.PropertyName == nameof(AssistantViewModel.CanFix) ? 1 : 0;
+        failure = new("select 1 form", "err");
+        vm.NotifyFailureChanged();
+        Assert.True(vm.CanFix);
+        Assert.Equal(1, raised);
     }
 
     [Fact]

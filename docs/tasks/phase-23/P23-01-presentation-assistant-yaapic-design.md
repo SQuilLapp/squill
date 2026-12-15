@@ -1,6 +1,6 @@
 # P23-01 - Presentation: assistant state for the Yaapic-style panel, preview and settings
 
-Status: todo
+Status: done
 Depends on: P22-07
 
 ## Goal
@@ -33,10 +33,10 @@ Read the phase 23 section of `docs/tasks/README.md` first (difference table, tex
 - Head code (P23-02 ... P23-05). Streaming answers, retry countdown, model list loading, cost, per-part unticking (open questions 2 and 6). Any change to what the payload contains.
 
 ## Tasks
-- [ ] Tests first, in the existing test files: shared panel state (two tab view-models share `IsOpen`, width clamp 300 / 640); toggle command (opens with Generate, closes, no tab no-op); palette visibility of the three actions follows `IsReady`, `assistant.toggle` present whenever the active tab has an assistant; keymap default `Ctrl+Shift+I` for `assistant.toggle` and no conflict in the Global scope; transcript (user + assistant entries after a reply, user + stopped system entry after `Cancel`, user + error system entry after an `AssistantException`, prompt cleared after Generate, kept after `CancelPreview`); status text with counts, without counts, after `Clear`; `FixProposal` set only after a Fix reply and reset on the next send; `CanFix` raised by `NotifyFailureChanged`; `ResultViewModel.IsFailure` only on the failure result; builder parts (System equals `Request.System`, history parts in order, the other parts concatenate to the last message content exactly, with and without SQL and sample rows; `EffectiveBaseUrl` for both providers and an explicit URL); preview view-model (header host and model, Production warning from UiText, section order and expansion, summary numbers); settings (turn on refused without model, refused without key for a remote URL, allowed without key for `http://localhost`, consent cancelled stores nothing, accepted stores `Enabled`, turn off keeps provider, URL, model and key; consent body for a remote and a local host; preset round trip and Custom on a hand-edited URL).
-- [ ] Implement 1 ... 11. Update the existing assertions that read `Error` after a failed send to read the system entry instead (design change, not a weaker test).
-- [ ] UiText EN and FR (table of the phase section); catalog parity and string scanner green.
-- [ ] Recipe 2 acceptance.
+- [x] Tests first, in the existing test files: shared panel state (two tab view-models share `IsOpen`, width clamp 300 / 640); toggle command (opens with Generate, closes, no tab no-op); palette visibility of the three actions follows `IsReady`, `assistant.toggle` present whenever the active tab has an assistant; keymap default `Ctrl+Shift+I` for `assistant.toggle` and no conflict in the Global scope; transcript (user + assistant entries after a reply, user + stopped system entry after `Cancel`, user + error system entry after an `AssistantException`, prompt cleared after Generate, kept after `CancelPreview`); status text with counts, without counts, after `Clear`; `FixProposal` set only after a Fix reply and reset on the next send; `CanFix` raised by `NotifyFailureChanged`; `ResultViewModel.IsFailure` only on the failure result; builder parts (System equals `Request.System`, history parts in order, the other parts concatenate to the last message content exactly, with and without SQL and sample rows; `EffectiveBaseUrl` for both providers and an explicit URL); preview view-model (header host and model, Production warning from UiText, section order and expansion, summary numbers); settings (turn on refused without model, refused without key for a remote URL, allowed without key for `http://localhost`, consent cancelled stores nothing, accepted stores `Enabled`, turn off keeps provider, URL, model and key; consent body for a remote and a local host; preset round trip and Custom on a hand-edited URL).
+- [x] Implement 1 ... 11. Update the existing assertions that read `Error` after a failed send to read the system entry instead (design change, not a weaker test).
+- [x] UiText EN and FR (table of the phase section); catalog parity and string scanner green.
+- [x] Recipe 2 acceptance.
 
 ## Acceptance criteria
 - `rtk dotnet build Squill.slnx -c Release -warnaserror` 0 warnings and `rtk dotnet build Squill.Windows.slnx -c Release -warnaserror` 0 warnings (the heads still compile: they keep using the old members until their cards), `rtk bypass dotnet test --solution Squill.slnx -c Release` green, XML doc grep clean.
@@ -52,3 +52,9 @@ Read the phase 23 section of `docs/tasks/README.md` first (difference table, tex
 
 ## Suggested commit message
 Prepare the assistant state for the Yaapic-style panel, preview and settings
+
+## Done notes
+- Deviation: `AssistantViewModel.Clear()` ("New conversation") keeps following the shared panel state; a new `Close()` (Clear plus unsubscribe) is called on tab close, because unsubscribing in `Clear()` would break the panel after "New conversation".
+- Palette: the three quick actions read `Assistant.IsReady`, which is refreshed by `RefreshAsync` (panel open, toggle); until a tab's panel was opened once they stay hidden. `assistant.toggle` is always shown. The `Ctrl+Shift+I` accelerator is only a keymap default here; P23-02 / P23-04 bind it in the heads.
+- `AssistantPreset.All` holds the presets; `AssistantSettingsViewModel.Presets` exposes it. `IsCustom` marks the "Custom" entry.
+- Verified: build Squill.slnx and Squill.Windows.slnx with -warnaserror, 0 warnings; `dotnet test --solution Squill.slnx` 0 failures; `ConfirmAndSend` is still the only caller of `CompleteAsync` outside providers.

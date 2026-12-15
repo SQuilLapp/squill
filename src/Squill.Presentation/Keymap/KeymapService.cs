@@ -21,6 +21,7 @@ public sealed class KeymapService(IKeymapStore store, bool macOS = false)
         new("palette.open", KeymapScope.Global, "Ctrl+K"),
         new("app.settings", KeymapScope.Global, "Ctrl+,"),
         new("workspace.toggleProperties", KeymapScope.Global, "Ctrl+Alt+P"),
+        new("assistant.toggle", KeymapScope.Global, "Ctrl+Shift+I"),
         new("script.open", KeymapScope.Global, "Ctrl+O"),
         new("script.save", KeymapScope.Global, "Ctrl+S"),
         new("script.saveAs", KeymapScope.Global, "Ctrl+Shift+S"),

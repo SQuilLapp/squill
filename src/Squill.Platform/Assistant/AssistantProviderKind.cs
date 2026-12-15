@@ -8,4 +8,7 @@ public enum AssistantProviderKind
 
     /// <summary>Anthropic Messages API shape.</summary>
     Anthropic,
+
+    /// <summary>A program installed on this machine, run without a shell; the request goes to its standard input, the reply is its standard output.</summary>
+    Cli,
 }

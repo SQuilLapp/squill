@@ -28,6 +28,7 @@ public sealed partial class SettingsWindow : Window
     private readonly KeymapViewModel _keymap;
     private readonly AssistantSettingsViewModel _assistant;
     private TaskCompletionSource<KeyGesture?>? _capture;
+    private readonly List<AssistantPreset> _presets = [.. AssistantSettingsViewModel.Presets];
     private bool _loading;
 
     /// <summary>Creates the window bound to the settings.</summary>
@@ -37,7 +38,8 @@ public sealed partial class SettingsWindow : Window
     /// <param name="updates">The update flow behind the status line and the check button.</param>
     /// <param name="keymap">The keyboard shortcuts page's view-model.</param>
     /// <param name="assistant">The AI assistant page's view-model.</param>
-    public SettingsWindow(Window owner, SettingsViewModel settings, string dataDirectory, UpdateViewModel updates, KeymapViewModel keymap, AssistantSettingsViewModel assistant)
+    /// <param name="openOnAssistant">Whether the window starts on the AI assistant page.</param>
+    public SettingsWindow(Window owner, SettingsViewModel settings, string dataDirectory, UpdateViewModel updates, KeymapViewModel keymap, AssistantSettingsViewModel assistant, bool openOnAssistant = false)
     {
         InitializeComponent();
         _owner = owner;
@@ -68,8 +70,8 @@ public sealed partial class SettingsWindow : Window
         foreach (var option in settings.ChannelOptions)
             ChannelBox.Items.Add(option.Label);
 
-        AssistantProviderBox.Items.Add(UiText.Get("assistant.settings.providerOpenAi"));
-        AssistantProviderBox.Items.Add(UiText.Get("assistant.settings.providerAnthropic"));
+        foreach (var preset in _presets)
+            AssistantProviderBox.Items.Add(preset.Name);
         AssistantBaseUrl.PlaceholderText = UiText.Get("assistant.settings.baseUrlHint");
         _ = LoadAssistantAsync();
 
@@ -88,6 +90,8 @@ public sealed partial class SettingsWindow : Window
         _loading = false;
         DataFolderPath.Text = dataDirectory;
         NavAppearance.IsChecked = true;
+        if (openOnAssistant)
+            ShowAssistantPage();
 
         ModalWindow.Place(this, owner, LogicalWidth, LogicalHeight, true);
         AutomationProperties.SetName(FrequencyBox, UiText.Get("settings.update.frequency"));
@@ -142,9 +146,10 @@ public sealed partial class SettingsWindow : Window
         Nav(NavAppearance, "SquillIconView", "settings.appearance");
         Nav(NavEditor, "SquillIconSnippets", "settings.editor");
         Nav(NavGrid, "SquillIconTable", "settings.grid");
-        Nav(NavKeymap, "SquillIconSettings", "settings.keymap");
-        Nav(NavAssistant, "SquillIconSettings", "settings.assistant");
-        Nav(NavAdvanced, "SquillIconSettings", "settings.advanced");
+        Nav(NavKeymap, "SquillIconKeyboard", "settings.keymap");
+        Nav(NavAssistant, "SquillIconSparkle", "settings.assistant");
+        Nav(NavAdvanced, "SquillIconSliders", "settings.advanced");
+        AssistantCliIcon.Child = Icons.Create("SquillIconWarning", 16, Tokens.Brush(Root, "SquillWarningBrush"));
     }
 
     private void Nav(RadioButton item, string icon, string key) =>
@@ -159,6 +164,9 @@ public sealed partial class SettingsWindow : Window
             },
         };
 
+    /// <summary>Switches to the AI assistant page.</summary>
+    public void ShowAssistantPage() => NavAssistant.IsChecked = true;
+
     private async Task LoadAssistantAsync()
     {
         await _assistant.LoadAsync();
@@ -169,13 +177,28 @@ public sealed partial class SettingsWindow : Window
     {
         var s = _assistant.Settings;
         _loading = true;
-        AssistantEnabled.IsOn = s.Enabled;
-        AssistantProviderBox.SelectedIndex = (int)s.Provider;
+        AssistantStatus.Text = _assistant.StatusText;
+        AssistantToggle.Content = UiText.Get(s.Enabled ? "assistant.settings.turnOff" : "assistant.settings.turnOn");
+        AssistantToggle.Style = s.Enabled ? null : (Style)Application.Current.Resources["PrimaryButtonStyle"];
+        AssistantProviderBox.SelectedIndex = _presets.IndexOf(_assistant.SelectedPreset);
         AssistantBaseUrl.Text = s.BaseUrl;
         AssistantModel.Text = s.Model;
+        AssistantCliCommand.Text = s.CliCommand;
+        AssistantCliArguments.Text = s.CliArguments;
+        AssistantCliTimeout.Value = s.CliTimeoutSeconds;
         AssistantSampleRows.IsOn = s.SendSampleRows;
         AssistantMaxTables.Value = s.MaxSchemaTables;
         _loading = false;
+        AssistantError.Text = _assistant.ErrorText;
+        AssistantError.Visibility = Show(_assistant.ErrorText.Length > 0);
+        AssistantKeyRow.Visibility = Show(!s.IsLocal && !_assistant.IsCli);
+        AssistantBaseUrlRow.Visibility = Show(!_assistant.IsCli);
+        AssistantCliRows.Visibility = Show(_assistant.IsCli);
+        AssistantCliStatus.Text = _assistant.CommandStatusText;
+        AssistantCliNotice.Visibility = Show(_assistant.IsCli);
+        AssistantThirdParty.Text = _assistant.ThirdPartyText;
+        AssistantToolsWarning.Text = _assistant.ToolsWarningText;
+        AssistantToolsWarning.Visibility = Show(_assistant.ToolsWarningText.Length > 0);
         AssistantKeyState.Text = UiText.Get(_assistant.HasKey ? "assistant.settings.keyStored" : "assistant.settings.keyNone");
         AssistantKeyClear.IsEnabled = _assistant.HasKey;
         AssistantTestResult.Text = _assistant.TestResult;
@@ -186,13 +209,55 @@ public sealed partial class SettingsWindow : Window
     {
         if (_loading)
             return;
-        var enabled = AssistantEnabled.IsOn;
-        var provider = (AssistantProviderKind)Math.Max(0, AssistantProviderBox.SelectedIndex);
         var baseUrl = AssistantBaseUrl.Text.Trim();
         var model = AssistantModel.Text.Trim();
         var rows = AssistantSampleRows.IsOn;
-        await _assistant.UpdateAsync(s => s with { Enabled = enabled, Provider = provider, BaseUrl = baseUrl, Model = model, SendSampleRows = rows });
+        var command = AssistantCliCommand.Text.Trim();
+        var arguments = AssistantCliArguments.Text.Trim();
+        // A hidden row keeps the stored value: only the rows of the current provider are read.
+        await _assistant.UpdateAsync(s => (_assistant.IsCli ? s with { CliCommand = command, CliArguments = arguments } : s with { BaseUrl = baseUrl }) with { Model = model, SendSampleRows = rows });
         ShowAssistant();
+    }
+
+    private async void OnAssistantPresetChanged(object sender, SelectionChangedEventArgs e)
+    {
+        // "Custom" keeps the current values: leave it selected instead of snapping back to the matching preset.
+        if (_loading || AssistantProviderBox.SelectedIndex < 0 || _presets[AssistantProviderBox.SelectedIndex].IsCustom)
+            return;
+        await _assistant.ApplyPresetAsync(_presets[AssistantProviderBox.SelectedIndex]);
+        ShowAssistant();
+    }
+
+    private async void OnAssistantToggle(object sender, RoutedEventArgs e)
+    {
+        if (_assistant.IsEnabled)
+            await _assistant.TurnOffAsync();
+        else
+        {
+            await SaveAssistantAsync();
+            await _assistant.TurnOnAsync(ConfirmConsentAsync);
+        }
+
+        ShowAssistant();
+    }
+
+    // The consent belongs to this window's XamlRoot: the main window may show its own dialog at the same time.
+    private async ValueTask<bool> ConfirmConsentAsync(string title, string body)
+    {
+        var text = new TextBlock { Text = body, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+        var dialog = new ContentDialog
+        {
+            XamlRoot = Root.XamlRoot,
+            RequestedTheme = Root.ActualTheme,
+            Title = title,
+            Content = new ScrollViewer { MaxHeight = 360, Content = text },
+            PrimaryButtonText = UiText.Get("assistant.settings.turnOn"),
+            PrimaryButtonStyle = (Style)Application.Current.Resources["PrimaryButtonStyle"],
+            CloseButtonText = UiText.Get("dialog.cancel"),
+            DefaultButton = ContentDialogButton.Close,
+            Background = Tokens.Brush(Root, "SquillBgRaisedBrush"),
+        };
+        return await dialog.ShowAsync() == ContentDialogResult.Primary;
     }
 
     private async void OnAssistantChanged(object sender, RoutedEventArgs e) => await SaveAssistantAsync();
@@ -205,6 +270,20 @@ public sealed partial class SettingsWindow : Window
             return;
         var tables = (int)e.NewValue;
         await _assistant.UpdateAsync(s => s with { MaxSchemaTables = tables });
+    }
+
+    private async void OnAssistantCliTimeoutChanged(NumberBox sender, NumberBoxValueChangedEventArgs e)
+    {
+        if (_loading || double.IsNaN(e.NewValue))
+            return;
+        var seconds = (int)e.NewValue;
+        await _assistant.UpdateAsync(s => s with { CliTimeoutSeconds = seconds });
+    }
+
+    private async void OnAssistantDetect(object sender, RoutedEventArgs e)
+    {
+        await _assistant.DetectCommandAsync();
+        ShowAssistant();
     }
 
     private async void OnAssistantKeySave(object sender, RoutedEventArgs e)

@@ -6,7 +6,15 @@
 
 ## [Unreleased]
 
-_Nothing yet._
+### Added
+
+- AI assistant: use a locally installed AI CLI (Claude Code, Codex, Gemini CLI or a custom command) instead of an API key; the previewed text goes to its standard input and the CLI keeps its own sign-in.
+- Cell preview: the Text view of a JSON value uses the code editor, with JSON colours, line numbers, folding, find and a Wrap lines switch (both heads).
+
+### Changed
+
+- Settings: the Keymap, AI assistant and Advanced sections have their own icons (keyboard, sparkle, sliders) instead of the same sun icon.
+- AI assistant, both heads: the assistant is a panel docked on the right of a query tab (sparkle button or `Ctrl+Shift+I`) with one conversation per tab, context chips and quick actions; `Review what will be sent` shows the request in one expander per part, a fix is reviewed in its own dialog with the diff before `Apply fix`, and `Settings > AI assistant` has a status line with `Turn on` (with a consent that says what is sent) and `Turn off`, provider presets, and no key field for a local server. The privacy rules are unchanged: nothing is sent without the preview and `Send`.
 
 ## [0.6.0] - 2026-12-14
 

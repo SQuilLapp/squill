@@ -1,6 +1,7 @@
 # relative/path|exact text|reason   (kept sorted; the text is the literal as written in the source)
 src/Squill.App.Avalonia/Controls/ErDiagramCanvas.cs|avares://Squill.App.Avalonia/Assets/Fonts#JetBrains Mono, Cascadia Code, monospace|font family resource uri
 src/Squill.App.Avalonia/MainWindow.MacOS.cs|About Avalonia|matches the default Avalonia menu item to replace, not shown
+src/Squill.App.Avalonia/Views/AssistantPanel.cs|SQL|name of the language of a code block, not translated
 src/Squill.App.Avalonia/Views/ConnectionEditorWindow.axaml.cs|SquillFg3Brush|resource key
 src/Squill.App.Avalonia/Views/ConnectionEditorWindow.axaml.cs|SquillFgBrush|resource key
 src/Squill.App.Avalonia/Views/ConnectionEditorWindow.axaml.cs|group|style class name
@@ -49,6 +50,9 @@ src/Squill.App.Avalonia/Views/TransactionAskWindow.cs|SquillFgBrush|resource key
 src/Squill.App.WinUI/Editors/PlainSqlEditor.cs|Cascadia Code, Consolas|font family list
 src/Squill.App.WinUI/MainWindow.xaml|Ctrl+K|keyboard accelerator text, not translated
 src/Squill.App.WinUI/MainWindow.xaml|SQuilL|product name, not translated
+src/Squill.App.WinUI/Views/AssistantPanel.cs|SQL|name of the language of a code block, not translated
+src/Squill.App.WinUI/Views/AssistantPanel.cs|SquillFg2Brush|resource key
+src/Squill.App.WinUI/Views/AssistantPanel.cs|SquillFontMono|resource key
 src/Squill.App.WinUI/Views/ConnectionEditorFormat.cs|SQL Server|product name, not translated
 src/Squill.App.WinUI/Views/ConnectionEditorWindow.xaml.cs|SquillFg3Brush|resource key
 src/Squill.App.WinUI/Views/ConnectionEditorWindow.xaml.cs|SquillFgBrush|resource key

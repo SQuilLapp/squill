@@ -588,11 +588,22 @@ Depends on: <card ids, ranges allowed>
 | [P22-28](phase-22/P22-28-status-bar-connection-and-stale-properties.md) | Status bar shows another connection name; Properties keeps a dropped table | P22-23 | partial |
 | [P22-24](phase-22/P22-24-sql-clickhouse-parser-constructs.md) | Sql: ClickHouse constructs the parser rejects (FINAL, PREWHERE, ARRAY JOIN, SETTINGS, array literals) | P22-18 | done |
 | [P22-25](phase-22/P22-25-clickhouse-driver-format-json.md) | ClickHouse driver: SELECT ... FORMAT JSON fails at run time | P22-24 | done |
-| [P23-01](phase-23/P23-01-presentation-assistant-yaapic-design.md) | Presentation: assistant state for the Yaapic-style panel, preview and settings | P22-07 | todo |
-| [P23-02](phase-23/P23-02-winui-assistant-docked-panel.md) | WinUI: the assistant as a right-docked panel (Yaapic layout) | P23-01 | todo |
-| [P23-03](phase-23/P23-03-winui-assistant-preview-review-settings.md) | WinUI: Yaapic-style preview, fix review dialog and the turn-on flow in settings | P23-02 | todo |
-| [P23-04](phase-23/P23-04-avalonia-assistant-docked-panel.md) | Avalonia: the assistant as a right-docked panel (Yaapic layout) | P23-01, P23-02 | todo |
-| [P23-05](phase-23/P23-05-avalonia-assistant-preview-review-settings.md) | Avalonia: Yaapic-style preview, fix review and turn-on flow; docs | P23-03, P23-04 | todo |
+| [P23-01](phase-23/P23-01-presentation-assistant-yaapic-design.md) | Presentation: assistant state for the Yaapic-style panel, preview and settings | P22-07 | done |
+| [P23-02](phase-23/P23-02-winui-assistant-docked-panel.md) | WinUI: the assistant as a right-docked panel (Yaapic layout) | P23-01 | done |
+| [P23-03](phase-23/P23-03-winui-assistant-preview-review-settings.md) | WinUI: Yaapic-style preview, fix review dialog and the turn-on flow in settings | P23-02 | done |
+| [P23-04](phase-23/P23-04-avalonia-assistant-docked-panel.md) | Avalonia: the assistant as a right-docked panel (Yaapic layout) | P23-01, P23-02 | done |
+| [P23-05](phase-23/P23-05-avalonia-assistant-preview-review-settings.md) | Avalonia: Yaapic-style preview, fix review and turn-on flow; docs | P23-03, P23-04 | partial |
+| [P24-01](phase-24/P24-01-winui-settings-nav-icons.md) | WinUI: a distinct icon for each Settings section | none | done |
+| [P24-02](phase-24/P24-02-avalonia-settings-nav-icons.md) | Avalonia: a distinct icon for each Settings section | P24-01 | done |
+| [P24-03](phase-24/P24-03-platform-bounded-process-runner.md) | Platform: one bounded process runner shared by the password command and the CLI assistant | none | done |
+| [P24-04](phase-24/P24-04-platform-cli-assistant-provider.md) | Platform: an assistant provider that runs a locally installed AI CLI | P24-03, P23-01 | done |
+| [P24-05](phase-24/P24-05-presentation-cli-settings-and-consent.md) | Presentation: CLI presets, detection, turn-on rules and consent | P24-04 | done |
+| [P24-06](phase-24/P24-06-presentation-cli-panel-and-preview.md) | Presentation: CLI readiness, errors in the panel and the command in the preview | P24-05 | done |
+| [P24-07](phase-24/P24-07-winui-cli-assistant.md) | WinUI: choose an AI CLI in Settings and use it from the assistant panel | P24-06, P23-03 | done |
+| [P24-08](phase-24/P24-08-avalonia-cli-assistant-and-docs.md) | Avalonia: the AI CLI in Settings and the panel; README, changelog and ADR 0020 | P24-07, P23-05 | done |
+| [P24-09](phase-24/P24-09-presentation-preview-text-language.md) | Presentation: which preview text is shown highlighted, and the wrap switch | none | done |
+| [P24-10](phase-24/P24-10-winui-json-text-loomeditor.md) | WinUI: the JSON text of the preview pane in LoomEditor | P24-09 | done |
+| [P24-11](phase-24/P24-11-avalonia-json-text-loomeditor-and-docs.md) | Avalonia: the JSON text of the preview pane in LoomEditor; README and changelog | P24-10 | done |
 
 ### Phase 9 - Visual conformance
 
@@ -883,3 +894,92 @@ Kept as they are: `assistant.title`, `assistant.noKey`, `assistant.noSql`, `assi
 
 - Riskiest cards: P23-01 (the payload parts must cover the sent text exactly; the concatenation test is the guard), P23-02 (a right column narrows the toolbar and the result header; `Ctrl+Enter` is also `query.run`), P23-03 (one `ContentDialog` per `XamlRoot`: consent on the Settings window, preview and review on the main window).
 - Not built: anything in open question 6, part checkboxes, a settings dialog, a conversation per window, an editor context menu entry, Yaapic's request / script / documentation proposals (no SQuilL equivalent).
+
+### Phase 24 - AI assistant through a local AI CLI, and distinct Settings icons
+
+Phase 24 also carries a third, independent owner request of 2026-12-15, **JSON text with LoomEditor** (P24-09 ... P24-11, section at the end of this phase).
+
+Goal: two owner requests of 2026-12-15. (1) **Settings icons**: in both heads the Settings navigation shows the same "sun" (`SquillIconSettings`, a circle with eight rays) for three sections, Keymap, AI assistant and Advanced; each section gets its own icon from SQuilL's own line-icon set (keyboard, sparkle, sliders; new path strings, no package). (2) **AI CLI provider**: the assistant (P21-92 ... P21-96, redrawn by phase 23) can also answer through an AI command-line program the user already installed and signed in to (Claude Code, Codex, Gemini CLI or a custom command) instead of an API key. Sources: the code at `97eeb7a`, the phase 23 cards, and `D:\yaapic` (read-only): **Yaapic has no CLI provider** (only the Anthropic and OpenAI-compatible HTTP APIs, `Yaapic.Core/Ai/AiProviderKind.cs`), so nothing is reused; its `ProcessSecretTool` follows the same no-shell pattern SQuilL already has. Shared rules: the [phase 21 recipe](phase-21/recipe.md) (tests first, head drives on the published exe, the last head card writes README and changelog); phase 23's rules that do not move apply unchanged (exact preview and `Send`, Production redaction, the assistant never runs SQL, no call without a user action).
+
+- Branch: implement phase 24 on `phase-24-cli-assistant` (cut from `main` at `97eeb7a`); do not create another branch. P24-01 ... P24-03 can start at once. P24-04 onwards build on phase 23 (P23-01 ... P23-05, implemented on `feat/competitive-gaps`): once phase 23 is merged into `main`, merge `main` into this branch (a merge, never a rebase or a force-push) before P24-04. `SquillIconSparkle` is added by whichever of P23-02 / P24-01 (and P23-04 / P24-02) runs first; the merge keeps one copy.
+- Order: icons P24-01 (WinUI) -> P24-02 (Avalonia, changelog line). CLI: P24-03 (process runner) -> P24-04 (provider, after P23-01) -> P24-05 (settings, presets, consent) -> P24-06 (readiness, errors, preview) -> P24-07 (WinUI, after P23-03) -> P24-08 (Avalonia, after P23-05; README, changelog, ADR 0020). Sizes: P24-01, P24-02 small; P24-03 small to medium; P24-04 medium (the largest); P24-05, P24-06 medium; P24-07, P24-08 medium (mostly the drive).
+- Decisions (final, details in the cards): new provider kind `Cli`, `IAssistantProvider` unchanged; settings `CliCommand` (full path, found on `PATH` by `Detect`), `CliArguments` (template, only placeholder `{model}`), `CliTimeoutSeconds` (120, 10 ... 600); the request is the same privacy-filtered payload as the HTTP providers, flattened to one text (`AssistantCliPrompt.Format`) and written **only to standard input**, never as an argument; the preview shows that exact text plus the exact command line; the program runs through one shared Platform runner (P24-03: no shell, argument list, UTF-8 stdin without BOM, bounded output, timeout and cancel kill the process tree, a guard against unsafe arguments for `.cmd` / `.bat` shims) in a fresh empty temporary folder deleted afterwards; presets pass the flags that turn the CLI's tools off where the CLI has them (Claude Code) and say plainly where it cannot (Codex read-only sandbox, Gemini); the flags are checked with `--help` by P24-04 where a CLI is installed and are otherwise marked not verified; no key is stored (the CLI keeps its own sign-in); the settings page and the consent say that the CLI is a third-party program sending the text to its own service; changing the provider kind, the command or the arguments turns the assistant off until it is turned on again with the consent; failures (not found, failed or not signed in, timeout) are system lines in the panel; token counts are unknown for a CLI; tests use fake CLIs (PowerShell / `sh` scripts, `.cmd` files), never a real CLI or the network.
+
+#### The three entries that share the sun
+
+| Head | Entry | Where | Today | Target |
+|---|---|---|---|---|
+| WinUI | Keymap / AI assistant / Advanced | `Views/SettingsWindow.xaml.cs` lines 145-147 | `SquillIconSettings` | `SquillIconKeyboard` / `SquillIconSparkle` / `SquillIconSliders` |
+| Avalonia | Keymap / AI assistant / Advanced | `Views/SettingsWindow.axaml` lines 107, 110, 113 | `SquillIconSettings` | `SquillIconKeyboard` / `SquillIconSparkle` / `SquillIconSliders` |
+
+Appearance (`SquillIconView`), Editor (`SquillIconSnippets`) and Grid (`SquillIconTable`) keep theirs. The main window's settings button keeps `SquillIconSettings`.
+
+#### Texts (EN / FR; added by P24-05 for the settings and consent keys, P24-06 for the panel and preview keys)
+
+| Key | EN | FR |
+|---|---|---|
+| `assistant.settings.preset.customCommand` | Custom command | Commande personnalisée |
+| `assistant.cli.command` | Command | Commande |
+| `assistant.cli.detect` | Detect | Détecter |
+| `assistant.cli.found` | Found: {0} | Trouvé : {0} |
+| `assistant.cli.notFound` | {0} was not found. Install it, or type the full path of the program. | {0} est introuvable. Installez-le ou saisissez le chemin complet du programme. |
+| `assistant.cli.needCommand` | Choose the command to run first. | Choisissez d'abord la commande à exécuter. |
+| `assistant.cli.arguments` | Arguments | Arguments |
+| `assistant.cli.argumentsDesc` | {model} is replaced by the model. The request is written to the program's standard input, never on its command line. | {model} est remplacé par le modèle. La demande est écrite sur l'entrée standard du programme, jamais sur sa ligne de commande. |
+| `assistant.cli.timeout` | Time limit (seconds) | Délai maximal (secondes) |
+| `assistant.cli.thirdParty` | This program is not part of SQuilL. It sends what you confirm to its own service, under its own account, terms and retention policy. SQuilL stores no key for it. | Ce programme ne fait pas partie de SQuilL. Il envoie ce que vous confirmez à son propre service, avec son propre compte, ses conditions et sa politique de conservation. SQuilL ne stocke aucune clé pour lui. |
+| `assistant.cli.toolsWarning` | SQuilL cannot turn off this program's own tools. It runs it in an empty temporary folder, but the program may still read other files it can reach. | SQuilL ne peut pas désactiver les outils propres de ce programme. Il le lance dans un dossier temporaire vide, mais le programme peut encore lire d'autres fichiers accessibles. |
+| `assistant.cli.turnedOff` | The command changed, so the assistant was turned off. Turn it on again to confirm the new program. | La commande a changé : l'assistant a été désactivé. Réactivez-le pour confirmer le nouveau programme. |
+| `assistant.consent.sentToCli` | The assistant will run {0}, a program installed on this machine, and write the request to it. | L'assistant exécutera {0}, un programme installé sur cette machine, et lui transmettra la demande. |
+| `assistant.consent.cliThirdParty` | This program is not part of SQuilL: it sends the text to its own service, under its own sign-in and terms. SQuilL runs it without a shell, in an empty temporary folder, and stops it after the time limit. | Ce programme ne fait pas partie de SQuilL : il envoie le texte à son propre service, avec sa propre connexion et ses conditions. SQuilL le lance sans shell, dans un dossier temporaire vide, et l'arrête après le délai maximal. |
+| `assistant.consent.cliTools` | SQuilL cannot fully turn off this program's own tools (reading files, running commands). | SQuilL ne peut pas désactiver entièrement les outils propres de ce programme (lecture de fichiers, exécution de commandes). |
+| `assistant.cli.error.notFound` | The program {0} was not found. Check the command in the assistant settings. | Programme {0} introuvable. Vérifiez la commande dans les paramètres de l'assistant. |
+| `assistant.cli.error.failed` | {0} ended with an error. If it asks you to sign in, run it once in a terminal, sign in, then try again. (new line) {1} | {0} s'est terminé en erreur. S'il demande une connexion, lancez-le une fois dans un terminal, connectez-vous, puis réessayez. (nouvelle ligne) {1} |
+| `assistant.cli.error.timeout` | {0} did not answer within {1} s and was stopped. | {0} n'a pas répondu en {1} s et a été arrêté. |
+| `assistant.preview.headerCli` | Through {0}, a program on this machine, model {1} | Via {0}, un programme de cette machine, modèle {1} |
+| `assistant.preview.cliNote` | This program is not part of SQuilL: the text below is written to its standard input and sent to its own service. | Ce programme ne fait pas partie de SQuilL : le texte ci-dessous est écrit sur son entrée standard et envoyé à son propre service. |
+| `assistant.preview.part.command` | Command | Commande |
+
+Preset names `Claude Code (CLI)`, `Codex (CLI)` and `Gemini CLI` are product names and are not translated.
+
+#### Open questions for the owner (defaults used by the cards until answered)
+
+1. Pass the prompt as an argument for CLIs that cannot read standard input (a `{prompt}` placeholder)? Default: no, stdin only (no length limit, nothing in the process list, no `cmd.exe` parsing of schema or user text); such a CLI is not supported.
+2. Let the user choose the CLI's working directory? Default: no, a fresh empty temporary folder per call, deleted afterwards.
+3. Should a change of the HTTP base URL while on also turn the assistant off (as a CLI command change does)? Default: no, phase 23 behaviour for HTTP.
+4. Allow an empty model for a CLI (use the CLI's default model)? Default: no, the model is required as for HTTP and every preset passes `{model}`.
+5. User-defined environment variables for the CLI? Default: none; the CLI inherits SQuilL's environment, as the password command does.
+6. Token counts and cost for a CLI (JSON output modes)? Default: not carded; the status line says "Tokens: unknown".
+7. A `Browse...` file picker for the command? Default: no; `Detect` on `PATH` or a typed full path.
+8. Allow `.cmd` / `.bat` shims (npm installs `claude.cmd`, `codex.cmd`, `gemini.cmd` on Windows)? Default: yes, with the argument guard of P24-03.
+9. Redraw `SquillIconSettings` as a real gear, since it reads as a sun also on the main window's settings button? Default: no, only the three Settings entries change.
+10. Time limit default and range? Default: 120 s, 10 ... 600.
+
+- Riskiest cards: P24-03 (stdin and stdout must not deadlock; the kill must take the whole tree, `.cmd` shims start `cmd.exe` then `node`), P24-04 (the stdin text must equal the preview exactly; third-party flags drift with versions: verify with `--help` or mark not verified), P24-07 / P24-08 (drives with fake CLIs only; check that `Enter` in the preview starts nothing and that a timeout or `Stop` leaves no child process).
+- Not built: streaming output, multi-turn tool use or agent mode, resuming a CLI session (`--continue`, `--resume`), model lists, reading "not signed in" from a CLI's output, signing in to a CLI from SQuilL, Linux and macOS drives (the code is portable), a configurable working directory, a prompt passed as an argument, a new icon package or font.
+
+#### JSON text with LoomEditor (P24-09 ... P24-11)
+
+Goal: in the cell preview pane of both heads, the `Text` side of a JSON value (beside `Tree`) is shown in the LoomEditor control with JSON colouring, line numbers, folding of objects and arrays, find (`Ctrl+F`) and a `Wrap lines` switch, instead of the plain text box; read-only or editable as the cell allows, applied through the existing `Apply`. Owner request of 2026-12-15.
+
+- Order: P24-09 (Presentation, small) -> P24-10 (WinUI, medium, mostly the drive) -> P24-11 (Avalonia, medium; README and changelog). Independent of P24-01 ... P24-08: run before, between or after them; no phase 23 dependency.
+- What the packages offer (both **0.7.0**, `Directory.Packages.props`; read in the package XML docs and embedded resources, not run): `LoomEditor.WinUI` and `LoomEditor.Avalonia` (the Avalonia head already uses LoomEditor for its SQL editor, not AvaloniaEdit) expose `LanguageId` (one of `BuiltInLanguages.Ids`), `IsReadOnly`, `WordWrap`, `LineNumbersEnabled`, `FoldingEnabled` (indentation folding), `MinimapEnabled`, `StickyScrollEnabled`, `TabMovesFocus`, `Theme` (`EditorTheme.Light` / `Dark`), `ResetText` and a find widget; `LoomEditor.TextMate` embeds TextMate grammars including `json`, `xml`, `sql` and `yaml`, with Oniguruma native libraries for win, linux and osx. No `Dispose` API. Both head cards stop and report if the package does not deliver a step in the published exe; no workaround.
+- Decisions (final, details in the cards): the decision is in `CellPreviewViewModel` (`PreviewTextLanguage { PlainText, Json }`, `TextLanguage`, `UseHighlightedText`, both set only when a cell is shown, never while typing); only JSON that parses is highlighted (an invalid value stays in the box); the text is pretty-printed as today; a parsed JSON up to `MaxHighlightedChars` = 1,000,000 characters is shown whole (no 10,000-char head: those caps were measured on the native box), above it today's head, notice and `Show all` on the plain box stay; no new abstraction in Presentation or Platform: each head hosts a small `JsonTextView` over the package control in its pane, lazily created once per pane and cleared when unused or closed; editing writes back `Text`, so `Apply`, `Format`, the error line and the dirty state are unchanged; copy and paste are the editor's own for a highlighted value (the whole-value copy hook and the long-paste popup stay on the box); the editor follows the light / dark base theme like the SQL editor; WinUI from the NuGet package only, never `D:\LoomEditor`; no `ItemsSource`, no reflection, no WebView.
+
+##### Texts (EN / FR; added by P24-09)
+
+| Key | EN | FR |
+|---|---|---|
+| `preview.wrap` | Wrap lines | Retour à la ligne |
+
+##### Open questions for the owner (defaults used by the cards until answered)
+
+1. Pretty-printed or as stored in the editor? Default: pretty-printed, as today (indentation folding needs it); a "pretty / as stored" switch is a later card if wanted.
+2. Size cap for the highlighted editor? Default: 1,000,000 characters of pretty text, measured by P24-10 and lowered there if 1 MB takes clearly more than 500 ms to show.
+3. Remember `Wrap lines` across restarts? Default: no, per result for the session.
+4. Editor chrome in a narrow pane: line numbers and folding on, minimap and sticky scroll off. Default: as listed.
+5. Colours from SQuilL's custom theme presets? Default: no, LoomEditor's light / dark themes, as the SQL editor.
+6. Optional later cards, not written: XML highlighting (needs XML detection and an `xml` column kind), SQL text in cells (view or routine bodies, `sql` grammar), LoomEditor in plain-text mode for long non-JSON text (would lift the 10,000-char head for all text), a context menu on the editor (copy value / path as the tree has).
+
+- Riskiest card: P24-10 (first use of the TextMate JSON grammar in a published AOT exe; the normalized-text guard must stop `ResetText` from resetting the caret on each keystroke; two editors per query tab).
+- Not built: anything in open question 6, persisted wrap, Linux and macOS drives.

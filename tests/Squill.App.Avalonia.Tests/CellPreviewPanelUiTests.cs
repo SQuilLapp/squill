@@ -14,7 +14,11 @@ using Squill.Presentation.Localization;
 using Squill.Presentation.Query;
 using Squill.Presentation.Results;
 using Squill.Presentation.Sessions;
+using LoomEditor.Core.Model;
+using LoomRange = LoomEditor.Core.Text.Range;
+using LoomEdit = LoomEditor.Core.Text.TextEdit;
 using Xunit;
+using LoomControl = global::LoomEditor.Avalonia.Controls.LoomEditor;
 
 namespace Squill.App.Avalonia.Tests;
 
@@ -98,7 +102,8 @@ public sealed class CellPreviewPanelUiTests
             var text = pane.GetLogicalDescendants().OfType<ToggleButton>().Single(b => b.IsVisible && (b.Content as TextBlock)?.Text == UiText.Get("json.viewText"));
             text.RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             Assert.False(tree.IsVisible);
-            Assert.True(box.IsVisible);
+            Assert.False(box.IsVisible);
+            Assert.True(pane.GetLogicalDescendants().OfType<LoomControl>().Single().IsVisible);
             Assert.Contains(pane.GetLogicalDescendants().OfType<Button>(), b => b.IsVisible && (string?)b.Content == UiText.Get("preview.format"));
         }, TestContext.Current.CancellationToken);
         try
@@ -262,4 +267,117 @@ public sealed class CellPreviewPanelUiTests
         {
         }
     }
+
+    private static async Task WithPaneAsync(string script, string query, Func<CellPreviewPanel, ResultViewModel, Task> body)
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"squill-preview-{Guid.NewGuid():N}.db");
+        await Headless.Session.Dispatch(async () =>
+        {
+            var profile = new ConnectionProfile(Guid.NewGuid(), "p", DatabaseDialect.Sqlite, null, null, null, null, file, null);
+            await using var connection = await new SqliteDatabaseProvider().OpenAsync(profile, null, CancellationToken.None);
+            var schema = await connection.ReadSchemaAsync(CancellationToken.None);
+            var editor = new AvaloniaSqlEditor { Text = script };
+            var tab = new QueryTabViewModel(new ConnectionSession(profile, connection, schema, null), editor, new History(), new Settings(), new UiThreadDispatcher(), new Dialogs());
+            await tab.RunCommand.ExecuteAsync(null);
+            editor.Text = query;
+            await tab.RunCommand.ExecuteAsync(null);
+            var result = tab.Results[0];
+            var pane = new CellPreviewPanel();
+            var window = new Window { Width = 600, Height = 600, Content = pane };
+            window.Show();
+            try
+            {
+                pane.Attach(result.Preview);
+                await body(pane, result);
+            }
+            finally
+            {
+                window.Close();
+            }
+        }, TestContext.Current.CancellationToken);
+        try
+        {
+            File.Delete(file);
+        }
+        catch (IOException)
+        {
+        }
+    }
+
+    private const string DocsScript = "create table docs(id integer primary key, body text); insert into docs(body) values ('{\"name\":\"Ada\",\"tags\":[\"a\",\"b\"]}');";
+
+    [Fact]
+    public Task PreviewPane_JsonText_ShowsTheLoomEditorWithTheJsonLanguage() => WithPaneAsync(DocsScript, "select body from docs", async (pane, result) =>
+    {
+        result.Selection!.SelectCell(0, 0, false);
+        await result.Preview!.TreePending;
+        result.Preview.ViewMode = JsonViewMode.Text;
+        var editor = pane.GetLogicalDescendants().OfType<LoomControl>().Single();
+        var box = pane.GetLogicalDescendants().OfType<TextBox>().Single(t => t.AcceptsReturn);
+        Assert.True(editor.IsVisible);
+        Assert.Equal("json", editor.LanguageId);
+        Assert.Equal(result.Preview.Text.ReplaceLineEndings("\n"), editor.Model.GetValue(EndOfLinePreference.LF));
+        Assert.False(box.IsVisible);
+        Assert.Equal("", box.Text);
+        Assert.Equal(!result.Preview.CanEdit, editor.IsReadOnly);
+    });
+
+    [Fact]
+    public Task PreviewPane_JsonTextEdit_UpdatesTheModelAndApplyRuns() => WithPaneAsync(DocsScript, "select * from docs", async (pane, result) =>
+    {
+        result.Selection!.SelectCell(1, 0, false);
+        await result.Preview!.TreePending;
+        result.Preview.ViewMode = JsonViewMode.Text;
+        var editor = pane.GetLogicalDescendants().OfType<LoomControl>().Single();
+        Assert.True(result.Preview.CanEdit);
+        Assert.False(editor.IsReadOnly);
+        var model = editor.Model;
+        var text = model.GetValue(EndOfLinePreference.LF);
+        var at = text.IndexOf("Ada", StringComparison.Ordinal);
+        model.ApplyEdits([new LoomEdit(new LoomRange(model.GetPositionAt(at), model.GetPositionAt(at + 3)), "Grace")]);
+        for (var i = 0; i < 100 && !result.Preview.IsDirty; i++)
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        Assert.Contains("Grace", result.Preview.Text, StringComparison.Ordinal);
+        Assert.True(result.Preview.IsDirty);
+        Assert.True(result.Preview.ApplyCommand.CanExecute(null));
+        Assert.Contains("Grace", editor.Model.GetValue(EndOfLinePreference.LF), StringComparison.Ordinal);
+    });
+
+    [Fact]
+    public Task PreviewPane_TruncatedOrPlainValue_KeepsTheTextBox() => WithPaneAsync(
+        "create table t(a text);",
+        "select replace(hex(zeroblob(600)), '0', 'p') as plain, '[' || group_concat('\"' || hex(zeroblob(8)) || '\"') || ']' as big from (with recursive n(i) as (select 1 union all select i + 1 from n where i < 60000) select i from n)",
+        async (pane, result) =>
+        {
+            var box = pane.GetLogicalDescendants().OfType<TextBox>().Single(t => t.AcceptsReturn);
+            result.Selection!.SelectCell(0, 0, false);
+            Assert.True(box.IsVisible);
+            Assert.Equal(result.Preview!.Text, box.Text);
+            Assert.DoesNotContain(pane.GetLogicalDescendants().OfType<LoomControl>(), e => e.IsVisible);
+
+            result.Selection.SelectCell(1, 0, false);
+            await result.Preview.TreePending;
+            Assert.False(result.Preview.UseHighlightedText);
+            result.Preview.ViewMode = JsonViewMode.Text;
+            Assert.True(box.IsVisible);
+            Assert.Equal(result.Preview.Text, box.Text);
+            Assert.DoesNotContain(pane.GetLogicalDescendants().OfType<LoomControl>(), e => e.IsVisible);
+        });
+
+    [Fact]
+    public Task PreviewPane_WrapSwitch_SetsWordWrapAndTextWrapping() => WithPaneAsync(DocsScript, "select body from docs", async (pane, result) =>
+    {
+        result.Selection!.SelectCell(0, 0, false);
+        await result.Preview!.TreePending;
+        result.Preview.ViewMode = JsonViewMode.Text;
+        var wrap = pane.GetLogicalDescendants().OfType<ToggleButton>().Single(b => b.Content as string == CellPreviewViewModel.WrapLabel);
+        var editor = pane.GetLogicalDescendants().OfType<LoomControl>().Single();
+        var box = pane.GetLogicalDescendants().OfType<TextBox>().Single(t => t.AcceptsReturn);
+        Assert.True(wrap.IsVisible);
+        wrap.IsChecked = true;
+        wrap.RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Assert.True(result.Preview.WrapLines);
+        Assert.NotEqual(global::LoomEditor.Avalonia.Controls.EditorWordWrap.Off, editor.WordWrap);
+        Assert.Equal(global::Avalonia.Media.TextWrapping.Wrap, box.TextWrapping);
+    });
 }

@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Squill.App.WinUI.Controls;
 using Squill.Platform.Assistant;
+using Squill.Presentation.Assistant;
 using Squill.Presentation.Localization;
 
 namespace Squill.App.WinUI.Views;
@@ -17,33 +18,42 @@ internal static class AssistantPreviewDialog
     {
         Microsoft.UI.Xaml.Media.Brush Brush(string key) => Tokens.Brush(root, key);
         var mono = (Microsoft.UI.Xaml.Media.FontFamily)Application.Current.Resources["SquillFontMono"];
-        var body = new StackPanel { Spacing = 10 };
-        if (preview.Warning is { } warning)
+        var model = new AssistantPreviewViewModel(preview);
+        var body = new StackPanel { Spacing = 10, Width = 680 };
+        TextBlock Line(string text, string brush, bool bold = false, double size = 14) => new()
         {
-            var line = new TextBlock { Text = warning, TextWrapping = TextWrapping.Wrap, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
-            line.Foreground = Brush("SquillDangerBrush");
-            body.Children.Add(line);
-        }
-        body.Children.Add(new TextBlock
-        {
-            Text = UiText.Format("assistant.preview.size", preview.Characters, preview.EstimatedTokens, preview.BaseUrl, preview.Settings.Model),
+            Text = text,
             TextWrapping = TextWrapping.Wrap,
-            Foreground = Brush("SquillFg2Brush"),
-        });
-        body.Children.Add(new TextBox
+            FontSize = size,
+            FontWeight = bold ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal,
+            Foreground = Brush(brush),
+        };
+        if (model.WarningText.Length > 0)
+            body.Children.Add(Line(model.WarningText, "SquillDangerBrush", bold: true));
+        body.Children.Add(Line(model.HeaderText, "SquillFgBrush", bold: true));
+        if (model.CliNoteText.Length > 0)
+            body.Children.Add(Line(model.CliNoteText, "SquillFg2Brush", size: 12));
+        var parts = new StackPanel { Spacing = 6 };
+        foreach (var section in model.Sections)
         {
-            // AcceptsReturn must be set before Text: a single-line TextBox cuts the text at its first line break.
-            AcceptsReturn = true,
-            Text = preview.Text,
-            IsReadOnly = true,
-            TextWrapping = TextWrapping.NoWrap,
-            FontFamily = mono,
-            Height = 320,
-            MinWidth = 620,
-        });
-        ScrollViewer.SetHorizontalScrollBarVisibility((TextBox)body.Children[^1], ScrollBarVisibility.Auto);
-        ScrollViewer.SetVerticalScrollBarVisibility((TextBox)body.Children[^1], ScrollBarVisibility.Auto);
-        body.Children.Add(new TextBlock { Text = UiText.Get("assistant.preview.note"), Foreground = Brush("SquillFg3Brush"), FontSize = 12 });
+            var text = new TextBox
+            {
+                // AcceptsReturn must be set before Text: a single-line TextBox cuts the text at its first line break.
+                AcceptsReturn = true,
+                Text = section.Text,
+                IsReadOnly = true,
+                TextWrapping = TextWrapping.NoWrap,
+                FontFamily = mono,
+                Height = 160,
+            };
+            ScrollViewer.SetHorizontalScrollBarVisibility(text, ScrollBarVisibility.Auto);
+            ScrollViewer.SetVerticalScrollBarVisibility(text, ScrollBarVisibility.Auto);
+            parts.Children.Add(new Expander { Header = section.Title, Content = text, IsExpanded = section.IsExpanded, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch });
+        }
+
+        body.Children.Add(new ScrollViewer { MaxHeight = 480, Content = parts });
+        body.Children.Add(Line(model.SummaryText, "SquillFgBrush", bold: true));
+        body.Children.Add(Line(model.NoteText, "SquillFg3Brush", size: 12));
 
         var dialog = new ContentDialog
         {
@@ -52,6 +62,7 @@ internal static class AssistantPreviewDialog
             Title = UiText.Get("assistant.preview.title"),
             Content = body,
             PrimaryButtonText = UiText.Get("assistant.send"),
+            PrimaryButtonStyle = (Style)Application.Current.Resources["PrimaryButtonStyle"],
             CloseButtonText = UiText.Get("dialog.cancel"),
             // Send is never the default button: Enter anywhere in the dialog cancels.
             DefaultButton = ContentDialogButton.Close,

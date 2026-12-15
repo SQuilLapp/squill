@@ -39,6 +39,9 @@ public sealed partial class Splitter : UserControl
         PointerReleased += (_, e) => ReleasePointerCapture(e.Pointer);
     }
 
+    /// <summary>Occurs while a drag resizes the target, with the new size in pixels.</summary>
+    public event EventHandler<double>? Resized;
+
     /// <summary>Gets or sets whether the element before the bar (rather than after it) receives the fixed size.</summary>
     public bool ResizeBefore { get; set; } = true;
 
@@ -76,5 +79,6 @@ public sealed partial class Splitter : UserControl
             column.Width = new GridLength(size);
         else
             row!.Height = new GridLength(size);
+        Resized?.Invoke(this, size);
     }
 }

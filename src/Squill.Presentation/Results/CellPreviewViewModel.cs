@@ -20,6 +20,16 @@ public enum JsonViewMode
     Tree,
 }
 
+/// <summary>The language the preview text is shown in.</summary>
+public enum PreviewTextLanguage
+{
+    /// <summary>No colouring: the native text box.</summary>
+    PlainText,
+
+    /// <summary>JSON colouring.</summary>
+    Json,
+}
+
 /// <summary>
 /// The full value of the selected grid cell, shown in a pane beside the grid when it is too long for the cell: a long text,
 /// a multi-line text or a JSON document (pretty-printed). It can be edited, and applied to the cell, when the cell can be edited.
@@ -34,6 +44,9 @@ public sealed partial class CellPreviewViewModel : ViewModelBase
 
     /// <summary>The most characters the pane puts into its text box; above it the pane shows the start of the value (measured on the WinUI box: one line of 12,000 characters is drawn, one of 30,000 or more is drawn badly or not at all).</summary>
     public const int MaxShownChars = 10_000;
+
+    /// <summary>The longest pretty-printed JSON text the pane gives to the highlighted editor; the editor draws only the visible lines, so the native-box caps do not apply to it. Above it the pane keeps the cheap plain path.</summary>
+    public const int MaxHighlightedChars = 1_000_000;
 
     private static readonly JsonWriterOptions PrettyOptions = new() { Indented = true, NewLine = "\n", Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
@@ -119,6 +132,24 @@ public sealed partial class CellPreviewViewModel : ViewModelBase
     /// <summary>Gets or sets the text shown, pretty-printed for JSON; the user edits it when <see cref="CanEdit"/>.</summary>
     [ObservableProperty]
     public partial string Text { get; set; } = "";
+
+    /// <summary>Gets the language of <see cref="Text"/>; set when a value is shown, never while the user types.</summary>
+    [ObservableProperty]
+    public partial PreviewTextLanguage TextLanguage { get; private set; }
+
+    /// <summary>Gets whether the head shows <see cref="Text"/> in the highlighted editor instead of the plain text box; set when a value is shown, never while the user types.</summary>
+    [ObservableProperty]
+    public partial bool UseHighlightedText { get; private set; }
+
+    /// <summary>Gets or sets whether long lines wrap in the text; kept while another cell is selected.</summary>
+    [ObservableProperty]
+    public partial bool WrapLines { get; set; }
+
+    /// <summary>Gets the text of the wrap switch.</summary>
+    public static string WrapLabel => UiText.Get("preview.wrap");
+
+    /// <summary>Gets whether the wrap switch is shown.</summary>
+    public bool ShowWrap => !IsBinary;
 
     /// <summary>Gets whether the previewed value is JSON.</summary>
     [ObservableProperty]
@@ -324,7 +355,7 @@ public sealed partial class CellPreviewViewModel : ViewModelBase
             StartBackground(() =>
             {
                 var ok = TryPretty(raw, out var pretty, out _);
-                var head = Head(pretty);
+                var head = HeadUnlessHighlighted(ok, pretty);
                 return (ok, pretty, head, Error: canEdit && head is null ? Validate(pretty, column, ok) : null);
             }, r => Show(r.ok, r.head ?? r.pretty, r.Error, r.head is null ? null : raw));
             IsOpen = !_dismissed;
@@ -334,7 +365,7 @@ public sealed partial class CellPreviewViewModel : ViewModelBase
         Supersede();
         var whole = value;
         var isJson = json && TryPretty(value, out value, out _);
-        if (Head(value) is { } head)
+        if (HeadUnlessHighlighted(isJson, value) is { } head)
         {
             Show(isJson, head, null, whole);
             IsOpen = !_dismissed;
@@ -393,6 +424,8 @@ public sealed partial class CellPreviewViewModel : ViewModelBase
     private void Show(bool isJson, string value, string? error, string? full = null)
     {
         IsJson = isJson;
+        TextLanguage = isJson ? PreviewTextLanguage.Json : PreviewTextLanguage.PlainText;
+        UseHighlightedText = isJson && full is null && value.Length <= MaxHighlightedChars;
         FullValue = full;
         IsTruncated = full is not null;
         Notice = full is null ? null : UiText.Format("preview.truncated", value.Length, full.Length);
@@ -410,6 +443,9 @@ public sealed partial class CellPreviewViewModel : ViewModelBase
         IsDirty = false;
         Error = error;
     }
+
+    // A parsed JSON text the highlighted editor can show whole is never cut.
+    private static string? HeadUnlessHighlighted(bool isJson, string text) => isJson && text.Length <= MaxHighlightedChars ? null : Head(text);
 
     // jsonKnownValid skips the JSON parse when the caller already parsed the text.
     private string? Validate(string text, ColumnInfo? column, bool jsonKnownValid)

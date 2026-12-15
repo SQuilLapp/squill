@@ -56,8 +56,10 @@ public sealed partial class MainWindow : Window
     {
         var keys = new KeyBindingSet(this);
         WorkspaceViewModel? Workspace() => DataContext as WorkspaceViewModel;
-        keys.AddCommand("query.run", () => Workspace()?.ActiveTab?.RunCommand);
-        keys.AddCommand("query.runAlt", () => Workspace()?.ActiveTab?.RunCommand);
+        // Ctrl+Enter in the assistant input builds the preview: the run shortcuts step aside while it has the focus.
+        System.Windows.Input.ICommand? RunCommand() => Views.AssistantPanel.OwnsFocus(FocusManager?.GetFocusedElement()) ? null : Workspace()?.ActiveTab?.RunCommand;
+        keys.AddCommand("query.run", RunCommand);
+        keys.AddCommand("query.runAlt", RunCommand);
         keys.AddCommand("query.cancel", () => Workspace()?.ActiveTab?.CancelCommand);
         keys.AddCommand("query.format", () => Workspace()?.ActiveTab?.FormatDocumentCommand);
         keys.AddCommand("workspace.newTab", () => Workspace()?.NewTabCommand);
@@ -66,8 +68,9 @@ public sealed partial class MainWindow : Window
         keys.Add("script.save", () => RunFileCommand(q => q.SaveCommand));
         keys.Add("script.saveAs", () => RunFileCommand(q => q.SaveAsCommand));
         keys.Add("script.open", () => Workspace()?.OpenScriptCommand.Execute(null));
-        keys.Add("app.settings", OpenSettings);
+        keys.Add("app.settings", () => OpenSettings());
         keys.AddCommand("workspace.toggleProperties", () => Workspace()?.TogglePropertiesPanelCommand);
+        keys.AddCommand("assistant.toggle", () => Workspace()?.ToggleAssistantCommand);
         keys.Add("query.explain", OnExplainKey);
         keys.Add("query.analyze", OnAnalyzeKey);
         keys.Add("query.commit", () => RunTransactionCommand(q => q.CommitCommand));
@@ -171,7 +174,7 @@ public sealed partial class MainWindow : Window
         _keymap = services.Keymap;
         _assistantSettings = services.Assistant;
         _workspace = services.Workspace;
-        Views.AssistantPanel.OpenSettings = OpenSettings;
+        Views.AssistantPanel.OpenSettings = () => OpenSettings(assistantPage: true);
         _ = services.Keymap.LoadAsync(CancellationToken.None);
         Sidebar.Attach(services.History, services.Snippets, services.Files);
         ActiveTabView.AttachPanels(services.History, services.Snippets);
@@ -221,7 +224,8 @@ public sealed partial class MainWindow : Window
                 run();
                 return ValueTask.CompletedTask;
             }));
-        Head("app.settings", "palette.action.app.settings", "menu.tools", null, OpenSettings);
+        Head("app.settings", "palette.action.app.settings", "menu.tools", null, () => OpenSettings());
+        Head("assistant.settings", "palette.action.assistant.settings", "menu.tools", null, () => OpenSettings(assistantPage: true));
         Head("workspace.toggleProperties", "palette.action.workspace.toggleProperties", "menu.view", null, () => workspace.TogglePropertiesPanelCommand.Execute(null));
         Head("app.newConnection", "palette.action.app.newConnection", "menu.database", null, () => workspace.ConnectionList.NewCommand.Execute(null));
         Head("app.importDBeaver", "palette.action.app.importDBeaver", "menu.database", null, () => workspace.ConnectionList.ImportDBeaverCommand.Execute(null));
@@ -254,7 +258,7 @@ public sealed partial class MainWindow : Window
             ActiveTabView.EditorFontSize = _settings.EditorFontSize;
     }
 
-    private void OpenSettings()
+    private void OpenSettings(bool assistantPage = false)
     {
         if (_settings is not null)
         {
@@ -262,6 +266,8 @@ public sealed partial class MainWindow : Window
             // The toolbar entry follows the switch of the settings page.
             window.Closed += (_, _) => _ = _workspace?.ActiveTab?.Assistant?.RefreshAsync();
             window.Show(this);
+            if (assistantPage)
+                window.ShowAssistantPage();
         }
     }
 

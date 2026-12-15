@@ -150,6 +150,7 @@ public sealed partial class MainWindow
                 return ValueTask.CompletedTask;
             }));
         Head("app.settings", "palette.action.app.settings", "menu.tools", null, "action", () => OnSettingsClicked(null!, null!));
+        Head("assistant.settings", "palette.action.assistant.settings", "menu.tools", null, "action", () => OpenSettings(assistantPage: true));
         Head("workspace.toggleProperties", "palette.action.workspace.toggleProperties", "menu.view", null, "action", () => workspace.TogglePropertiesPanelCommand.Execute(null));
         Head("app.newConnection", "palette.action.app.newConnection", "menu.database", null, "action", () => workspace.ConnectionList.NewCommand.Execute(null));
         Head("app.importDBeaver", "palette.action.app.importDBeaver", "menu.database", null, "action", () => workspace.ConnectionList.ImportDBeaverCommand.Execute(null));

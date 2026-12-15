@@ -1,6 +1,5 @@
-using System.Diagnostics;
 using System.Globalization;
-using System.Text;
+using Squill.Platform.Processes;
 
 namespace Squill.Platform.Secrets;
 
@@ -73,113 +72,33 @@ public sealed class PasswordCommandRunner : IPasswordCommandRunner
     /// <exception cref="PasswordCommandException">The line is empty or a quote is not closed.</exception>
     public static IReadOnlyList<string> Split(string commandLine)
     {
-        List<string> parts = [];
-        StringBuilder current = new();
-        var inQuotes = false;
-        var started = false;
-        foreach (var c in commandLine ?? "")
-        {
-            if (c == '"')
-            {
-                inQuotes = !inQuotes;
-                started = true;
-            }
-            else if (char.IsWhiteSpace(c) && !inQuotes)
-            {
-                if (started)
-                    parts.Add(current.ToString());
-                current.Clear();
-                started = false;
-            }
-            else
-            {
-                current.Append(c);
-                started = true;
-            }
-        }
-
-        if (started)
-            parts.Add(current.ToString());
-        return inQuotes || parts.Count == 0 || parts[0].Length == 0 ? throw new PasswordCommandException(PasswordCommandFailure.Invalid) : parts;
+        var parts = BoundedProcessRunner.SplitArguments(commandLine);
+        return (commandLine ?? "").Count(c => c == '"') % 2 != 0 || parts.Count == 0 || parts[0].Length == 0
+            ? throw new PasswordCommandException(PasswordCommandFailure.Invalid)
+            : parts;
     }
 
     /// <inheritdoc/>
     public async ValueTask<string> RunAsync(string commandLine, CancellationToken ct)
     {
         var parts = Split(commandLine);
-        ProcessStartInfo info = new(parts[0])
-        {
-            UseShellExecute = false,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            CreateNoWindow = true,
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8,
-            // Windows looks in the working directory before PATH: a neutral one stops a planted program.
-            WorkingDirectory = OperatingSystem.IsWindows() ? Environment.SystemDirectory : "/",
-        };
-        foreach (var argument in parts.Skip(1))
-            info.ArgumentList.Add(argument);
-
-        using Process process = new() { StartInfo = info };
+        // Windows looks in the working directory before PATH: a neutral one stops a planted program.
+        BoundedProcessRequest request = new(parts[0], [.. parts.Skip(1)], null, OperatingSystem.IsWindows() ? Environment.SystemDirectory : "/", Timeout, MaxChars);
+        BoundedProcessResult result;
         try
         {
-            process.Start();
+            result = await new BoundedProcessRunner().RunAsync(request, ct);
         }
-        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or PlatformNotSupportedException)
+        catch (BoundedProcessException ex)
         {
-            throw new PasswordCommandException(PasswordCommandFailure.StartFailed, ex.Message);
+            throw new PasswordCommandException(ex.Failure == BoundedProcessFailure.TimedOut ? PasswordCommandFailure.TimedOut : PasswordCommandFailure.StartFailed, ex.Detail);
         }
 
-        process.StandardInput.Close();
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(Timeout);
-        var output = ReadBoundedAsync(process.StandardOutput, timeout.Token);
-        var error = ReadBoundedAsync(process.StandardError, timeout.Token);
-        try
-        {
-            await process.WaitForExitAsync(timeout.Token);
-            await Task.WhenAll(output, error);
-        }
-        catch (OperationCanceledException)
-        {
-            Kill(process);
-            ct.ThrowIfCancellationRequested();
-            throw new PasswordCommandException(PasswordCommandFailure.TimedOut);
-        }
-
-        var errorText = (await error).Trim();
+        var errorText = result.StandardError.Trim();
         var shownError = errorText.Length == 0 ? null : errorText[..Math.Min(errorText.Length, 500)];
-        if (process.ExitCode != 0)
-            throw new PasswordCommandException(PasswordCommandFailure.ExitCode, process.ExitCode.ToString(CultureInfo.InvariantCulture), shownError);
-        var password = (await output).Trim();
+        if (result.ExitCode != 0)
+            throw new PasswordCommandException(PasswordCommandFailure.ExitCode, result.ExitCode.ToString(CultureInfo.InvariantCulture), shownError);
+        var password = result.StandardOutput.Trim();
         return password.Length == 0 ? throw new PasswordCommandException(PasswordCommandFailure.EmptyOutput, null, shownError) : password;
-    }
-
-    private static void Kill(Process process)
-    {
-        try
-        {
-            process.Kill(entireProcessTree: true);
-        }
-        catch (InvalidOperationException)
-        {
-            // Already exited.
-        }
-    }
-
-    private static async Task<string> ReadBoundedAsync(StreamReader reader, CancellationToken ct)
-    {
-        StringBuilder text = new();
-        var buffer = new char[1024];
-        int read;
-        while ((read = await reader.ReadAsync(buffer.AsMemory(), ct)) > 0)
-        {
-            if (text.Length < MaxChars)
-                text.Append(buffer, 0, read); // beyond the cap the rest is drained and dropped
-        }
-
-        return text.ToString();
     }
 }

@@ -45,13 +45,15 @@
     </Style>
   </UserControl.Styles>
   <Grid ColumnDefinitions="*,Auto">
-  <Grid RowDefinitions="Auto,*,Auto,*">
+  <Grid RowDefinitions="Auto,*">
     <Border Name="Toolbar" Height="38" Padding="8,0" Background="{DynamicResource SquillBgBaseBrush}"
             BorderBrush="{DynamicResource SquillBorderSubtleBrush}" BorderThickness="0,0,0,1">
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-          <Button Name="AssistantButton" Classes="ghost" Height="28" MinHeight="28" Padding="8,0" IsVisible="False"
-                  Content="{loc:Text assistant.button}" ToolTip.Tip="{loc:Text assistant.title}" Click="OnAssistantClicked" />
+          <Button Name="AssistantButton" Classes="ghost" Width="28" Height="28" MinHeight="28" Padding="0"
+                  AutomationProperties.Name="{loc:Text assistant.title}" Click="OnAssistantClicked">
+            <Path Classes="icon" Width="16" Height="16" Data="{StaticResource SquillIconSparkle}" />
+          </Button>
           <Button Name="FormatButton" Classes="ghost" Width="28" Height="28" MinHeight="28" Padding="0"
                   ToolTip.Tip="{loc:Text menu.format}" Command="{Binding FormatDocumentCommand}">
             <Path Classes="icon" Width="14" Height="14" Data="{StaticResource SquillIconFormat}" />
@@ -123,7 +125,10 @@
         </ScrollViewer>
       </DockPanel>
     </Border>
-    <Grid Name="EditorGrid" Grid.Row="1" ColumnDefinitions="3,*" RowDefinitions="*,Auto,Auto,Auto">
+    <!-- Editor, splitter and results share the left column of the dock; the assistant panel and its splitter are added to the other two in code. -->
+    <Grid Name="Dock" Grid.Row="1" ColumnDefinitions="*,0,0">
+    <Grid Name="Work" RowDefinitions="*,Auto,*">
+    <Grid Name="EditorGrid" ColumnDefinitions="3,*" RowDefinitions="*,Auto,Auto,Auto">
       <Border Name="EnvStripe" IsVisible="False" />
       <Border Name="EditorHost" Grid.Column="1" Background="{DynamicResource SquillBgBaseBrush}" />
       <Border Name="ParametersPanel" Grid.Row="1" Grid.ColumnSpan="2" Padding="12,8" IsVisible="{Binding IsParametersPanelOpen}"
@@ -169,9 +174,9 @@
         </StackPanel>
       </Border>
     </Grid>
-    <GridSplitter Grid.Row="2" Height="4" Background="{DynamicResource SquillBorderBrush}"
+    <GridSplitter Grid.Row="1" Height="4" Background="{DynamicResource SquillBorderBrush}"
                   ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" />
-    <Grid Name="ResultsPanel" Grid.Row="3" RowDefinitions="Auto,Auto,Auto,Auto,*,Auto" Background="{DynamicResource SquillBgBaseBrush}">
+    <Grid Name="ResultsPanel" Grid.Row="2" RowDefinitions="Auto,Auto,Auto,Auto,*,Auto" Background="{DynamicResource SquillBgBaseBrush}">
       <!-- Two rows, never wrapped: LayoutResultHeader() (code-behind) picks how much of their text to show from ResultHeaderLayout. -->
       <StackPanel Grid.Row="0">
         <Border Name="ViewRow" Padding="16,10" ClipToBounds="True" Background="{DynamicResource SquillBgBaseBrush}"
@@ -325,8 +330,12 @@
       <Grid Name="ResultBody" Grid.Row="4" ColumnDefinitions="*,Auto,340">
         <c:DataGridView Name="ResultGrid" />
         <v:ChartView Name="Chart" IsVisible="False" />
-        <SelectableTextBlock Name="Message" Margin="12" TextWrapping="Wrap" IsVisible="False"
-                   Foreground="{DynamicResource SquillFgBrush}" />
+        <StackPanel Name="MessageHost" IsVisible="False">
+          <SelectableTextBlock Name="Message" Margin="12" TextWrapping="Wrap"
+                     Foreground="{DynamicResource SquillFgBrush}" />
+          <Button Name="FixWithAiButton" Margin="12,0,12,12" HorizontalAlignment="Left" IsVisible="False"
+                  Content="{loc:Text assistant.fixWithAi}" Click="OnFixWithAiClicked" />
+        </StackPanel>
         <v:ScriptReportView Name="Report" IsVisible="False" />
         <TextBlock Name="Empty" Margin="12" Text=""
                    Foreground="{DynamicResource SquillFg3Brush}" />
@@ -348,6 +357,8 @@
               BorderBrush="{DynamicResource SquillBorderSubtleBrush}" BorderThickness="0,1,0,0">
         <TextBlock Name="FooterText" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource SquillFg2Brush}" />
       </Border>
+    </Grid>
+    </Grid>
     </Grid>
   </Grid>
     <Border Name="SidePanel" Grid.Column="1" Width="264" IsVisible="False" Background="{DynamicResource SquillBgSurfaceBrush}"
