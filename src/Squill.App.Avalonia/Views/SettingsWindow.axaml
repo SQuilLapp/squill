@@ -257,13 +257,13 @@
         <StackPanel Name="PageAssistant" Classes="page" IsVisible="False" IsEnabled="False">
           <TextBlock Classes="pageTitle" Text="{loc:Text settings.assistant}" />
           <Border Classes="card">
-            <Grid Classes="row" ColumnDefinitions="*,Auto" Margin="20,10" ColumnSpacing="16">
-              <StackPanel VerticalAlignment="Center">
-                <TextBlock Classes="rowTitle" Text="{loc:Text assistant.settings.enableTitle}" />
-                <TextBlock Classes="rowDesc" Text="{loc:Text assistant.settings.enableDesc}" />
-              </StackPanel>
-              <ToggleSwitch Name="AssistantEnabled" Grid.Column="1" VerticalAlignment="Center" OnContent="" OffContent="" IsCheckedChanged="OnAssistantChanged" AutomationProperties.Name="{loc:Text assistant.settings.enableTitle}" />
-            </Grid>
+            <StackPanel Margin="20,10" Spacing="4">
+              <Grid Classes="row" ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <TextBlock Name="AssistantStatus" Classes="rowTitle" VerticalAlignment="Center" />
+                <Button Name="AssistantToggle" Grid.Column="1" VerticalAlignment="Center" Click="OnAssistantToggle" />
+              </Grid>
+              <TextBlock Name="AssistantError" Classes="rowDesc" Foreground="{DynamicResource SquillDangerBrush}" IsVisible="False" />
+            </StackPanel>
           </Border>
           <Border Classes="card">
             <StackPanel Margin="20,14" Spacing="10">
@@ -279,6 +279,7 @@
                 <TextBlock Foreground="{DynamicResource SquillFgBrush}" VerticalAlignment="Center" Text="{loc:Text assistant.settings.model}" />
                 <TextBox Name="AssistantModel" Grid.Column="1" LostFocus="OnAssistantChanged" AutomationProperties.Name="{loc:Text assistant.settings.model}" />
               </Grid>
+              <StackPanel Name="AssistantKeyRow" Spacing="10">
               <Grid ColumnDefinitions="180,*,Auto,Auto" ColumnSpacing="16">
                 <TextBlock Foreground="{DynamicResource SquillFgBrush}" VerticalAlignment="Center" Text="{loc:Text assistant.settings.key}" />
                 <TextBox Name="AssistantKey" Grid.Column="1" PasswordChar="*" AutomationProperties.Name="{loc:Text assistant.settings.key}" />
@@ -287,6 +288,7 @@
               </Grid>
               <TextBlock Name="AssistantKeyState" Classes="rowDesc" />
               <TextBlock Classes="rowDesc" Text="{loc:Text assistant.settings.keyDesc}" />
+              </StackPanel>
             </StackPanel>
           </Border>
           <Border Classes="card">

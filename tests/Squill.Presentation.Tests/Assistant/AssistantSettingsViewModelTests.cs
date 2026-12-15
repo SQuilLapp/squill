@@ -166,4 +166,15 @@ public sealed class AssistantSettingsViewModelTests
         await vm.ApplyPresetAsync(vm.SelectedPreset, TestContext.Current.CancellationToken);
         Assert.Equal("https://my.proxy/v1", store.Current.Assistant!.BaseUrl);
     }
+
+    [Fact]
+    public async Task ApplyingAPreset_ClearsTheLastRefusal()
+    {
+        var vm = new AssistantSettingsViewModel(new Store(), new InMemorySecretStore(), _ => new Provider());
+        await vm.LoadAsync(TestContext.Current.CancellationToken);
+        Assert.False(await vm.TurnOnAsync((_, _) => ValueTask.FromResult(true), TestContext.Current.CancellationToken));
+        Assert.NotEqual("", vm.ErrorText);
+        await vm.ApplyPresetAsync(AssistantSettingsViewModel.Presets.Single(p => p.Name == "Ollama"), TestContext.Current.CancellationToken);
+        Assert.Equal("", vm.ErrorText);
+    }
 }

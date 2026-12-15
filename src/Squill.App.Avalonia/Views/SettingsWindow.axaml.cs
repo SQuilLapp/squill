@@ -26,6 +26,7 @@ public sealed partial class SettingsWindow : Window
     private KeymapViewModel? _keymap;
     private AssistantSettingsViewModel? _assistant;
     private bool _loadingAssistant;
+    private readonly List<AssistantPreset> _presets = [.. AssistantSettingsViewModel.Presets];
     private TaskCompletionSource<Squill.Presentation.Keymap.KeyGesture?>? _capture;
 
     /// <summary>Creates the window.</summary>
@@ -35,7 +36,7 @@ public sealed partial class SettingsWindow : Window
         KeywordCaseBox.ItemsSource = Enum.GetValues<KeywordCase>();
         ScriptPolicyBox.ItemsSource = Enum.GetValues<Squill.Platform.Settings.ScriptRunPolicy>();
         AddHandler(KeyDownEvent, OnCaptureKeyDown, RoutingStrategies.Tunnel);
-        AssistantProviderBox.ItemsSource = new[] { UiText.Get("assistant.settings.providerOpenAi"), UiText.Get("assistant.settings.providerAnthropic") };
+        AssistantProviderBox.ItemsSource = _presets.Select(p => p.Name).ToList();
         AssistantBaseUrl.PlaceholderText = UiText.Get("assistant.settings.baseUrlHint");
     }
 
@@ -52,6 +53,9 @@ public sealed partial class SettingsWindow : Window
         }
     }
 
+    /// <summary>Switches to the AI assistant page.</summary>
+    public void ShowAssistantPage() => NavAssistant.IsChecked = true;
+
     private async Task LoadAssistantAsync()
     {
         if (_assistant is null)
@@ -66,13 +70,18 @@ public sealed partial class SettingsWindow : Window
             return;
         var s = _assistant.Settings;
         _loadingAssistant = true;
-        AssistantEnabled.IsChecked = s.Enabled;
-        AssistantProviderBox.SelectedIndex = (int)s.Provider;
+        AssistantStatus.Text = _assistant.StatusText;
+        AssistantToggle.Content = UiText.Get(s.Enabled ? "assistant.settings.turnOff" : "assistant.settings.turnOn");
+        AssistantToggle.Classes.Set("primary", !s.Enabled);
+        AssistantProviderBox.SelectedIndex = _presets.IndexOf(_assistant.SelectedPreset);
         AssistantBaseUrl.Text = s.BaseUrl;
         AssistantModel.Text = s.Model;
         AssistantSampleRows.IsChecked = s.SendSampleRows;
         AssistantMaxTables.Value = s.MaxSchemaTables;
         _loadingAssistant = false;
+        AssistantError.Text = _assistant.ErrorText;
+        AssistantError.IsVisible = _assistant.ErrorText.Length > 0;
+        AssistantKeyRow.IsVisible = !s.IsLocal;
         AssistantKeyState.Text = UiText.Get(_assistant.HasKey ? "assistant.settings.keyStored" : "assistant.settings.keyNone");
         AssistantKeyClear.IsEnabled = _assistant.HasKey;
         AssistantTestResult.Text = _assistant.TestResult;
@@ -83,21 +92,43 @@ public sealed partial class SettingsWindow : Window
     {
         if (_loadingAssistant || _assistant is null)
             return;
-        var enabled = AssistantEnabled.IsChecked == true;
-        var provider = (AssistantProviderKind)Math.Max(0, AssistantProviderBox.SelectedIndex);
         var baseUrl = (AssistantBaseUrl.Text ?? "").Trim();
         var model = (AssistantModel.Text ?? "").Trim();
         var rows = AssistantSampleRows.IsChecked == true;
         var tables = (int)(AssistantMaxTables.Value ?? 0);
-        await _assistant.UpdateAsync(s => s with { Enabled = enabled, Provider = provider, BaseUrl = baseUrl, Model = model, SendSampleRows = rows, MaxSchemaTables = tables });
+        await _assistant.UpdateAsync(s => s with { BaseUrl = baseUrl, Model = model, SendSampleRows = rows, MaxSchemaTables = tables });
         ShowAssistant();
     }
 
     private async void OnAssistantChanged(object? sender, RoutedEventArgs e) => await SaveAssistantAsync();
 
-    private async void OnAssistantSelectionChanged(object? sender, SelectionChangedEventArgs e) => await SaveAssistantAsync();
+    private async void OnAssistantSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        // "Custom" keeps the current values: leave it selected instead of snapping back to the matching preset.
+        if (_loadingAssistant || _assistant is null || AssistantProviderBox.SelectedIndex < 0 || _presets[AssistantProviderBox.SelectedIndex].IsCustom)
+            return;
+        await _assistant.ApplyPresetAsync(_presets[AssistantProviderBox.SelectedIndex]);
+        ShowAssistant();
+    }
 
     private async void OnAssistantMaxTablesChanged(object? sender, NumericUpDownValueChangedEventArgs e) => await SaveAssistantAsync();
+
+    private async void OnAssistantToggle(object? sender, RoutedEventArgs e)
+    {
+        if (_assistant is null)
+            return;
+        if (_assistant.IsEnabled)
+            await _assistant.TurnOffAsync();
+        else
+        {
+            await SaveAssistantAsync();
+            await _assistant.TurnOnAsync(ConfirmConsentAsync);
+        }
+
+        ShowAssistant();
+    }
+
+    private async ValueTask<bool> ConfirmConsentAsync(string title, string body) => await AssistantConsentWindow.ShowAsync(this, title, body);
 
     private async void OnAssistantKeySave(object? sender, RoutedEventArgs e)
     {

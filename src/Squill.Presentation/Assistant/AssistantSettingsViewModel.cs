@@ -57,12 +57,17 @@ public sealed partial class AssistantSettingsViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Stores a preset's provider and address; the "Custom" entry changes nothing.</summary>
+    /// <summary>Stores a preset's provider and address and clears the last refusal; the "Custom" entry changes nothing.</summary>
     /// <param name="preset">An entry of <see cref="Presets"/>.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>A task that completes when the settings are stored.</returns>
-    public Task ApplyPresetAsync(AssistantPreset preset, CancellationToken ct = default) =>
-        preset.IsCustom ? Task.CompletedTask : UpdateAsync(s => s with { Provider = preset.Provider, BaseUrl = preset.BaseUrl }, ct);
+    public Task ApplyPresetAsync(AssistantPreset preset, CancellationToken ct = default)
+    {
+        if (preset.IsCustom)
+            return Task.CompletedTask;
+        ErrorText = "";
+        return UpdateAsync(s => s with { Provider = preset.Provider, BaseUrl = preset.BaseUrl }, ct);
+    }
 
     /// <summary>Checks the model and the key, asks the user to accept the consent text and, when accepted, turns the assistant on.</summary>
     /// <param name="confirm">Shows the consent (title, body) and returns whether the user accepted.</param>

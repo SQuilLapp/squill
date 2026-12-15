@@ -207,7 +207,8 @@ public sealed partial class SettingsWindow : Window
 
     private async void OnAssistantPresetChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_loading || AssistantProviderBox.SelectedIndex < 0)
+        // "Custom" keeps the current values: leave it selected instead of snapping back to the matching preset.
+        if (_loading || AssistantProviderBox.SelectedIndex < 0 || _presets[AssistantProviderBox.SelectedIndex].IsCustom)
             return;
         await _assistant.ApplyPresetAsync(_presets[AssistantProviderBox.SelectedIndex]);
         ShowAssistant();

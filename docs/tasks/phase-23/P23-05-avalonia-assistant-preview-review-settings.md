@@ -1,6 +1,6 @@
 # P23-05 - Avalonia: Yaapic-style preview, fix review and turn-on flow; docs
 
-Status: todo
+Status: partial
 Depends on: P23-03, P23-04
 
 ## Goal
@@ -24,10 +24,10 @@ Exists today (checked in the code):
 - WinUI. Anything in the phase's not-adopted list.
 
 ## Tasks
-- [ ] Tests first in `AssistantUiTests.cs` (headless): the preview window shows one expander per `Sections` entry in order with the summary and, on Production, the warning first; `Enter` closes it without sending (fake provider sees no call); the review window holds two `DdlPane`s and `Apply fix` replaces the failed statement; the settings page refuses `Turn on` without model (error text shown), the consent window's `Cancel` keeps `Enabled` false, `Turn on` stores it, `Turn off` keeps provider and model; a local preset hides the key row; the panel's gear opens the settings on the AI page.
-- [ ] Implement; docs; catalog clean-up.
-- [ ] Recipe 3 drive on the published Avalonia exe against the fake server, the same steps as P23-03 (the preview and review are real windows: capture them); dark French and light English; differences with the WinUI captures and Yaapic's PNGs in the Done notes.
-- [ ] Recipe 2 and 3 acceptance (Avalonia), plus `rtk dotnet build Squill.Windows.slnx -c Release -warnaserror` (the catalog clean-up touches both heads).
+- [x] Tests first in `AssistantUiTests.cs` (headless): the preview window shows one expander per `Sections` entry in order with the summary and, on Production, the warning first; `Enter` closes it without sending (fake provider sees no call); the review window holds two `DdlPane`s and `Apply fix` replaces the failed statement; the settings page refuses `Turn on` without model (error text shown), the consent window's `Cancel` keeps `Enabled` false, `Turn on` stores it, `Turn off` keeps provider and model; a local preset hides the key row; the panel's gear opens the settings on the AI page.
+- [x] Implement; docs; catalog clean-up.
+- [ ] (not done: the Windows session was locked) Recipe 3 drive on the published Avalonia exe against the fake server, the same steps as P23-03 (the preview and review are real windows: capture them); dark French and light English; differences with the WinUI captures and Yaapic's PNGs in the Done notes.
+- [x] Build, tests and AOT check of Recipe 2 and 3 acceptance (Avalonia), plus `rtk dotnet build Squill.Windows.slnx -c Release -warnaserror` (the catalog clean-up touches both heads).
 
 ## Acceptance criteria
 - Build 0 warnings on both solutions, tests green, `eng/check-aot-warnings.ps1 -Head Avalonia` baseline only, drive steps seen or `not driven (<why>)`, README / changelog / ADR updated.
@@ -40,3 +40,14 @@ Exists today (checked in the code):
 
 ## Suggested commit message
 Show the Avalonia AI preview in sections, review a fix in a window, turn the assistant on with a consent, and document the new assistant layout
+
+## Done notes
+- Implemented: `AssistantDialogWindow` (shared base: primary button plus `Cancel`, `Enter` and `Escape` cancel, never default on the primary); `AssistantPreviewWindow` rebuilt from `AssistantPreviewViewModel` (warning first, header, one `Expander` per section with a read-only mono `TextBox`, summary, note); new `AssistantReviewWindow` (two `DdlPane`s, headers `Failed statement` / `Proposed fix`, `Apply fix` calls `AssistantViewModel.Apply`) and `AssistantConsentWindow`; the proposal card keeps title, SQL and `Review...`. Settings AI page: status line with `Turn on` / `Turn off` (consent window passed to `TurnOnAsync`), provider `ComboBox` of presets, key row (field, save, remove, state, description) hidden for a local URL, error text under the status; `MainWindow.OpenSettings(assistantPage)` serves the gear, `Set up...` and the new palette action `assistant.settings`; `SettingsWindow.ShowAssistantPage()`.
+- Diff direction fixed in Avalonia without touching the shared view-model (WinUI reads it): `AssistantReviewWindow.Reversed` swaps source and target, the failed pane is `sourceSide: false` (red `-`), the fix pane `sourceSide: true` (green `+`); tested through `CompareFormat.Row`.
+- Follow-ups fixed in both heads: `ApplyPresetAsync` clears the stale `ErrorText` (Presentation test), and selecting `Custom` no longer snaps back to the matching preset (WinUI `SettingsWindow.xaml.cs`, Avalonia `SettingsWindow.axaml.cs`).
+- Catalog: removed `assistant.button`, `assistant.settingsLink`, `assistant.sampleRows`, `assistant.preview.size`, `assistant.settings.enableTitle`, `assistant.settings.enableDesc` (EN and FR; no head reads them). `assistant.generate` stays (still read by the palette registry).
+- Docs: README section rewritten, `CHANGELOG.md` `### Changed` line under Unreleased (`eng/release-notes.ps1 -Version Unreleased` renders it), ADR 0019 paragraph "UI (phase 23)" (adopted, not adopted, licence note). `docs/release.md` privacy paragraph already matches the consent text: unchanged.
+- Tests: `AssistantUiTests` (preview sections, Production warning first, `Enter` / `Escape` cancel, `Send` sends; review window panes, directions, `Apply fix` and `Cancel`; settings turn-on flow with consent cancel and accept, `Turn off` keeps the provider and model, local preset hides the key row, `Custom` stays; opens on the AI page; gear and `Set up...` run the hook), Presentation 2237 / Avalonia 277 / WinUI 245, 0 failures (two timing tests, `SchemaComparerTests.Compare_FiveThousandTables_UnderOneSecond` and `JoinRowsTests.LargeSchemaStaysInteractive`, failed once while the whole solution ran in parallel and pass alone).
+- Verified: `Squill.slnx` and `Squill.Windows.slnx` build with -warnaserror, 0 warnings; `eng/check-aot-warnings.ps1 -Head Avalonia` and `-Head WinUI` baseline only (6 each).
+- Not driven (why the status is `partial`): the published-exe drive against the fake server, the captures (dark French, light English) and the comparison with the WinUI captures and Yaapic's PNGs. The Windows session was locked (foreground window `LockApp`, `LogonUI` running) for the whole drive window, so `Drive-Window.ps1` could not focus any window. Not checked in a published AOT exe: that `DdlPane` renders inside the modal review window (headless tests only), the reveal-password button of the key `TextBox` (Avalonia's theme template, `PasswordChar` set), and the window sizes (preview 760 x 640, review 820 x 520, consent 560 x 460). Remaining drive: the steps of P23-03, with `Review...` instead of the dialog.
+- `Ctrl+Z` after `Apply fix` (not fixed, recorded): `AssistantViewModel.Apply` sets `ISqlEditor.Text`, and the Avalonia editor implements that with `ResetText`, which drops the undo history. A real fix needs a range replace on `ISqlEditor` implemented over LoomEditor's edit API in both heads (plus the stub editor): for the debug phase.

@@ -6,7 +6,9 @@
 
 ## [Unreleased]
 
-_Nothing yet._
+### Changed
+
+- AI assistant, both heads: the assistant is a panel docked on the right of a query tab (sparkle button or `Ctrl+Shift+I`) with one conversation per tab, context chips and quick actions; `Review what will be sent` shows the request in one expander per part, a fix is reviewed in its own dialog with the diff before `Apply fix`, and `Settings > AI assistant` has a status line with `Turn on` (with a consent that says what is sent) and `Turn off`, provider presets, and no key field for a local server. The privacy rules are unchanged: nothing is sent without the preview and `Send`.
 
 ## [0.6.0] - 2026-12-14
 

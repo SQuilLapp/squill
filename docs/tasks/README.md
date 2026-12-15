@@ -592,7 +592,7 @@ Depends on: <card ids, ranges allowed>
 | [P23-02](phase-23/P23-02-winui-assistant-docked-panel.md) | WinUI: the assistant as a right-docked panel (Yaapic layout) | P23-01 | done |
 | [P23-03](phase-23/P23-03-winui-assistant-preview-review-settings.md) | WinUI: Yaapic-style preview, fix review dialog and the turn-on flow in settings | P23-02 | done |
 | [P23-04](phase-23/P23-04-avalonia-assistant-docked-panel.md) | Avalonia: the assistant as a right-docked panel (Yaapic layout) | P23-01, P23-02 | done |
-| [P23-05](phase-23/P23-05-avalonia-assistant-preview-review-settings.md) | Avalonia: Yaapic-style preview, fix review and turn-on flow; docs | P23-03, P23-04 | todo |
+| [P23-05](phase-23/P23-05-avalonia-assistant-preview-review-settings.md) | Avalonia: Yaapic-style preview, fix review and turn-on flow; docs | P23-03, P23-04 | partial |
 | [P24-01](phase-24/P24-01-winui-settings-nav-icons.md) | WinUI: a distinct icon for each Settings section | none | todo |
 | [P24-02](phase-24/P24-02-avalonia-settings-nav-icons.md) | Avalonia: a distinct icon for each Settings section | P24-01 | todo |
 | [P24-03](phase-24/P24-03-platform-bounded-process-runner.md) | Platform: one bounded process runner shared by the password command and the CLI assistant | none | todo |

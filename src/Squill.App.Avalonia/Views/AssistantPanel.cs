@@ -10,10 +10,8 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Squill.App.Avalonia.Controls;
 using Squill.Platform.Assistant;
 using Squill.Presentation.Assistant;
-using Squill.Presentation.Compare;
 using Squill.Presentation.Localization;
 using Path = Avalonia.Controls.Shapes.Path;
 
@@ -338,7 +336,7 @@ internal sealed class AssistantPanel : Border
             if (!block.IsSql)
                 reply.Children.Add(Prose(block.Text));
             else if (block == _vm.FixProposal && _vm.Diff.Count > 0)
-                reply.Children.Add(BuildProposal(block, _vm.Diff));
+                reply.Children.Add(BuildProposal(block));
             else
                 reply.Children.Add(BuildSql(block));
         }
@@ -391,25 +389,23 @@ internal sealed class AssistantPanel : Border
         return new StackPanel { Spacing = 4, Children = { header, SqlBox(block) } };
     }
 
-    // The proposed fix: the SQL, the failed statement and the fix side by side (created per card, the second pane follows the first), and Apply fix.
-    private Border BuildProposal(AssistantBlock block, IReadOnlyList<AlignedLine> diff)
+    // The proposed fix: the SQL and a Review... button; the diff and Apply fix live in the review window.
+    private Border BuildProposal(AssistantBlock block)
     {
         var title = new TextBlock { Text = UiText.Get("assistant.proposedFix"), FontWeight = FontWeight.SemiBold };
         Themed(title, TextBlock.ForegroundProperty, "SquillFgBrush");
-        var failedPane = new DdlPane(sourceSide: true) { Lines = diff };
-        var fixedPane = new DdlPane(sourceSide: false) { Lines = diff };
-        failedPane.Scrolled += (_, _) => fixedPane.Follow(failedPane.Offset);
-        fixedPane.Scrolled += (_, _) => failedPane.Follow(fixedPane.Offset);
-        Grid.SetColumn(fixedPane, 1);
-        var panes = new Grid { ColumnSpacing = 8, Height = Math.Min(diff.Count, 12) * DdlPane.RowHeight, ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition() }, Children = { failedPane, fixedPane } };
-        var apply = new Button { Classes = { "primary" }, Content = UiText.Get("assistant.apply"), HorizontalAlignment = HorizontalAlignment.Left };
-        apply.Click += (_, _) => _vm?.Apply(block);
+        var review = new Button { Classes = { "primary" }, Content = UiText.Get("assistant.review"), HorizontalAlignment = HorizontalAlignment.Left };
+        review.Click += async (_, _) =>
+        {
+            if (_vm is { } vm && TopLevel.GetTopLevel(this) is Window owner)
+                await AssistantReviewWindow.ShowAsync(owner, vm, block);
+        };
         var card = new Border
         {
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(6),
             Padding = new Thickness(10, 8),
-            Child = new StackPanel { Spacing = 8, Children = { title, SqlBox(block), panes, apply } },
+            Child = new StackPanel { Spacing = 8, Children = { title, SqlBox(block), review } },
         };
         Themed(card, BackgroundProperty, "SquillBgRaisedBrush");
         Themed(card, BorderBrushProperty, "SquillAccentBrush");

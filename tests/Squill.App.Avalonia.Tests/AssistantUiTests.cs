@@ -71,13 +71,13 @@ public sealed class AssistantUiTests
         public ValueTask ClearAsync(CancellationToken ct) => ValueTask.CompletedTask;
     }
 
-    private static AssistantViewModel Vm(bool sampleRows, string reply = "```sql\nselect 1\n```", IAssistantProvider? provider = null, bool enabled = true, AssistantPanelState? panel = null, Func<AssistantFailure?>? failure = null)
+    private static AssistantViewModel Vm(bool sampleRows, string reply = "```sql\nselect 1\n```", IAssistantProvider? provider = null, bool enabled = true, AssistantPanelState? panel = null, Func<AssistantFailure?>? failure = null, StubSqlEditor? editor = null)
     {
         var secrets = new InMemorySecretStore();
         secrets.SetAsync(SecretKeys.AssistantKey(AssistantProviderKind.OpenAiCompatible.ToString()), "k", CancellationToken.None).AsTask().Wait();
         var store = new Store { Current = AppSettings.Default with { Assistant = new AssistantSettings(Enabled: enabled, Model: "m", SendSampleRows: sampleRows) } };
         var profile = new ConnectionProfile(Guid.NewGuid(), "p", DatabaseDialect.PostgreSql, "h", 1, "d", "u", null, null, ConnectionEnvironment.None);
-        return new AssistantViewModel(new StubSqlEditor { Text = "select * form t" }, profile, () => new SchemaSnapshot(null, []), store, secrets, _ => provider ?? new Reply(reply),
+        return new AssistantViewModel(editor ?? new StubSqlEditor { Text = "select * form t" }, profile, () => new SchemaSnapshot(null, []), store, secrets, _ => provider ?? new Reply(reply),
             failure ?? (() => new AssistantFailure("select * form t", "syntax error")), null, () => new Grid2(), panel);
     }
 
@@ -179,23 +179,61 @@ public sealed class AssistantUiTests
     }
 
     [Fact]
-    public async Task FixProposal_HoldsTheTwoPanesAndApplyFix_AndGoesWithTheConversation()
+    public async Task FixProposal_HoldsTheSqlAndReview_NoPanes_AndGoesWithTheConversation()
     {
         await Headless.Session.Dispatch(async () =>
         {
             var vm = Vm(false, "```sql\nselect * from t\n```");
             var (panel, window) = await ShowAsync(vm);
-            Assert.Empty(Parts<DdlPane>(panel));
             await vm.BeginAsync(AssistantAction.Fix, TestContext.Current.CancellationToken);
             await vm.SendAsync(TestContext.Current.CancellationToken);
             Assert.NotEmpty(vm.Diff);
-            var panes = Parts<DdlPane>(panel).ToList();
-            Assert.Equal(2, panes.Count);
-            Assert.All(panes, p => Assert.Same(vm.Diff, p.Lines));
-            Assert.Contains(Parts<Button>(panel), b => b.Content as string == Text("assistant.apply"));
-            vm.Clear();
             Assert.Empty(Parts<DdlPane>(panel));
+            Assert.Contains(Parts<Button>(panel), b => b.Content as string == Text("assistant.review"));
+            Assert.DoesNotContain(Parts<Button>(panel), b => b.Content as string == Text("assistant.apply"));
+            vm.Clear();
+            Assert.DoesNotContain(Parts<Button>(panel), b => b.Content as string == Text("assistant.review"));
             window.Close();
+        }, TestContext.Current.CancellationToken);
+    }
+
+    private static void Click(Button button) => button.RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+
+    [Fact]
+    public async Task ReviewWindow_HoldsTwoPanes_FailedIsRemovedAndFixAdded_AndApplyFixReplacesTheStatement()
+    {
+        await Headless.Session.Dispatch(async () =>
+        {
+            var editor = new StubSqlEditor { Text = "select * form t" };
+            var vm = Vm(false, "```sql\nselect * from t\n```", editor: editor);
+            await vm.BeginAsync(AssistantAction.Fix, TestContext.Current.CancellationToken);
+            await vm.SendAsync(TestContext.Current.CancellationToken);
+            var owner = new Window();
+            owner.Show();
+            var review = AssistantReviewWindow.ShowAsync(owner, vm, vm.FixProposal!);
+            var window = owner.OwnedWindows.OfType<AssistantReviewWindow>().Single();
+            Assert.Equal(2, Parts<DdlPane>(window).Count());
+            var row = AssistantReviewWindow.Reversed(vm.Diff).First(l => l.Mark != global::Squill.Presentation.Compare.LineMark.Same);
+            var failed = global::Squill.Presentation.Compare.CompareFormat.Row(row, sourceSide: false);
+            var fix = global::Squill.Presentation.Compare.CompareFormat.Row(row, sourceSide: true);
+            Assert.Equal("select * form t", failed.Text);
+            Assert.Equal(global::Squill.Presentation.Compare.DdlRowKind.Removed, failed.Kind);
+            Assert.Equal("select * from t", fix.Text);
+            Assert.Equal(global::Squill.Presentation.Compare.DdlRowKind.Added, fix.Kind);
+            Click(window.GetVisualDescendantButton(Text("assistant.apply")));
+            Assert.True(await review);
+            Assert.Equal("select * from t", editor.Text);
+
+            vm.Clear();
+            editor.Text = "select * form t";
+            await vm.BeginAsync(AssistantAction.Fix, TestContext.Current.CancellationToken);
+            await vm.SendAsync(TestContext.Current.CancellationToken);
+            var cancel = AssistantReviewWindow.ShowAsync(owner, vm, vm.FixProposal!);
+            window = owner.OwnedWindows.OfType<AssistantReviewWindow>().Single();
+            Click(window.GetVisualDescendantButton(Text("dialog.cancel")));
+            Assert.False(await cancel);
+            Assert.Equal("select * form t", editor.Text);
+            owner.Close();
         }, TestContext.Current.CancellationToken);
     }
 
@@ -296,55 +334,171 @@ public sealed class AssistantUiTests
         }, TestContext.Current.CancellationToken);
     }
 
-    private static AssistantPayloadPreview Preview() =>
-        new AssistantSettingsViewModel(new Store(), new InMemorySecretStore(), _ => new NoProvider()).PrepareTest();
+    private static AssistantPayloadPreview Preview(ConnectionEnvironment environment = ConnectionEnvironment.None)
+    {
+        var settings = new AssistantSettings(Enabled: true, Model: "m");
+        var input = new AssistantContextInput("Reply with the single word: ok", "", "", "", [], new SchemaSnapshot(null, []), environment, false);
+        return AssistantContextBuilder.Build(input, settings);
+    }
 
     [Fact]
-    public async Task PreviewWindow_EnterCancels_AndOnlySendButtonSends()
+    public async Task PreviewWindow_ShowsOneExpanderPerSection_WarningFirstOnProduction_EnterCancels_AndOnlySendSends()
     {
         await Headless.Session.Dispatch(async () =>
         {
             var owner = new Window();
             owner.Show();
             var preview = Preview();
+            var model = new AssistantPreviewViewModel(preview);
 
             var enter = AssistantPreviewWindow.ShowAsync(owner, preview);
             var window = owner.OwnedWindows.OfType<AssistantPreviewWindow>().Single();
-            var payload = window.FindControl<TextBox>("PayloadBox")!;
-            Assert.Equal(preview.Text, payload.Text);
-            Assert.True(payload.IsReadOnly);
+            Assert.Equal(model.Sections.Select(x => x.Title), Parts<Expander>(window).Select(x => x.Header as string));
+            Assert.Equal(model.Sections.Select(x => x.Text), Parts<Expander>(window).Select(x => ((TextBox)x.Content!).Text));
+            Assert.All(Parts<Expander>(window), x => Assert.True(((TextBox)x.Content!).IsReadOnly));
+            Assert.Contains(Parts<TextBlock>(window), t => t.Text == model.SummaryText);
+            Assert.DoesNotContain(Parts<TextBlock>(window), t => t.Text == Text("assistant.preview.production"));
             window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
             Assert.False(await enter);
 
+            var prod = AssistantPreviewWindow.ShowAsync(owner, Preview(ConnectionEnvironment.Production));
+            window = owner.OwnedWindows.OfType<AssistantPreviewWindow>().Single();
+            Assert.Equal(Text("assistant.preview.production"), Parts<TextBlock>(window).First().Text);
+            window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            Assert.False(await prod);
+
             var send = AssistantPreviewWindow.ShowAsync(owner, preview);
             window = owner.OwnedWindows.OfType<AssistantPreviewWindow>().Single();
-            var button = window.GetVisualDescendantButton(UiSendText());
-            button.RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Click(window.GetVisualDescendantButton(UiSendText()));
             Assert.True(await send);
             owner.Close();
-            await Task.CompletedTask;
+        }, TestContext.Current.CancellationToken);
+    }
+
+    private static async Task<(SettingsWindow Window, AssistantSettingsViewModel Vm, Store Store)> OpenSettingsAsync(AssistantSettings? assistant = null, bool key = false)
+    {
+        var store = new Store { Current = AppSettings.Default with { EditorFontSize = 17, Assistant = assistant } };
+        var secrets = new InMemorySecretStore();
+        if (key)
+            await secrets.SetAsync(SecretKeys.AssistantKey(AssistantProviderKind.OpenAiCompatible.ToString()), "k", CancellationToken.None);
+        var vm = new AssistantSettingsViewModel(store, secrets, _ => new NoProvider());
+        var window = new SettingsWindow { Assistant = vm };
+        window.Show();
+        for (var i = 0; i < 200 && window.FindControl<TextBlock>("AssistantStatus")!.Text is not { Length: > 0 }; i++)
+            await Task.Delay(10);
+        return (window, vm, store);
+    }
+
+    private static async Task<T> WaitForAsync<T>(Func<T?> find)
+        where T : class
+    {
+        for (var i = 0; i < 300; i++)
+        {
+            if (find() is { } found)
+                return found;
+            await Task.Delay(10);
+        }
+
+        throw new TimeoutException();
+    }
+
+    [Fact]
+    public async Task SettingsPage_TurnOnNeedsAModel_ConsentCancelKeepsItOff_TurnOnStores_TurnOffKeepsTheProvider()
+    {
+        await Headless.Session.Dispatch(async () =>
+        {
+            var (window, vm, store) = await OpenSettingsAsync(new AssistantSettings(Model: "", BaseUrl: "http://localhost:11434/v1"));
+            var toggle = window.FindControl<Button>("AssistantToggle")!;
+            var error = window.FindControl<TextBlock>("AssistantError")!;
+            Assert.Equal(Text("assistant.settings.turnOn"), toggle.Content);
+            Click(toggle);
+            await WaitForAsync(() => error.IsVisible ? error : null);
+            Assert.Equal(Text("assistant.settings.needModel"), error.Text);
+            Assert.NotEqual(true, store.Current.Assistant?.Enabled);
+
+            window.FindControl<TextBox>("AssistantModel")!.Text = "llama";
+            Click(toggle);
+            var consent = await WaitForAsync(() => window.OwnedWindows.OfType<AssistantConsentWindow>().SingleOrDefault());
+            Click(consent.GetVisualDescendantButton(Text("dialog.cancel")));
+            await WaitForAsync(() => window.OwnedWindows.Count == 0 ? window : null);
+            Assert.False(vm.IsEnabled);
+            Assert.False(store.Current.Assistant!.Enabled);
+
+            Click(toggle);
+            consent = await WaitForAsync(() => window.OwnedWindows.OfType<AssistantConsentWindow>().SingleOrDefault());
+            Click(consent.GetVisualDescendantButton(Text("assistant.settings.turnOn")));
+            await WaitForAsync(() => store.Current.Assistant?.Enabled == true ? store : null);
+            Assert.Equal(17, store.Current.EditorFontSize);
+            await WaitForAsync(() => Equals(toggle.Content, Text("assistant.settings.turnOff")) ? toggle : null);
+
+            Click(toggle);
+            await WaitForAsync(() => store.Current.Assistant?.Enabled == false ? store : null);
+            Assert.Equal("llama", store.Current.Assistant!.Model);
+            window.Close();
         }, TestContext.Current.CancellationToken);
     }
 
     [Fact]
-    public async Task SettingsPage_SwitchStoresTheAssistantBlock_AndKeepsOtherSettings()
+    public async Task SettingsPage_LocalPresetHidesTheKeyRow_ARemoteOneShowsIt_AndCustomStaysSelected()
     {
         await Headless.Session.Dispatch(async () =>
         {
-            var store = new Store { Current = AppSettings.Default with { EditorFontSize = 17 } };
-            var vm = new AssistantSettingsViewModel(store, new InMemorySecretStore(), _ => new NoProvider());
-            var window = new SettingsWindow { Assistant = vm };
-            window.Show();
-            var toggle = window.FindControl<ToggleSwitch>("AssistantEnabled")!;
-            Assert.True(window.FindControl<Control>("PageAssistant")!.IsEnabled);
-            for (var i = 0; i < 100 && vm.Settings.Equals(AssistantSettings.Default) && toggle.IsChecked != false; i++)
-                await Task.Delay(10);
-            toggle.IsChecked = true;
-            for (var i = 0; i < 200 && store.Current.Assistant?.Enabled != true; i++)
-                await Task.Delay(10);
-            Assert.True(store.Current.Assistant!.Enabled);
-            Assert.Equal(17, store.Current.EditorFontSize);
+            var (window, vm, _) = await OpenSettingsAsync(new AssistantSettings(Model: "m"));
+            var row = window.FindControl<Control>("AssistantKeyRow")!;
+            var combo = window.FindControl<ComboBox>("AssistantProviderBox")!;
+            var presets = AssistantSettingsViewModel.Presets;
+            Assert.True(row.IsVisible);
+            combo.SelectedIndex = presets.ToList().FindIndex(p => p.Name == "Ollama");
+            await WaitForAsync(() => !row.IsVisible ? row : null);
+            Assert.Equal("Ollama", vm.SelectedPreset.Name);
+            combo.SelectedIndex = presets.Count - 1;
+            await Task.Delay(100);
+            Assert.Equal(presets.Count - 1, combo.SelectedIndex);
+            window.FindControl<TextBox>("AssistantBaseUrl")!.Text = "https://my.proxy/v1";
+            window.FindControl<TextBox>("AssistantModel")!.Focus();
+            window.FindControl<TextBox>("AssistantModel")!.Text = "x";
+            window.FindControl<TextBox>("AssistantBaseUrl")!.Focus();
+            window.FindControl<TextBox>("AssistantModel")!.Focus();
+            await WaitForAsync(() => vm.SelectedPreset.IsCustom && row.IsVisible ? row : null);
             window.Close();
+        }, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task SettingsPage_OpensOnTheAiPage_WhenAsked()
+    {
+        await Headless.Session.Dispatch(async () =>
+        {
+            var (window, _, _) = await OpenSettingsAsync();
+            window.ShowAssistantPage();
+            Assert.True(window.FindControl<Control>("PageAssistant")!.IsVisible);
+            Assert.False(window.FindControl<Control>("PageAppearance")!.IsVisible);
+            window.Close();
+        }, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task PanelGearAndSetUp_RunTheOpenSettingsHook()
+    {
+        await Headless.Session.Dispatch(async () =>
+        {
+            var calls = 0;
+            var before = AssistantPanel.OpenSettings;
+            AssistantPanel.OpenSettings = () => calls++;
+            try
+            {
+                var (panel, window) = await ShowAsync(Vm(false, enabled: false));
+                Click(Parts<Button>(panel).Single(b => b.Content as string == Text("assistant.setUp")));
+                Assert.Equal(1, calls);
+                var gear = Parts<Button>(panel).Single(b => global::Avalonia.Controls.ToolTip.GetTip(b) as string == Text("assistant.settings"));
+                Click(gear);
+                Assert.Equal(2, calls);
+                window.Close();
+            }
+            finally
+            {
+                AssistantPanel.OpenSettings = before;
+            }
         }, TestContext.Current.CancellationToken);
     }
 
