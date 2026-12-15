@@ -52,6 +52,72 @@ public sealed class AssistantViewModelTests
         return (vm, editor, provider, secrets);
     }
 
+    private static (AssistantViewModel Vm, FakeProvider Provider) MakeCli(string command)
+    {
+        var provider = new FakeProvider();
+        var cli = new AssistantSettings(Enabled: true, Provider: AssistantProviderKind.Cli, Model: "sonnet", CliCommand: command, CliArguments: "-p --model {model}");
+        var profile = new ConnectionProfile(Guid.NewGuid(), "p", DatabaseDialect.PostgreSql, "h", 1, "d", "u", null, null, ConnectionEnvironment.None);
+        var editor = new StubSqlEditor { Text = "select 1" };
+        var vm = new AssistantViewModel(editor, profile, () => Schema, new MemorySettings(AppSettings.Default with { Assistant = cli }), new InMemorySecretStore(), _ => provider, () => null);
+        return (vm, provider);
+    }
+
+    [Fact]
+    public async Task Cli_IsReadyWithoutKey_AndNamesTheProgram()
+    {
+        var exe = Environment.ProcessPath!;
+        var (vm, _) = MakeCli(exe);
+        await vm.RefreshAsync(TestContext.Current.CancellationToken);
+        Assert.True(vm.IsReady);
+        Assert.Equal(UiText.Format("assistant.providerLine", Path.GetFileNameWithoutExtension(exe), "sonnet"), vm.ProviderText);
+    }
+
+    [Fact]
+    public async Task Cli_EmptyCommandAndMissingFile_GiveTheirReasons()
+    {
+        var (empty, _) = MakeCli("");
+        await empty.RefreshAsync(TestContext.Current.CancellationToken);
+        Assert.False(empty.IsReady);
+        Assert.Equal(UiText.Get("assistant.cli.needCommand"), empty.DisabledReason);
+        var (missing, _) = MakeCli(Path.Combine(Path.GetTempPath(), "no-such-dir", "ghost.exe"));
+        await missing.RefreshAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(UiText.Format("assistant.cli.notFound", "ghost.exe"), missing.DisabledReason);
+    }
+
+    [Theory]
+    [InlineData(AssistantErrorKind.CommandNotFound)]
+    [InlineData(AssistantErrorKind.CommandFailed)]
+    [InlineData(AssistantErrorKind.Timeout)]
+    public async Task Cli_FailuresBecomeLocalizedSystemEntries(AssistantErrorKind kind)
+    {
+        var exe = Environment.ProcessPath!;
+        var (vm, provider) = MakeCli(exe);
+        provider.Throw = new AssistantException(kind, "exit code 1: please login");
+        vm.Action = AssistantAction.Explain;
+        await vm.BeginAsync(AssistantAction.Explain, TestContext.Current.CancellationToken);
+        await vm.SendAsync(TestContext.Current.CancellationToken);
+        var entry = vm.Entries[^1];
+        Assert.Equal(AssistantEntryKind.System, entry.Kind);
+        Assert.True(entry.IsError);
+        var program = Path.GetFileName(exe);
+        var expected = kind switch
+        {
+            AssistantErrorKind.CommandNotFound => UiText.Format("assistant.cli.error.notFound", program),
+            AssistantErrorKind.CommandFailed => UiText.Format("assistant.cli.error.failed", program, "exit code 1: please login"),
+            _ => UiText.Format("assistant.cli.error.timeout", program, 120),
+        };
+        Assert.Equal(expected, entry.Text);
+    }
+
+    [Fact]
+    public async Task Cli_ReplyWithoutTokenCounts_ShowsTheUnknownStatus()
+    {
+        var (vm, _) = MakeCli(Environment.ProcessPath!);
+        await vm.BeginAsync(AssistantAction.Explain, TestContext.Current.CancellationToken);
+        await vm.SendAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(UiText.Get("assistant.tokensUnknown"), vm.StatusText);
+    }
+
     [Fact]
     public async Task Generate_BuildsPreviewAndSendsOnlyAfterConfirm()
     {

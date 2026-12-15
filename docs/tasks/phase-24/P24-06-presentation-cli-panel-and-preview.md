@@ -1,6 +1,6 @@
 # P24-06 - Presentation: CLI readiness, errors in the panel and the command in the preview
 
-Status: todo
+Status: done
 Depends on: P24-05
 
 ## Goal
@@ -22,9 +22,9 @@ Exists today (after P23-01, P24-04, P24-05):
 - Head code (P24-07, P24-08). Detecting "not signed in" from a CLI's output (wording differs per CLI and version: the failed text covers it). Streaming, cost, retry.
 
 ## Tasks
-- [ ] Tests first in `AssistantViewModelTests.cs` and the preview view-model tests: a CLI setting with an existing fake file and no key is ready; empty command and missing file give their reasons; `ProviderText` names the program; a fake provider throwing `CommandNotFound`, `CommandFailed` (stderr text kept) and `Timeout` yields system error entries with the localized texts; preview of a CLI request has the header, the note, the command section first and expanded, and a summary equal to `Text.Length`; HTTP previews are unchanged (`CliNoteText` empty, no command section). See them fail.
-- [ ] Implement 1 ... 5; UiText EN and FR; catalog parity and string scanner green.
-- [ ] Recipe 2 acceptance.
+- [x] Tests first in `AssistantViewModelTests.cs` and the preview view-model tests: a CLI setting with an existing fake file and no key is ready; empty command and missing file give their reasons; `ProviderText` names the program; a fake provider throwing `CommandNotFound`, `CommandFailed` (stderr text kept) and `Timeout` yields system error entries with the localized texts; preview of a CLI request has the header, the note, the command section first and expanded, and a summary equal to `Text.Length`; HTTP previews are unchanged (`CliNoteText` empty, no command section). See them fail.
+- [x] Implement 1 ... 5; UiText EN and FR; catalog parity and string scanner green.
+- [x] Recipe 2 acceptance.
 
 ## Acceptance criteria
 - `rtk dotnet build Squill.slnx -c Release -warnaserror` and `Squill.Windows.slnx` 0 warnings, tests green, XML doc grep clean.
@@ -34,3 +34,8 @@ Exists today (after P23-01, P24-04, P24-05):
 
 ## Suggested commit message
 Show CLI readiness, CLI failures and the exact command line in the assistant panel and preview
+
+## Done notes
+- A bare program name (no directory) is not checked with File.Exists in RefreshAsync; the run reports CommandNotFound in the panel. Only rooted paths are checked.
+- The three preview keys (headerCli, cliNote, part.command) were added to the EN/FR catalogs here.
+- Full Squill.slnx and Squill.Windows.slnx suites green; timing tests LargeSchemaStaysInteractive and Compare_FiveThousandTables_UnderOneSecond failed once under parallel load and passed alone.

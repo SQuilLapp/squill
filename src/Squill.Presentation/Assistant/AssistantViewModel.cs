@@ -223,16 +223,27 @@ public sealed partial class AssistantViewModel : ViewModelBase
     {
         var s = (await _settings.LoadAsync(ct)).Assistant ?? AssistantSettings.Default;
         IsFeatureEnabled = s.Enabled;
-        var provider = UiText.Get(s.Provider == AssistantProviderKind.Anthropic ? "assistant.provider.anthropic" : "assistant.provider.openAi");
+        var provider = s.IsCli
+            ? Path.GetFileNameWithoutExtension(s.CliCommand)
+            : UiText.Get(s.Provider == AssistantProviderKind.Anthropic ? "assistant.provider.anthropic" : "assistant.provider.openAi");
         CanIncludeSampleRows = s.SendSampleRows && _currentResult?.Invoke() is { Columns.Count: > 0, RowCount: > 0 };
-        if (!s.Enabled)
-            DisabledReason = UiText.Get("assistant.disabled");
-        else if (!s.IsLocal && string.IsNullOrEmpty(await _secrets.GetAsync(SecretKeys.AssistantKey(s.Provider.ToString()), ct)))
-            DisabledReason = UiText.Get("assistant.noKey");
-        else
-            DisabledReason = "";
+        DisabledReason = s.Enabled ? await MissingAsync(s, ct) : UiText.Get("assistant.disabled");
         IsReady = s.Enabled && DisabledReason.Length == 0;
         ProviderText = IsReady ? UiText.Format("assistant.providerLine", provider, s.Model) : "";
+    }
+
+    // A CLI needs a command that exists, an HTTP provider needs a key unless it is local. A bare program name is left to the run, which reports CommandNotFound.
+    private async Task<string> MissingAsync(AssistantSettings s, CancellationToken ct)
+    {
+        if (s.IsCli)
+        {
+            if (string.IsNullOrWhiteSpace(s.CliCommand))
+                return UiText.Get("assistant.cli.needCommand");
+            return Path.IsPathRooted(s.CliCommand) && !File.Exists(s.CliCommand) ? UiText.Format("assistant.cli.notFound", Path.GetFileName(s.CliCommand)) : "";
+        }
+
+        var hasKey = s.IsLocal || !string.IsNullOrEmpty(await _secrets.GetAsync(SecretKeys.AssistantKey(s.Provider.ToString()), ct));
+        return hasKey ? "" : UiText.Get("assistant.noKey");
     }
 
     /// <summary>Builds the request for the current <see cref="Action"/> and shows it as <see cref="Preview"/>; nothing is sent.</summary>
@@ -375,7 +386,7 @@ public sealed partial class AssistantViewModel : ViewModelBase
         }
         catch (AssistantException ex)
         {
-            Replace(pending, new(AssistantEntryKind.System, ex.Message, [], IsError: true));
+            Replace(pending, new(AssistantEntryKind.System, AssistantErrorText.For(ex, preview.Settings), [], IsError: true));
         }
         finally
         {

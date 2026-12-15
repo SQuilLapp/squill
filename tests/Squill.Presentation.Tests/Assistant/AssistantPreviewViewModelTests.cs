@@ -49,4 +49,27 @@ public sealed class AssistantPreviewViewModelTests
         Assert.Equal([false, false, false, false, true, true], vm.Sections.Select(s => s.IsExpanded));
         Assert.Equal("one\n\ntwo", vm.Sections[1].Text);
     }
+
+    [Fact]
+    public void Cli_ShowsTheProgramTheNoteAndTheCommandFirstAndOpen()
+    {
+        var exe = Environment.ProcessPath!;
+        var preview = Build(ConnectionEnvironment.None, new(Provider: AssistantProviderKind.Cli, Model: "sonnet", CliCommand: exe, CliArguments: "-p --model {model}"));
+        var vm = new AssistantPreviewViewModel(preview);
+        Assert.Equal(UiText.Format("assistant.preview.headerCli", Path.GetFileName(exe), "sonnet"), vm.HeaderText);
+        Assert.Equal(UiText.Get("assistant.preview.cliNote"), vm.CliNoteText);
+        Assert.Equal(UiText.Get("assistant.preview.part.command"), vm.Sections[0].Title);
+        Assert.Equal(preview.CommandLine, vm.Sections[0].Text);
+        Assert.Contains("--model sonnet", vm.Sections[0].Text);
+        Assert.True(vm.Sections[0].IsExpanded);
+        Assert.Equal(UiText.Format("assistant.preview.summary", preview.Text.Length, (preview.Text.Length + 3) / 4), vm.SummaryText);
+    }
+
+    [Fact]
+    public void Http_HasNoCliNoteAndNoCommandSection()
+    {
+        var vm = new AssistantPreviewViewModel(Build(ConnectionEnvironment.None, new()));
+        Assert.Equal("", vm.CliNoteText);
+        Assert.DoesNotContain(vm.Sections, s => s.Title == UiText.Get("assistant.preview.part.command"));
+    }
 }

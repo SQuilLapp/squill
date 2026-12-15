@@ -16,10 +16,16 @@ public sealed class AssistantPreviewViewModel
     /// <param name="preview">The request that waits for the user's confirmation.</param>
     public AssistantPreviewViewModel(AssistantPayloadPreview preview)
     {
-        var url = preview.Settings.EffectiveBaseUrl;
-        HeaderText = UiText.Format("assistant.preview.header", Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri.Host : url, preview.Settings.Model);
+        var settings = preview.Settings;
+        var url = settings.EffectiveBaseUrl;
+        HeaderText = settings.IsCli
+            ? UiText.Format("assistant.preview.headerCli", Path.GetFileName(settings.CliCommand), settings.Model)
+            : UiText.Format("assistant.preview.header", Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri.Host : url, settings.Model);
+        CliNoteText = settings.IsCli ? UiText.Get("assistant.preview.cliNote") : "";
         WarningText = preview.Warning is null ? "" : UiText.Get("assistant.preview.production");
         List<AssistantPreviewSection> sections = [];
+        if (preview.CommandLine is { } command)
+            sections.Add(new(UiText.Get("assistant.preview.part.command"), command, true));
         var history = preview.Parts.Where(p => p.Kind == AssistantPayloadPartKind.History).ToList();
         foreach (var part in preview.Parts)
         {
@@ -42,6 +48,9 @@ public sealed class AssistantPreviewViewModel
 
     /// <summary>Gets the line naming the host and the model.</summary>
     public string HeaderText { get; }
+
+    /// <summary>Gets the notice that the program is not part of SQuilL and receives the text below on its standard input, empty for an HTTP provider.</summary>
+    public string CliNoteText { get; }
 
     /// <summary>Gets the Production warning, empty on other connections.</summary>
     public string WarningText { get; }

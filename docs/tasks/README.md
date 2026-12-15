@@ -598,7 +598,7 @@ Depends on: <card ids, ranges allowed>
 | [P24-03](phase-24/P24-03-platform-bounded-process-runner.md) | Platform: one bounded process runner shared by the password command and the CLI assistant | none | done |
 | [P24-04](phase-24/P24-04-platform-cli-assistant-provider.md) | Platform: an assistant provider that runs a locally installed AI CLI | P24-03, P23-01 | done |
 | [P24-05](phase-24/P24-05-presentation-cli-settings-and-consent.md) | Presentation: CLI presets, detection, turn-on rules and consent | P24-04 | done |
-| [P24-06](phase-24/P24-06-presentation-cli-panel-and-preview.md) | Presentation: CLI readiness, errors in the panel and the command in the preview | P24-05 | todo |
+| [P24-06](phase-24/P24-06-presentation-cli-panel-and-preview.md) | Presentation: CLI readiness, errors in the panel and the command in the preview | P24-05 | done |
 | [P24-07](phase-24/P24-07-winui-cli-assistant.md) | WinUI: choose an AI CLI in Settings and use it from the assistant panel | P24-06, P23-03 | todo |
 | [P24-08](phase-24/P24-08-avalonia-cli-assistant-and-docs.md) | Avalonia: the AI CLI in Settings and the panel; README, changelog and ADR 0020 | P24-07, P23-05 | todo |
 | [P24-09](phase-24/P24-09-presentation-preview-text-language.md) | Presentation: which preview text is shown highlighted, and the wrap switch | none | todo |
