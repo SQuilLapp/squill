@@ -31,9 +31,6 @@ public abstract class AssistantProviderBase : IAssistantProvider
     /// <summary>Gets a value indicating whether a call without an API key is allowed (local servers).</summary>
     protected virtual bool KeyOptional => Settings.IsLocal;
 
-    /// <summary>Gets the endpoint used when the base URL setting is empty.</summary>
-    protected abstract string DefaultBaseUrl { get; }
-
     /// <summary>Gets the path appended to the base URL.</summary>
     protected abstract string Path { get; }
 
@@ -56,7 +53,7 @@ public abstract class AssistantProviderBase : IAssistantProvider
             throw new AssistantException(AssistantErrorKind.NotConfigured, "No API key is stored.");
         }
 
-        var baseUrl = string.IsNullOrWhiteSpace(Settings.BaseUrl) ? DefaultBaseUrl : Settings.BaseUrl;
+        var baseUrl = Settings.EffectiveBaseUrl;
         using var message = new HttpRequestMessage(HttpMethod.Post, baseUrl.TrimEnd('/') + Path)
         {
             Content = new StringContent(BuildBody(request), Encoding.UTF8, "application/json"),

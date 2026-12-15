@@ -588,7 +588,7 @@ Depends on: <card ids, ranges allowed>
 | [P22-28](phase-22/P22-28-status-bar-connection-and-stale-properties.md) | Status bar shows another connection name; Properties keeps a dropped table | P22-23 | partial |
 | [P22-24](phase-22/P22-24-sql-clickhouse-parser-constructs.md) | Sql: ClickHouse constructs the parser rejects (FINAL, PREWHERE, ARRAY JOIN, SETTINGS, array literals) | P22-18 | done |
 | [P22-25](phase-22/P22-25-clickhouse-driver-format-json.md) | ClickHouse driver: SELECT ... FORMAT JSON fails at run time | P22-24 | done |
-| [P23-01](phase-23/P23-01-presentation-assistant-yaapic-design.md) | Presentation: assistant state for the Yaapic-style panel, preview and settings | P22-07 | todo |
+| [P23-01](phase-23/P23-01-presentation-assistant-yaapic-design.md) | Presentation: assistant state for the Yaapic-style panel, preview and settings | P22-07 | done |
 | [P23-02](phase-23/P23-02-winui-assistant-docked-panel.md) | WinUI: the assistant as a right-docked panel (Yaapic layout) | P23-01 | todo |
 | [P23-03](phase-23/P23-03-winui-assistant-preview-review-settings.md) | WinUI: Yaapic-style preview, fix review dialog and the turn-on flow in settings | P23-02 | todo |
 | [P23-04](phase-23/P23-04-avalonia-assistant-docked-panel.md) | Avalonia: the assistant as a right-docked panel (Yaapic layout) | P23-01, P23-02 | todo |

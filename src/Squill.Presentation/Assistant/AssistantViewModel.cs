@@ -51,8 +51,13 @@ public sealed partial class AssistantViewModel : ViewModelBase
     private readonly Action<string>? _copy;
     private readonly Func<IGridDataSource?>? _currentResult;
     private readonly List<AssistantMessage> _history = [];
+    private readonly AssistantPanelState? _panel;
     private CancellationTokenSource? _cts;
     private AssistantFailure? _fixing;
+    private bool _isOpen;
+    private string _pendingUserText = "";
+    private int _tokensIn;
+    private int _tokensOut;
 
     /// <summary>Creates the assistant of a query tab.</summary>
     /// <param name="editor">The editor holding the script.</param>
@@ -64,6 +69,7 @@ public sealed partial class AssistantViewModel : ViewModelBase
     /// <param name="failure">Gives the statement that failed last in the tab, or <see langword="null"/>.</param>
     /// <param name="copy">Puts text on the clipboard; <see langword="null"/> when the head has none.</param>
     /// <param name="currentResult">Gives the grid of the result shown in the tab, or <see langword="null"/>; read only when the user ticks sample rows and the setting allows it.</param>
+    /// <param name="panel">The panel state shared by the tabs of the workspace, or <see langword="null"/> to keep the open state in this view-model.</param>
     public AssistantViewModel(
         ISqlEditor editor,
         ConnectionProfile profile,
@@ -73,7 +79,8 @@ public sealed partial class AssistantViewModel : ViewModelBase
         Func<AssistantSettings, IAssistantProvider> providers,
         Func<AssistantFailure?> failure,
         Action<string>? copy = null,
-        Func<IGridDataSource?>? currentResult = null)
+        Func<IGridDataSource?>? currentResult = null,
+        AssistantPanelState? panel = null)
     {
         _editor = editor;
         _profile = profile;
@@ -84,6 +91,15 @@ public sealed partial class AssistantViewModel : ViewModelBase
         _failure = failure;
         _copy = copy;
         _currentResult = currentResult;
+        _panel = panel;
+        if (_panel is not null)
+            _panel.PropertyChanged += OnPanelChanged;
+    }
+
+    private void OnPanelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(AssistantPanelState.IsOpen))
+            OnPropertyChanged(nameof(IsOpen));
     }
 
     /// <summary>Gets or sets the action the next request performs.</summary>
@@ -94,9 +110,50 @@ public sealed partial class AssistantViewModel : ViewModelBase
     [ObservableProperty]
     public partial string Prompt { get; set; } = "";
 
-    /// <summary>Gets or sets whether the panel is shown.</summary>
+    /// <summary>Gets or sets whether the panel is shown; shared by all tabs when a <see cref="AssistantPanelState"/> was given.</summary>
+    public bool IsOpen
+    {
+        get => _panel?.IsOpen ?? _isOpen;
+        set
+        {
+            if (_panel is not null)
+                _panel.IsOpen = value;
+            else
+                SetProperty(ref _isOpen, value);
+        }
+    }
+
+    /// <summary>Gets whether the assistant is on and has what it needs (key or local server); the heads show the quick actions only then.</summary>
     [ObservableProperty]
-    public partial bool IsOpen { get; set; }
+    [NotifyPropertyChangedFor(nameof(CanFix))]
+    public partial bool IsReady { get; private set; }
+
+    /// <summary>Gets the localized provider and the model, empty while not ready.</summary>
+    [ObservableProperty]
+    public partial string ProviderText { get; private set; } = "";
+
+    /// <summary>Gets the chip naming the connection whose schema is sent.</summary>
+    public string ContextChipText => UiText.Format("assistant.chip.schema", _profile.Name);
+
+    /// <summary>Gets whether the connection is Production, so the chip uses the Production colours and wording.</summary>
+    public bool IsProduction => Redact();
+
+    /// <summary>Gets whether "Fix error" can be offered: the assistant is ready and a statement failed in the tab.</summary>
+    public bool CanFix => IsReady && _failure() is not null;
+
+    /// <summary>Tells the view-model that the tab's last failure was set or cleared, so <see cref="CanFix"/> follows.</summary>
+    public void NotifyFailureChanged() => OnPropertyChanged(nameof(CanFix));
+
+    /// <summary>Gets the visible conversation; what is sent stays capped at the last 12 messages.</summary>
+    public ObservableCollection<AssistantEntry> Entries { get; } = [];
+
+    /// <summary>Gets the token line of the last reply and the conversation, empty before the first reply.</summary>
+    [ObservableProperty]
+    public partial string StatusText { get; private set; } = "";
+
+    /// <summary>Gets the first SQL block of the latest reply to a <see cref="AssistantAction.Fix"/> request, otherwise <see langword="null"/>.</summary>
+    [ObservableProperty]
+    public partial AssistantBlock? FixProposal { get; private set; }
 
     /// <summary>Gets whether the assistant is turned on in the settings; the heads hide their entry points while it is not.</summary>
     [ObservableProperty]
@@ -163,6 +220,7 @@ public sealed partial class AssistantViewModel : ViewModelBase
     {
         var s = (await _settings.LoadAsync(ct)).Assistant ?? AssistantSettings.Default;
         IsFeatureEnabled = s.Enabled;
+        var provider = UiText.Get(s.Provider == AssistantProviderKind.Anthropic ? "assistant.provider.anthropic" : "assistant.provider.openAi");
         CanIncludeSampleRows = s.SendSampleRows && _currentResult?.Invoke() is { Columns.Count: > 0, RowCount: > 0 };
         if (!s.Enabled)
             DisabledReason = UiText.Get("assistant.disabled");
@@ -170,6 +228,8 @@ public sealed partial class AssistantViewModel : ViewModelBase
             DisabledReason = UiText.Get("assistant.noKey");
         else
             DisabledReason = "";
+        IsReady = s.Enabled && DisabledReason.Length == 0;
+        ProviderText = IsReady ? UiText.Format("assistant.providerLine", provider, s.Model) : "";
     }
 
     /// <summary>Builds the request for the current <see cref="Action"/> and shows it as <see cref="Preview"/>; nothing is sent.</summary>
@@ -187,6 +247,7 @@ public sealed partial class AssistantViewModel : ViewModelBase
         string sql;
         string instruction;
         _fixing = null;
+        _pendingUserText = "";
         switch (Action)
         {
             case AssistantAction.Generate:
@@ -194,6 +255,7 @@ public sealed partial class AssistantViewModel : ViewModelBase
                 instruction = Prompt.Trim() + "\n\nReply with the SQL in one ```sql block.";
                 if (Prompt.Trim().Length == 0)
                     return;
+                _pendingUserText = Prompt.Trim();
                 break;
             case AssistantAction.Explain:
                 sql = RunTarget.Resolve(_editor, dialect) is { Count: > 0 } found ? string.Join("\n", found) : "";
@@ -204,6 +266,7 @@ public sealed partial class AssistantViewModel : ViewModelBase
                 }
 
                 instruction = "Explain what this SQL does, briefly and in plain words.";
+                _pendingUserText = UiText.Get("assistant.entry.explain");
                 break;
             default:
                 if (_failure() is not { } failure)
@@ -215,6 +278,7 @@ public sealed partial class AssistantViewModel : ViewModelBase
                 _fixing = failure;
                 sql = failure.Sql;
                 instruction = FixInstruction(failure, dialect, Redact());
+                _pendingUserText = UiText.Format("assistant.entry.fix", failure.Error.Split('\n')[0].Trim());
                 break;
         }
 
@@ -273,6 +337,12 @@ public sealed partial class AssistantViewModel : ViewModelBase
         Error = "";
         Blocks.Clear();
         Diff = [];
+        FixProposal = null;
+        if (Action == AssistantAction.Generate)
+            Prompt = "";
+        Entries.Add(new(AssistantEntryKind.User, _pendingUserText, []));
+        var pending = new AssistantEntry(AssistantEntryKind.Assistant, "", [], IsPending: true);
+        Entries.Add(pending);
         IsBusy = true;
         _cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         try
@@ -284,17 +354,25 @@ public sealed partial class AssistantViewModel : ViewModelBase
             if (_history.Count > MaxHistoryMessages)
                 _history.RemoveRange(0, _history.Count - MaxHistoryMessages);
             OnPropertyChanged(nameof(HistoryCount));
-            foreach (var b in Split(reply.Text))
+            var blocks = Split(reply.Text);
+            foreach (var b in blocks)
                 Blocks.Add(b);
+            Replace(pending, new(AssistantEntryKind.Assistant, reply.Text, blocks));
             if (Action == AssistantAction.Fix && _fixing is { } f && Blocks.FirstOrDefault(b => b.IsSql) is { } fix)
+            {
                 Diff = LineDiff.Align(f.Sql, fix.Text);
+                FixProposal = fix;
+            }
+
+            UpdateStatus(reply);
         }
         catch (OperationCanceledException)
         {
+            Replace(pending, new(AssistantEntryKind.System, UiText.Get("assistant.stopped"), []));
         }
         catch (AssistantException ex)
         {
-            Error = ex.Message;
+            Replace(pending, new(AssistantEntryKind.System, ex.Message, [], IsError: true));
         }
         finally
         {
@@ -304,17 +382,52 @@ public sealed partial class AssistantViewModel : ViewModelBase
         }
     }
 
+    // The conversation may have been cleared while the request was in flight.
+    private void Replace(AssistantEntry pending, AssistantEntry entry)
+    {
+        var at = Entries.IndexOf(pending);
+        if (at >= 0)
+            Entries[at] = entry;
+    }
+
+    private void UpdateStatus(AssistantReply reply)
+    {
+        if (reply.InputTokens is { } i && reply.OutputTokens is { } o)
+        {
+            _tokensIn += i;
+            _tokensOut += o;
+            StatusText = UiText.Format("assistant.tokens", i, o, _tokensIn, _tokensOut);
+        }
+        else
+        {
+            StatusText = UiText.Get("assistant.tokensUnknown");
+        }
+    }
+
     /// <summary>Cancels the request in flight.</summary>
     public void Cancel() => _cts?.Cancel();
 
-    /// <summary>Forgets the conversation; called when the tab closes.</summary>
+    /// <summary>Forgets the conversation ("New conversation"); the panel state stays connected.</summary>
     public void Clear()
     {
         Cancel();
         _history.Clear();
         Blocks.Clear();
+        Entries.Clear();
         Preview = null;
+        FixProposal = null;
+        Diff = [];
+        _tokensIn = _tokensOut = 0;
+        StatusText = "";
         OnPropertyChanged(nameof(HistoryCount));
+    }
+
+    /// <summary>Forgets the conversation and stops following the shared panel state; called when the tab closes.</summary>
+    public void Close()
+    {
+        Clear();
+        if (_panel is not null)
+            _panel.PropertyChanged -= OnPanelChanged;
     }
 
     /// <summary>Inserts a block at the caret; the text is not run.</summary>

@@ -85,9 +85,10 @@ public sealed class PaletteActionRegistry
         OnTab("query.format", "Ctrl+Shift+F", "action", _ => true, t => t.FormatDocumentCommand.ExecuteAsync(null));
         OnTab("query.explain", null, "action", t => t.CanExplain, t => t.ExplainCommand.ExecuteAsync(null));
         OnTab("query.analyze", null, "action", t => t.CanAnalyze, t => t.AnalyzeCommand.ExecuteAsync(null));
-        OnTab("assistant.generate", null, "action", t => t.Assistant is not null, t => t.Assistant!.BeginAsync(Assistant.AssistantAction.Generate));
-        OnTab("assistant.explain", null, "action", t => t.Assistant is not null, t => t.Assistant!.BeginAsync(Assistant.AssistantAction.Explain));
-        OnTab("assistant.fix", null, "action", t => t.Assistant is not null && t.LastFailure is not null, t => t.Assistant!.BeginAsync(Assistant.AssistantAction.Fix));
+        OnTab("assistant.toggle", "Ctrl+Shift+I", "action", t => t.Assistant is not null, _ => workspace.ToggleAssistantCommand.ExecuteAsync(null));
+        OnTab("assistant.generate", null, "action", t => t.Assistant is { IsReady: true }, t => t.Assistant!.BeginAsync(Assistant.AssistantAction.Generate));
+        OnTab("assistant.explain", null, "action", t => t.Assistant is { IsReady: true }, t => t.Assistant!.BeginAsync(Assistant.AssistantAction.Explain));
+        OnTab("assistant.fix", null, "action", t => t.Assistant is { IsReady: true } && t.LastFailure is not null, t => t.Assistant!.BeginAsync(Assistant.AssistantAction.Fix));
         OnTab("query.goToDefinition", null, "action", _ => true, t => Do(() => t.GoToDefinitionCommand.Execute(null)));
         OnTab("query.goToDefinitionInDesigner", null, "action", _ => true, t => Do(() => t.GoToDefinitionInDesignerCommand.Execute(null)));
         OnTab("query.findUsages", null, "action", _ => true, t => Do(() => t.FindUsagesCommand.Execute(null)));

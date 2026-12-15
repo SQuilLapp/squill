@@ -21,6 +21,11 @@ public sealed record AssistantSettings(
     /// <summary>Gets a value indicating whether the base URL points to this machine, so the UI can label the provider "local".</summary>
     public bool IsLocal => Uri.TryCreate(BaseUrl, UriKind.Absolute, out var uri) && uri.IsLoopback;
 
+    /// <summary>Gets the address requests go to: <see cref="BaseUrl"/>, or the provider's public default when it is empty.</summary>
+    public string EffectiveBaseUrl => !string.IsNullOrWhiteSpace(BaseUrl)
+        ? BaseUrl
+        : Provider == AssistantProviderKind.Anthropic ? "https://api.anthropic.com/v1" : "https://api.openai.com/v1";
+
     /// <summary>Returns a copy whose numeric values are forced into their allowed range.</summary>
     /// <returns>The clamped settings.</returns>
     public AssistantSettings Clamp() => this with { MaxSchemaTables = Math.Clamp(MaxSchemaTables, 1, 500) };

@@ -80,6 +80,38 @@ public sealed class AssistantContextBuilderTests
         Assert.Null(AssistantContextBuilder.Build(Input(), new()).Warning);
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void Parts_CoverThePayloadExactly(bool withSql, bool withRows)
+    {
+        var history = new AssistantMessage[] { new("user", "first"), new("assistant", "second") };
+        var input = Input(withSql ? "select 1" : "", refs: ["orders"], sampleCols: withRows ? ["id"] : null, rows: withRows ? [["1"], ["2"]] : null);
+        var p = AssistantContextBuilder.Build(input, new(SendSampleRows: true), history);
+        Assert.Equal(AssistantPayloadPartKind.System, p.Parts[0].Kind);
+        Assert.Equal(p.Request.System, p.Parts[0].Text);
+        Assert.Equal(["first", "second"], p.Parts.Where(x => x.Kind == AssistantPayloadPartKind.History).Select(x => x.Text));
+        Assert.Equal([AssistantPayloadPartKind.System, AssistantPayloadPartKind.History, AssistantPayloadPartKind.History], p.Parts.Take(3).Select(x => x.Kind));
+        var rest = p.Parts.Skip(3).ToList();
+        Assert.Equal(string.Concat(rest.Select(x => x.Text)), p.Request.Messages[^1].Content);
+        Assert.Equal(AssistantPayloadPartKind.Database, rest[0].Kind);
+        Assert.Equal(AssistantPayloadPartKind.Request, rest[^1].Kind);
+        Assert.Equal(withSql, rest.Any(x => x.Kind == AssistantPayloadPartKind.Sql));
+        Assert.Equal(withRows, rest.Any(x => x.Kind == AssistantPayloadPartKind.SampleRows));
+        Assert.Equal(withRows ? 2 : 0, rest.FirstOrDefault(x => x.Kind == AssistantPayloadPartKind.SampleRows)?.Count ?? 0);
+        Assert.Equal(6, rest.Single(x => x.Kind == AssistantPayloadPartKind.Schema).Count);
+    }
+
+    [Fact]
+    public void EffectiveBaseUrl_IsTheExplicitUrlOrTheProviderDefault()
+    {
+        Assert.Equal("https://api.openai.com/v1", new AssistantSettings().EffectiveBaseUrl);
+        Assert.Equal("https://api.anthropic.com/v1", new AssistantSettings(Provider: AssistantProviderKind.Anthropic).EffectiveBaseUrl);
+        Assert.Equal("http://localhost:1234/v1", new AssistantSettings(BaseUrl: "http://localhost:1234/v1").EffectiveBaseUrl);
+        Assert.Equal("https://api.openai.com/v1", AssistantContextBuilder.Build(Input(), new()).BaseUrl);
+    }
+
     private sealed class Fake : IAssistantProvider
     {
         public AssistantRequest? Received { get; private set; }

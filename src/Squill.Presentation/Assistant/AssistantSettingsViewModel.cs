@@ -27,7 +27,70 @@ public sealed partial class AssistantSettingsViewModel : ViewModelBase
 
     /// <summary>Gets the settings being edited; <see cref="UpdateAsync"/> stores them.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEnabled))]
+    [NotifyPropertyChangedFor(nameof(StatusText))]
+    [NotifyPropertyChangedFor(nameof(SelectedPreset))]
     public partial AssistantSettings Settings { get; private set; } = AssistantSettings.Default;
+
+    /// <summary>Gets whether the assistant is turned on.</summary>
+    public bool IsEnabled => Settings.Enabled;
+
+    /// <summary>Gets the "on" or "off" sentence.</summary>
+    public string StatusText => UiText.Get(IsEnabled ? "assistant.settings.statusOn" : "assistant.settings.statusOff");
+
+    /// <summary>Gets why the last <see cref="TurnOnAsync"/> refused, empty otherwise.</summary>
+    [ObservableProperty]
+    public partial string ErrorText { get; private set; } = "";
+
+    /// <summary>Gets the provider presets, "Custom" last.</summary>
+    public static IReadOnlyList<AssistantPreset> Presets => AssistantPreset.All;
+
+    /// <summary>Gets the preset whose provider and address equal the settings, otherwise the "Custom" entry.</summary>
+    public AssistantPreset SelectedPreset
+    {
+        get
+        {
+            var all = AssistantPreset.All;
+            return all.FirstOrDefault(p => !p.IsCustom && p.Provider == Settings.Provider
+                    && string.Equals(new AssistantSettings(Provider: p.Provider, BaseUrl: p.BaseUrl).EffectiveBaseUrl.TrimEnd('/'), Settings.EffectiveBaseUrl.TrimEnd('/'), StringComparison.OrdinalIgnoreCase))
+                ?? all[^1];
+        }
+    }
+
+    /// <summary>Stores a preset's provider and address; the "Custom" entry changes nothing.</summary>
+    /// <param name="preset">An entry of <see cref="Presets"/>.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task that completes when the settings are stored.</returns>
+    public Task ApplyPresetAsync(AssistantPreset preset, CancellationToken ct = default) =>
+        preset.IsCustom ? Task.CompletedTask : UpdateAsync(s => s with { Provider = preset.Provider, BaseUrl = preset.BaseUrl }, ct);
+
+    /// <summary>Checks the model and the key, asks the user to accept the consent text and, when accepted, turns the assistant on.</summary>
+    /// <param name="confirm">Shows the consent (title, body) and returns whether the user accepted.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns><see langword="true"/> when the assistant is now on.</returns>
+    public async Task<bool> TurnOnAsync(Func<string, string, ValueTask<bool>> confirm, CancellationToken ct = default)
+    {
+        await RefreshKeyAsync(ct);
+        ErrorText = string.IsNullOrWhiteSpace(Settings.Model) ? UiText.Get("assistant.settings.needModel")
+            : !Settings.IsLocal && !HasKey ? UiText.Get("assistant.settings.needKey")
+            : "";
+        if (ErrorText.Length > 0)
+            return false;
+        var (title, body) = AssistantConsent.Build(Settings);
+        if (!await confirm(title, body))
+            return false;
+        await UpdateAsync(s => s with { Enabled = true }, ct);
+        return true;
+    }
+
+    /// <summary>Turns the assistant off without asking; provider, address, model and key stay.</summary>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task that completes when the settings are stored.</returns>
+    public Task TurnOffAsync(CancellationToken ct = default)
+    {
+        ErrorText = "";
+        return UpdateAsync(s => s with { Enabled = false }, ct);
+    }
 
     /// <summary>Gets whether an API key is stored for the selected provider.</summary>
     [ObservableProperty]

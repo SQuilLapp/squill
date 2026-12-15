@@ -795,7 +795,7 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
         tab.CancelPendingDiagnostics();
         tab.StopAutoRefresh();
         tab.ReleaseFile();
-        tab.Assistant?.Clear();
+        tab.Assistant?.Close();
         RemovePlansOf(tab);
         if (ActiveTab == tab)
             ActiveTab = Tabs.Count == 0 ? null : Tabs[Math.Min(index, Tabs.Count - 1)];
@@ -1137,6 +1137,21 @@ public sealed partial class WorkspaceViewModel : ViewModelBase, IDisposable, IPa
 
     /// <summary>Gets or sets the factory that gives each new query tab its AI assistant; <see langword="null"/> when the head offers none.</summary>
     public Func<QueryTabViewModel, Assistant.AssistantViewModel>? AssistantFactory { get; set; }
+
+    /// <summary>Gets the assistant panel state shared by every query tab: open or closed, and its width.</summary>
+    public Assistant.AssistantPanelState AssistantPanel { get; } = new();
+
+    /// <summary>Closes the assistant panel when it is open, otherwise opens it on the active query tab; does nothing without a query tab or an assistant.</summary>
+    [RelayCommand]
+    private async Task ToggleAssistantAsync()
+    {
+        if (ActiveTab?.Assistant is not { } assistant)
+            return;
+        if (assistant.IsOpen)
+            assistant.IsOpen = false;
+        else
+            await assistant.BeginAsync(Assistant.AssistantAction.Generate);
+    }
 
     private QueryTabViewModel AddTab(ConnectionSession session, string text, bool caretAtEnd = false)
     {

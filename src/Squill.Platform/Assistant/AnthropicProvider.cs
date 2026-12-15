@@ -20,9 +20,6 @@ public sealed class AnthropicProvider : AssistantProviderBase
     protected override bool KeyOptional => false;
 
     /// <inheritdoc/>
-    protected override string DefaultBaseUrl => "https://api.anthropic.com/v1";
-
-    /// <inheritdoc/>
     protected override string Path => "/messages";
 
     /// <inheritdoc/>

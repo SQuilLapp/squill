@@ -528,6 +528,7 @@ public sealed partial class QueryTabViewModel : ViewModelBase
         _stmtRows = null;
         _stmtError = "";
         LastFailure = null;
+        Assistant?.NotifyFailureChanged();
         _stmtSkipped = false;
         var traits = StatementClassifier.Classify(original, dialect);
         try
@@ -630,7 +631,8 @@ public sealed partial class QueryTabViewModel : ViewModelBase
         {
             _stmtError = ex.Message;
             LastFailure = new(original, ex.Message);
-            AddResult(ResultViewModel.ForMessage(NextTitle(), ex.Message, _dialogs));
+            Assistant?.NotifyFailureChanged();
+            AddResult(ResultViewModel.ForFailure(NextTitle(), ex.Message, _dialogs));
             await Transaction.ObserveFailureAsync(ex, traits, CancellationToken.None);
             return false;
         }

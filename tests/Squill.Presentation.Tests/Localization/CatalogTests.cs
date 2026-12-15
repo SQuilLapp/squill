@@ -16,6 +16,9 @@ public sealed partial class CatalogTests
         "workspace.dropTablesLabel.other", // "{0} tables" reads the same in both languages
         "query.autoRefresh.seconds", // "{0} s" is the same abbreviation in both languages
         "assistant.settings.providerAnthropic", // a product name
+        "assistant.provider.anthropic", // a product name
+        "assistant.settings.preset.lmStudio", // a product name
+        "assistant.providerLine", // "{0} - {1}": provider and model, no wording
         "explorer.filter.note", // "({0})" is only a placeholder in parentheses
         "home.newConnection.subtitle", // list of engine names
         "home.env.prod", // environment pill, same short form in both languages

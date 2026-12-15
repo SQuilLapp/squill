@@ -143,6 +143,11 @@ public sealed partial class ResultViewModel : ViewModelBase
 
     internal static ResultViewModel ForMessage(string title, string text, IDialogService dialogs) => new(ResultKind.Message, title, null, text, dialogs);
 
+    internal static ResultViewModel ForFailure(string title, string text, IDialogService dialogs) => new(ResultKind.Message, title, null, text, dialogs) { IsFailure = true };
+
+    /// <summary>Gets whether this message is the error of a statement that failed, so the head can offer "Fix with AI" on it.</summary>
+    public bool IsFailure { get; private init; }
+
     internal static ResultViewModel ForScript(string title, ScriptReportViewModel report, IDialogService dialogs) => new(ResultKind.Script, title, null, "", dialogs) { Report = report };
 
     /// <summary>Gets the report of a <see cref="ResultKind.Script"/> result, otherwise <see langword="null"/>.</summary>
