@@ -595,7 +595,7 @@ Depends on: <card ids, ranges allowed>
 | [P23-05](phase-23/P23-05-avalonia-assistant-preview-review-settings.md) | Avalonia: Yaapic-style preview, fix review and turn-on flow; docs | P23-03, P23-04 | partial |
 | [P24-01](phase-24/P24-01-winui-settings-nav-icons.md) | WinUI: a distinct icon for each Settings section | none | todo |
 | [P24-02](phase-24/P24-02-avalonia-settings-nav-icons.md) | Avalonia: a distinct icon for each Settings section | P24-01 | todo |
-| [P24-03](phase-24/P24-03-platform-bounded-process-runner.md) | Platform: one bounded process runner shared by the password command and the CLI assistant | none | todo |
+| [P24-03](phase-24/P24-03-platform-bounded-process-runner.md) | Platform: one bounded process runner shared by the password command and the CLI assistant | none | done |
 | [P24-04](phase-24/P24-04-platform-cli-assistant-provider.md) | Platform: an assistant provider that runs a locally installed AI CLI | P24-03, P23-01 | todo |
 | [P24-05](phase-24/P24-05-presentation-cli-settings-and-consent.md) | Presentation: CLI presets, detection, turn-on rules and consent | P24-04 | todo |
 | [P24-06](phase-24/P24-06-presentation-cli-panel-and-preview.md) | Presentation: CLI readiness, errors in the panel and the command in the preview | P24-05 | todo |
