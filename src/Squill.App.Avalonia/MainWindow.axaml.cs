@@ -56,8 +56,10 @@ public sealed partial class MainWindow : Window
     {
         var keys = new KeyBindingSet(this);
         WorkspaceViewModel? Workspace() => DataContext as WorkspaceViewModel;
-        keys.AddCommand("query.run", () => Workspace()?.ActiveTab?.RunCommand);
-        keys.AddCommand("query.runAlt", () => Workspace()?.ActiveTab?.RunCommand);
+        // Ctrl+Enter in the assistant input builds the preview: the run shortcuts step aside while it has the focus.
+        System.Windows.Input.ICommand? RunCommand() => Views.AssistantPanel.OwnsFocus(FocusManager?.GetFocusedElement()) ? null : Workspace()?.ActiveTab?.RunCommand;
+        keys.AddCommand("query.run", RunCommand);
+        keys.AddCommand("query.runAlt", RunCommand);
         keys.AddCommand("query.cancel", () => Workspace()?.ActiveTab?.CancelCommand);
         keys.AddCommand("query.format", () => Workspace()?.ActiveTab?.FormatDocumentCommand);
         keys.AddCommand("workspace.newTab", () => Workspace()?.NewTabCommand);
@@ -68,6 +70,7 @@ public sealed partial class MainWindow : Window
         keys.Add("script.open", () => Workspace()?.OpenScriptCommand.Execute(null));
         keys.Add("app.settings", OpenSettings);
         keys.AddCommand("workspace.toggleProperties", () => Workspace()?.TogglePropertiesPanelCommand);
+        keys.AddCommand("assistant.toggle", () => Workspace()?.ToggleAssistantCommand);
         keys.Add("query.explain", OnExplainKey);
         keys.Add("query.analyze", OnAnalyzeKey);
         keys.Add("query.commit", () => RunTransactionCommand(q => q.CommitCommand));

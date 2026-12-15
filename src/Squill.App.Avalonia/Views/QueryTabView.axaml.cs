@@ -36,6 +36,7 @@ public sealed partial class QueryTabView : UserControl
 {
     private QueryTabViewModel? _tab;
     private readonly AssistantPanel _assistant = new();
+    private readonly GridSplitter _assistantSplitter = new() { Width = 5, ResizeDirection = GridResizeDirection.Columns, ResizeBehavior = GridResizeBehavior.PreviousAndNext, IsVisible = false };
     private Squill.Presentation.Assistant.AssistantViewModel? _assistantVm;
     private ResultViewModel? _result;
     private RowTextFormat _lastCopyFormat = RowTextFormat.Csv;
@@ -52,9 +53,18 @@ public sealed partial class QueryTabView : UserControl
     public QueryTabView()
     {
         InitializeComponent();
-        Grid.SetRow(_assistant, 3);
-        Grid.SetColumnSpan(_assistant, 2);
-        EditorGrid.Children.Add(_assistant);
+        _assistantSplitter.Bind(TemplatedControl.BackgroundProperty, this.GetResourceObservable("SquillBorderBrush"));
+        Grid.SetColumn(_assistantSplitter, 1);
+        Grid.SetColumn(_assistant, 2);
+        Dock.Children.Add(_assistantSplitter);
+        Dock.Children.Add(_assistant);
+        _assistantSplitter.DragCompleted += (_, _) =>
+        {
+            if (_assistantVm?.Panel is { } state)
+                state.Width = Dock.ColumnDefinitions[2].ActualWidth;
+            SyncAssistantDock();
+        };
+        Dock.SizeChanged += (_, _) => SyncAssistantDock();
         GridToggle.Click += (_, _) => SetChartMode(false);
         ChartToggle.Click += (_, _) => SetChartMode(true);
         MapClose.Content = UiText.Get("preview.close");
@@ -87,6 +97,7 @@ public sealed partial class QueryTabView : UserControl
         ResultSearch.RefreshHints();
         SetEditTips();
         InvalidateHeader();
+        ToolTip.SetTip(AssistantButton, UiText.Format("assistant.toggleTip", KeymapInput.Display("assistant.toggle")));
         KeymapInput.Show(RunChip, "query.run");
         KeymapInput.Show(ScriptChipText, "query.runAll");
         KeymapInput.Show(AnalyzeChipText, "query.analyze");
@@ -179,12 +190,35 @@ public sealed partial class QueryTabView : UserControl
 
     private void OnAssistantChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(Squill.Presentation.Assistant.AssistantViewModel.IsFeatureEnabled))
-            SyncAssistantButton();
+        if (e.PropertyName == nameof(Squill.Presentation.Assistant.AssistantViewModel.IsOpen))
+            SyncAssistantDock();
+        if (e.PropertyName == nameof(Squill.Presentation.Assistant.AssistantViewModel.IsReady))
+            ShowFixWithAi();
     }
 
-    // The entry point only exists while the feature is on in the settings.
-    private void SyncAssistantButton() => AssistantButton.IsVisible = _assistantVm?.IsFeatureEnabled == true;
+    // The entry point is there whenever the tab has an assistant, also while the feature is off; the panel column and its splitter collapse to 0 while closed.
+    private void SyncAssistantDock()
+    {
+        var open = _assistantVm?.IsOpen == true;
+        AssistantButton.IsVisible = _assistantVm is not null;
+        if (open)
+            AssistantButton.Bind(TemplatedControl.BackgroundProperty, this.GetResourceObservable("SquillBgActiveBrush"));
+        else
+            AssistantButton.ClearValue(TemplatedControl.BackgroundProperty);
+        var columns = Dock.ColumnDefinitions;
+        // The editor keeps at least 300 px: a wide panel in a narrow window gives way.
+        var room = Math.Max(Squill.Presentation.Assistant.AssistantPanelState.MinWidth, Dock.Bounds.Width - 300);
+        columns[0].Width = new GridLength(1, GridUnitType.Star);
+        columns[1].Width = new GridLength(open ? 5 : 0);
+        columns[2].MinWidth = open ? Squill.Presentation.Assistant.AssistantPanelState.MinWidth : 0;
+        columns[2].MaxWidth = open ? Math.Min(Squill.Presentation.Assistant.AssistantPanelState.MaxWidth, room) : 0;
+        columns[2].Width = new GridLength(open ? _assistantVm?.Panel?.Width ?? 380 : 0);
+        _assistantSplitter.IsVisible = open;
+    }
+
+    private void ShowFixWithAi() => FixWithAiButton.IsVisible = _result?.IsFailure == true && _assistantVm?.IsReady == true;
+
+    private void OnFixWithAiClicked(object? sender, RoutedEventArgs e) => _ = _assistantVm?.BeginAsync(Squill.Presentation.Assistant.AssistantAction.Fix);
 
     private void OnAssistantClicked(object? sender, RoutedEventArgs e)
     {
@@ -218,7 +252,8 @@ public sealed partial class QueryTabView : UserControl
         if (_assistantVm is not null)
             _assistantVm.PropertyChanged += OnAssistantChanged;
         _assistant.Attach(_assistantVm);
-        SyncAssistantButton();
+        SyncAssistantDock();
+        ShowFixWithAi();
         _clickEditor = _tab?.Editor as AvaloniaSqlEditor;
         if (_clickEditor is not null)
             _clickEditor.DefinitionRequested += OnDefinitionRequested;
@@ -392,7 +427,8 @@ public sealed partial class QueryTabView : UserControl
         ShowFilterBar();
         ShowEditBar();
         ShowChartMode();
-        Message.IsVisible = result?.Kind is ResultKind.Message or ResultKind.Messages;
+        Message.IsVisible = MessageHost.IsVisible = result?.Kind is ResultKind.Message or ResultKind.Messages;
+        ShowFixWithAi();
         Message.Classes.Set("mono", result?.Kind == ResultKind.Messages);
         Message.Text = result?.Text;
         Report.IsVisible = result?.Kind == ResultKind.Script;
