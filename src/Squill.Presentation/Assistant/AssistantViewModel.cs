@@ -102,6 +102,9 @@ public sealed partial class AssistantViewModel : ViewModelBase
             OnPropertyChanged(nameof(IsOpen));
     }
 
+    /// <summary>Gets the panel state shared by the tabs (open and width), or <see langword="null"/> when none was given.</summary>
+    public AssistantPanelState? Panel => _panel;
+
     /// <summary>Gets or sets the action the next request performs.</summary>
     [ObservableProperty]
     public partial AssistantAction Action { get; set; }

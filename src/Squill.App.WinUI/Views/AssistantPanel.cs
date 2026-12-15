@@ -1,79 +1,122 @@
+using System.Collections.Specialized;
 using System.ComponentModel;
+using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Squill.App.WinUI.Controls;
 using Squill.Presentation.Assistant;
 using Squill.Presentation.Localization;
 using Windows.System;
+using Windows.UI.Core;
 
 namespace Squill.App.WinUI.Views;
 
-/// <summary>The AI assistant panel under the editor: prompt, the three actions, the reply as prose and SQL blocks with their buttons.</summary>
+/// <summary>The AI assistant panel docked on the right of a query tab: header, conversation, context chips, multi-line input and token line.</summary>
 internal sealed partial class AssistantPanel : UserControl
 {
-    private readonly TextBox _prompt = new() { PlaceholderText = UiText.Get("assistant.promptHint"), MinHeight = 32 };
-    private readonly Button _generate = new() { Style = (Style)Application.Current.Resources["PrimaryButtonStyle"], Content = UiText.Get("assistant.generate") };
-    private readonly Button _explain = new() { Content = UiText.Get("assistant.explain") };
-    private readonly Button _fix = new() { Content = UiText.Get("assistant.fix") };
-    private readonly Button _close = new() { Style = (Style)Application.Current.Resources["IconButtonStyle"] };
-    private readonly Button _stop = new() { Content = UiText.Get("editor.stop"), Visibility = Visibility.Collapsed };
-    private readonly ProgressRing _busy = new() { Width = 16, Height = 16, IsActive = false, Visibility = Visibility.Collapsed };
+    private readonly TextBox _prompt = new()
+    {
+        PlaceholderText = UiText.Get("assistant.promptHint"),
+        AcceptsReturn = true,
+        TextWrapping = TextWrapping.Wrap,
+        MinHeight = 64,
+        MaxHeight = 140,
+    };
+
+    private readonly Button _send = new() { Style = Res("PrimaryButtonStyle"), Content = UiText.Get("assistant.send"), VerticalAlignment = VerticalAlignment.Bottom };
+    private readonly Button _stop = new() { Content = UiText.Get("editor.stop"), VerticalAlignment = VerticalAlignment.Bottom, Visibility = Visibility.Collapsed };
+    private readonly Button _explain = new() { Style = Res("GhostButtonStyle"), Content = UiText.Get("assistant.explain"), Visibility = Visibility.Collapsed };
+    private readonly Button _fix = new() { Style = Res("GhostButtonStyle"), Content = UiText.Get("assistant.fix"), Visibility = Visibility.Collapsed };
+    private readonly Button _setUp = new() { Style = Res("PrimaryButtonStyle"), Content = UiText.Get("assistant.setUp"), HorizontalAlignment = HorizontalAlignment.Left };
     private readonly TextBlock _title = new() { Text = UiText.Get("assistant.title"), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _reason = new() { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
-    private readonly HyperlinkButton _settingsLink = new() { Content = UiText.Get("assistant.settingsLink"), Padding = new Thickness(4, 0, 4, 0) };
-    private readonly StackPanel _reasonRow = new() { Orientation = Orientation.Horizontal, Spacing = 6, Visibility = Visibility.Collapsed };
-    private readonly TextBlock _error = new() { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
-    private readonly StackPanel _reply = new() { Spacing = 8 };
-    private readonly CheckBox _sampleRows = new() { Content = UiText.Get("assistant.sampleRows"), Visibility = Visibility.Collapsed };
-    private readonly Grid _diff = new() { ColumnSpacing = 8, Visibility = Visibility.Collapsed };
-    private readonly ScrollViewer _replyScroll;
+    private readonly TextBlock _provider = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly TextBlock _reason = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _error = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12, 4, 12, 0), Visibility = Visibility.Collapsed };
+    private readonly TextBlock _status = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12, 0, 12, 8), Visibility = Visibility.Collapsed };
+    private readonly TextBlock _schemaText = new() { FontSize = 12 };
+    private readonly TextBlock _sampleText = new() { FontSize = 12, Text = UiText.Get("assistant.chip.sampleRows") };
+    private readonly Border _schemaChip = new() { CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), Padding = new Thickness(10, 2, 10, 2) };
+    private readonly Button _sampleChip = new() { CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), Padding = new Thickness(10, 2, 10, 2), MinHeight = 0, MinWidth = 0, Visibility = Visibility.Collapsed };
+    private readonly StackPanel _conversation = new() { Spacing = 10, Margin = new Thickness(12, 8, 12, 8) };
+    private readonly ScrollViewer _scroll = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+    private readonly StackPanel _notReady = new() { Spacing = 12, Padding = new Thickness(14, 16, 14, 16) };
+    private readonly Grid _chips = new() { Margin = new Thickness(12, 4, 12, 4), ColumnSpacing = 6 };
+    private readonly Grid _input = new() { Margin = new Thickness(12, 4, 12, 4), ColumnSpacing = 8 };
+    private readonly Grid _diff = new() { ColumnSpacing = 8 };
+    private readonly Border _header = new() { Height = 40, Padding = new Thickness(14, 0, 8, 0), BorderThickness = new Thickness(0, 0, 0, 1) };
+    private readonly List<(Button Button, string Icon)> _iconButtons = [];
+    private readonly List<Border> _bubbles = [];
+    private readonly List<FrameworkElement> _sampleIcon = [];
     private DdlPane? _failedPane;
     private DdlPane? _fixedPane;
     private AssistantViewModel? _vm;
     private bool _previewOpen;
+    private bool _pinToEnd;
 
-    /// <summary>Gets or sets what the <c>Settings...</c> link does; the main window opens the settings.</summary>
+    /// <summary>Gets or sets what the settings button and <c>Set up...</c> do; the main window opens the settings.</summary>
     public static Action? OpenSettings { get; set; }
 
     /// <summary>Creates the hidden panel.</summary>
     public AssistantPanel()
     {
-        Padding = new Thickness(12, 8, 12, 8);
-        BorderThickness = new Thickness(0, 1, 0, 0);
         Visibility = Visibility.Collapsed;
-        _close.Content = Icons.Create("SquillIconClose", 12, Tokens.Brush(this, "SquillFg2Brush"));
-        _replyScroll = new ScrollViewer { MaxHeight = 260, Content = _reply, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-        var header = new Grid { ColumnSpacing = 8, ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition(), new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = GridLength.Auto } } };
-        Grid.SetColumn(_busy, 2);
-        Grid.SetColumn(_close, 3);
-        header.Children.Add(_title);
-        header.Children.Add(_busy);
-        header.Children.Add(_close);
-        _reasonRow.Children.Add(_reason);
-        _reasonRow.Children.Add(_settingsLink);
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _sampleRows, _generate, _explain, _fix, _stop } };
-        var promptRow = new Grid { ColumnSpacing = 8, ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition { Width = GridLength.Auto } } };
-        Grid.SetColumn(actions, 1);
-        promptRow.Children.Add(_prompt);
-        promptRow.Children.Add(actions);
-        Content = new StackPanel { Spacing = 8, Children = { header, _reasonRow, promptRow, _error, _diff, _replyScroll } };
-        ToolTipService.SetToolTip(_sampleRows, UiText.Get("assistant.sampleRowsTip"));
-        _sampleRows.Click += (_, _) =>
+        BorderThickness = new Thickness(1, 0, 0, 0);
+        _scroll.Content = _conversation;
+        _scroll.SizeChanged += (_, _) => SizeBubbles();
+        // Wrapped text and the diff panes settle after the first layout pass: keep following the newest entry until the user scrolls.
+        _conversation.SizeChanged += (_, _) =>
+        {
+            if (_pinToEnd)
+                ScrollToEnd();
+        };
+        _scroll.PointerWheelChanged += (_, _) => _pinToEnd = false;
+        _provider.Margin = new Thickness(8, 0, 0, 0);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        buttons.Children.Add(IconButton("SquillIconPlus", "assistant.newConversation", () => _vm?.Clear()));
+        buttons.Children.Add(IconButton("SquillIconSettings", "assistant.settings", () => OpenSettings?.Invoke()));
+        buttons.Children.Add(IconButton("SquillIconClose", "preview.close", Close));
+        var title = new StackPanel { Orientation = Orientation.Horizontal, Children = { _title, _provider } };
+        Grid.SetColumn(buttons, 1);
+        _header.Child = new Grid { ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition { Width = GridLength.Auto } }, Children = { title, buttons } };
+        _notReady.Children.Add(_reason);
+        _notReady.Children.Add(_setUp);
+        _schemaChip.Child = _schemaText;
+        _sampleChip.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { _sampleText } };
+        ToolTipService.SetToolTip(_sampleChip, UiText.Get("assistant.sampleRowsTip"));
+        _chips.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _chips.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _chips.ColumnDefinitions.Add(new ColumnDefinition());
+        _chips.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _chips.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Place(_schemaChip, 0);
+        Place(_sampleChip, 1);
+        Place(_explain, 3);
+        Place(_fix, 4);
+        _input.ColumnDefinitions.Add(new ColumnDefinition());
+        _input.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var sendHost = new Grid { Children = { _send, _stop } };
+        Grid.SetColumn(sendHost, 1);
+        _input.Children.Add(_prompt);
+        _input.Children.Add(sendHost);
+        AutomationProperties.SetName(_prompt, UiText.Get("assistant.input"));
+        Content = BuildRoot();
+        _sampleChip.Click += (_, _) =>
         {
             if (_vm is not null)
-                _vm.IncludeSampleRows = _sampleRows.IsChecked == true;
+                _vm.IncludeSampleRows = !_vm.IncludeSampleRows;
         };
-        _generate.Click += async (_, _) => await PrepareAsync(AssistantAction.Generate);
+        _send.Click += async (_, _) => await PrepareAsync(AssistantAction.Generate);
         _explain.Click += async (_, _) => await PrepareAsync(AssistantAction.Explain);
         _fix.Click += async (_, _) => await PrepareAsync(AssistantAction.Fix);
         _stop.Click += (_, _) => _vm?.Cancel();
-        _close.Click += (_, _) => Close();
-        _settingsLink.Click += (_, _) => OpenSettings?.Invoke();
-        // Enter in the prompt only builds the preview; nothing is sent without the Send button of the dialog.
-        _prompt.KeyDown += async (_, e) =>
+        _setUp.Click += (_, _) => OpenSettings?.Invoke();
+        // Enter is a new line; only Ctrl+Enter builds the preview, and nothing is sent without the Send button of the dialog.
+        // PreviewKeyDown runs before the window-level Ctrl+Enter accelerators (run the query, test the connection).
+        _prompt.PreviewKeyDown += async (_, e) =>
         {
-            if (e.Key == VirtualKey.Enter)
+            if (e.Key == VirtualKey.Enter && InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(CoreVirtualKeyStates.Down))
             {
                 e.Handled = true;
                 await PrepareAsync(AssistantAction.Generate);
@@ -97,17 +140,19 @@ internal sealed partial class AssistantPanel : UserControl
         if (_vm is not null)
         {
             _vm.PropertyChanged -= OnChanged;
-            _vm.Blocks.CollectionChanged -= OnBlocksChanged;
+            _vm.Entries.CollectionChanged -= OnEntriesChanged;
         }
 
         _vm = vm;
         if (vm is not null)
         {
             vm.PropertyChanged += OnChanged;
-            vm.Blocks.CollectionChanged += OnBlocksChanged;
+            vm.Entries.CollectionChanged += OnEntriesChanged;
             _ = vm.RefreshAsync();
         }
 
+        _prompt.Text = vm?.Prompt ?? "";
+        BuildConversation(scrollToEnd: true);
         Refresh();
     }
 
@@ -116,10 +161,53 @@ internal sealed partial class AssistantPanel : UserControl
     {
         Background = Tokens.Brush(this, "SquillBgSurfaceBrush");
         BorderBrush = Tokens.Brush(this, "SquillBorderBrush");
-        _close.Content = Icons.Create("SquillIconClose", 12, Tokens.Brush(this, "SquillFg2Brush"));
-        _reason.Foreground = Tokens.Brush(this, "SquillFg2Brush");
+        _header.BorderBrush = Tokens.Brush(this, "SquillBorderSubtleBrush");
+        _title.Foreground = Tokens.Brush(this, "SquillFgBrush");
+        _provider.Foreground = _reason.Foreground = _status.Foreground = Tokens.Brush(this, "SquillFg2Brush");
+        _schemaText.Foreground = _sampleText.Foreground = Tokens.Brush(this, "SquillFg2Brush");
         _error.Foreground = Tokens.Brush(this, "SquillDangerBrush");
-        BuildReply();
+        _sampleChip.Background = Tokens.Brush(this, "SquillBgRaisedBrush");
+        _sampleChip.BorderBrush = Tokens.Brush(this, "SquillBorderBrush");
+        foreach (var (button, icon) in _iconButtons)
+            button.Content = Icons.Create(icon, 14, Tokens.Brush(this, "SquillFg2Brush"));
+        foreach (var icon in _sampleIcon)
+            Icons.SetStroke(icon, Tokens.Brush(this, "SquillFgBrush"));
+        Refresh();
+        BuildConversation(scrollToEnd: false);
+    }
+
+    private static Style Res(string key) => (Style)Application.Current.Resources[key];
+
+    private void Place(FrameworkElement element, int column)
+    {
+        Grid.SetColumn(element, column);
+        _chips.Children.Add(element);
+    }
+
+    private Grid BuildRoot()
+    {
+        var root = new Grid();
+        for (var i = 0; i < 6; i++)
+            root.RowDefinitions.Add(new RowDefinition { Height = i == 1 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
+        Grid.SetRow(_notReady, 1);
+        Grid.SetRow(_scroll, 1);
+        Grid.SetRow(_chips, 2);
+        Grid.SetRow(_error, 3);
+        Grid.SetRow(_input, 4);
+        Grid.SetRow(_status, 5);
+        foreach (var part in new UIElement[] { _header, _notReady, _scroll, _chips, _error, _input, _status })
+            root.Children.Add(part);
+        return root;
+    }
+
+    private Button IconButton(string icon, string key, Action click)
+    {
+        var button = new Button { Style = Res("IconButtonStyle") };
+        ToolTipService.SetToolTip(button, UiText.Get(key));
+        AutomationProperties.SetName(button, UiText.Get(key));
+        button.Click += (_, _) => click();
+        _iconButtons.Add((button, icon));
+        return button;
     }
 
     private void Close()
@@ -139,14 +227,18 @@ internal sealed partial class AssistantPanel : UserControl
 
     private void OnChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(AssistantViewModel.Prompt) && _vm?.Prompt.Length == 0)
+            _prompt.Text = "";
         Refresh();
+        if (e.PropertyName is nameof(AssistantViewModel.FixProposal) or nameof(AssistantViewModel.IsProduction))
+            BuildConversation(scrollToEnd: false);
         if (e.PropertyName == nameof(AssistantViewModel.IsOpen) && _vm?.IsOpen == true)
             _prompt.Focus(FocusState.Programmatic);
         if (e.PropertyName == nameof(AssistantViewModel.Preview) && _vm?.Preview is { } preview)
             _ = ShowPreviewAsync(preview);
     }
 
-    private void OnBlocksChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) => BuildReply();
+    private void OnEntriesChanged(object? sender, NotifyCollectionChangedEventArgs e) => BuildConversation(scrollToEnd: false);
 
     private async Task ShowPreviewAsync(Squill.Platform.Assistant.AssistantPayloadPreview preview)
     {
@@ -173,19 +265,46 @@ internal sealed partial class AssistantPanel : UserControl
         Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         if (_vm is null || !open)
             return;
-        var usable = _vm.DisabledReason.Length == 0;
+        var ready = _vm.IsReady;
         _reason.Text = _vm.DisabledReason;
-        _reasonRow.Visibility = usable ? Visibility.Collapsed : Visibility.Visible;
-        _generate.IsEnabled = _explain.IsEnabled = _fix.IsEnabled = usable && !_vm.IsBusy;
-        _prompt.IsEnabled = usable;
-        _busy.IsActive = _vm.IsBusy;
-        _busy.Visibility = _vm.IsBusy ? Visibility.Visible : Visibility.Collapsed;
+        _provider.Text = _vm.ProviderText;
+        _provider.Visibility = ready ? Visibility.Visible : Visibility.Collapsed;
+        _notReady.Visibility = ready ? Visibility.Collapsed : Visibility.Visible;
+        _scroll.Visibility = _chips.Visibility = _input.Visibility = ready ? Visibility.Visible : Visibility.Collapsed;
+        _explain.Visibility = ready ? Visibility.Visible : Visibility.Collapsed;
+        _fix.Visibility = _vm.CanFix ? Visibility.Visible : Visibility.Collapsed;
+        _send.Visibility = _vm.IsBusy ? Visibility.Collapsed : Visibility.Visible;
         _stop.Visibility = _vm.IsBusy ? Visibility.Visible : Visibility.Collapsed;
         _error.Text = _vm.Error;
-        _error.Visibility = _vm.Error.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        _sampleRows.Visibility = _vm.CanIncludeSampleRows ? Visibility.Visible : Visibility.Collapsed;
-        _sampleRows.IsChecked = _vm.IncludeSampleRows;
+        _error.Visibility = ready && _vm.Error.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _status.Text = _vm.StatusText;
+        _status.Visibility = ready && _vm.StatusText.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _schemaText.Text = _vm.IsProduction ? UiText.Get("assistant.chip.production") : _vm.ContextChipText;
+        _schemaChip.Background = Tokens.Brush(this, _vm.IsProduction ? "SquillEnvProdSoftBrush" : "SquillBgRaisedBrush");
+        _schemaChip.BorderBrush = Tokens.Brush(this, _vm.IsProduction ? "SquillEnvProdBrush" : "SquillBorderBrush");
+        _schemaText.Foreground = Tokens.Brush(this, _vm.IsProduction ? "SquillEnvProdBrush" : "SquillFg2Brush");
+        _sampleChip.Visibility = _vm.CanIncludeSampleRows ? Visibility.Visible : Visibility.Collapsed;
+        ShowSampleChip(_vm.IncludeSampleRows);
         ShowDiff(_vm.Diff);
+    }
+
+    // A check mark in front of the text while the next request carries sample rows.
+    private void ShowSampleChip(bool on)
+    {
+        var panel = (StackPanel)_sampleChip.Content;
+        if (on && _sampleIcon.Count == 0)
+        {
+            var icon = Icons.Create("SquillIconCheck", 12, Tokens.Brush(this, "SquillFgBrush"));
+            _sampleIcon.Add(icon);
+            panel.Children.Insert(0, icon);
+        }
+        else if (!on && _sampleIcon.Count > 0)
+        {
+            panel.Children.Remove(_sampleIcon[0]);
+            _sampleIcon.Clear();
+        }
+
+        _sampleChip.Background = Tokens.Brush(this, on ? "SquillBgActiveBrush" : "SquillBgRaisedBrush");
     }
 
     // The two panes are created the first time a diff exists, not per tab.
@@ -212,54 +331,156 @@ internal sealed partial class AssistantPanel : UserControl
         _fixedPane.Lines = diff;
     }
 
-    // Built in code: a bound item list is not AOT-safe in this head.
-    private void BuildReply()
+    private void SizeBubbles()
     {
-        _reply.Children.Clear();
+        var max = Math.Max(120, _scroll.ActualWidth * 0.85);
+        foreach (var bubble in _bubbles)
+            bubble.MaxWidth = max;
+    }
+
+    // Built in code: a bound item list is not AOT-safe in this head.
+    private void BuildConversation(bool scrollToEnd)
+    {
+        var offset = _scroll.VerticalOffset;
+        var atEnd = scrollToEnd || offset >= _scroll.ScrollableHeight - 24;
+        if (_diff.Parent is Panel owner)
+            owner.Children.Remove(_diff);
+        _conversation.Children.Clear();
+        _bubbles.Clear();
+        if (_vm is not null)
+        {
+            foreach (var entry in _vm.Entries)
+                _conversation.Children.Add(BuildEntry(entry));
+        }
+
+        SizeBubbles();
+        ShowDiff(_vm?.Diff ?? []);
+        _scroll.UpdateLayout();
+        _pinToEnd = atEnd;
+        if (atEnd)
+            ScrollToEnd();
+        else
+            _scroll.ChangeView(null, offset, null, true);
+    }
+
+    private void ScrollToEnd() => _scroll.ChangeView(null, Math.Max(0, _scroll.ExtentHeight - _scroll.ViewportHeight), null, true);
+
+    private FrameworkElement BuildEntry(AssistantEntry entry)
+    {
+        FrameworkElement element = entry.Kind switch
+        {
+            AssistantEntryKind.User => BuildUser(entry),
+            AssistantEntryKind.System => BuildSystem(entry),
+            _ => entry.IsPending ? BuildPending() : BuildReply(entry),
+        };
+        AutomationProperties.SetName(element, entry.IsPending ? UiText.Get("assistant.working") : entry.Text);
+        return element;
+    }
+
+    private Border BuildUser(AssistantEntry entry)
+    {
+        var bubble = new Border
+        {
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Background = Tokens.Brush(this, "SquillBgRaisedBrush"),
+            CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(10, 8, 10, 8),
+            Child = Prose(entry.Text),
+        };
+        _bubbles.Add(bubble);
+        return bubble;
+    }
+
+    private TextBlock BuildSystem(AssistantEntry entry) => new()
+    {
+        Text = entry.Text,
+        FontSize = 12,
+        FontStyle = Windows.UI.Text.FontStyle.Italic,
+        TextWrapping = TextWrapping.Wrap,
+        IsTextSelectionEnabled = true,
+        Foreground = Tokens.Brush(this, entry.IsError ? "SquillDangerBrush" : "SquillFg2Brush"),
+    };
+
+    private static ProgressRing BuildPending() => new() { Width = 16, Height = 16, IsActive = true, HorizontalAlignment = HorizontalAlignment.Left };
+
+    private StackPanel BuildReply(AssistantEntry entry)
+    {
+        var reply = new StackPanel { Spacing = 8 };
         if (_vm is null)
-            return;
-        var mono = (Microsoft.UI.Xaml.Media.FontFamily)Application.Current.Resources["SquillFontMono"];
-        var firstSql = true;
-        foreach (var block in _vm.Blocks)
+            return reply;
+        foreach (var block in entry.Blocks)
         {
             if (!block.IsSql)
-            {
-                var prose = new TextBlock { Text = block.Text, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
-                prose.Foreground = Tokens.Brush(this, "SquillFgBrush");
-                _reply.Children.Add(prose);
-                continue;
-            }
-
-            var box = new Border
-            {
-                Background = Tokens.Brush(this, "SquillBgBaseBrush"),
-                BorderBrush = Tokens.Brush(this, "SquillBorderSubtleBrush"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(6),
-                Padding = new Thickness(10, 8, 10, 8),
-            };
-            var sql = new TextBlock { Text = block.Text, FontFamily = mono, IsTextSelectionEnabled = true, TextWrapping = TextWrapping.Wrap };
-            sql.Foreground = Tokens.Brush(this, "SquillFgBrush");
-            var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-            var insert = new Button { Content = UiText.Get("assistant.insert") };
-            insert.Click += (_, _) => _vm.InsertAtCaret(block);
-            var replace = new Button { Content = UiText.Get("assistant.replace") };
-            replace.Click += (_, _) => _vm.ReplaceSelection(block);
-            var copy = new Button { Content = UiText.Get("assistant.copy") };
-            copy.Click += (_, _) => _vm.Copy(block);
-            buttons.Children.Add(insert);
-            buttons.Children.Add(replace);
-            buttons.Children.Add(copy);
-            if (firstSql && _vm.Action == AssistantAction.Fix)
-            {
-                var apply = new Button { Style = (Style)Application.Current.Resources["PrimaryButtonStyle"], Content = UiText.Get("assistant.apply") };
-                apply.Click += (_, _) => _vm.Apply(block);
-                buttons.Children.Add(apply);
-            }
-
-            firstSql = false;
-            box.Child = new StackPanel { Spacing = 8, Children = { sql, buttons } };
-            _reply.Children.Add(box);
+                reply.Children.Add(Prose(block.Text));
+            else if (block == _vm.FixProposal && _vm.Diff.Count > 0)
+                reply.Children.Add(BuildProposal(block));
+            else
+                reply.Children.Add(BuildSql(block));
         }
+
+        return reply;
+    }
+
+    private TextBlock Prose(string text) => new()
+    {
+        Text = text,
+        TextWrapping = TextWrapping.Wrap,
+        IsTextSelectionEnabled = true,
+        Foreground = Tokens.Brush(this, "SquillFgBrush"),
+    };
+
+    private static Button Ghost(string key, Action click)
+    {
+        var button = new Button { Style = Res("GhostButtonStyle"), Content = UiText.Get(key), MinHeight = 0, Padding = new Thickness(8, 2, 8, 2) };
+        button.Click += (_, _) => click();
+        return button;
+    }
+
+    // The SQL in mono text, capped at 360 px and then scrolled.
+    private Border SqlBox(AssistantBlock block)
+    {
+        var sql = new TextBlock
+        {
+            Text = block.Text,
+            FontFamily = (FontFamily)Application.Current.Resources["SquillFontMono"],
+            IsTextSelectionEnabled = true,
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = Tokens.Brush(this, "SquillFgBrush"),
+        };
+        return new Border
+        {
+            Background = Tokens.Brush(this, "SquillBgBaseBrush"),
+            BorderBrush = Tokens.Brush(this, "SquillBorderSubtleBrush"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(10, 8, 10, 8),
+            Child = new ScrollViewer { MaxHeight = 360, Content = sql },
+        };
+    }
+
+    private StackPanel BuildSql(AssistantBlock block)
+    {
+        var label = new TextBlock { Text = "SQL", FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Foreground = Tokens.Brush(this, "SquillFg2Brush") };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Children = { Ghost("assistant.insert", () => _vm?.InsertAtCaret(block)), Ghost("assistant.replace", () => _vm?.ReplaceSelection(block)), Ghost("assistant.copy", () => _vm?.Copy(block)) } };
+        Grid.SetColumn(buttons, 1);
+        var header = new Grid { ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition { Width = GridLength.Auto } }, Children = { label, buttons } };
+        return new StackPanel { Spacing = 4, Children = { header, SqlBox(block) } };
+    }
+
+    // The proposed fix: the SQL, the two linked diff panes (moved here, one instance) and the button that puts it in the editor.
+    private Border BuildProposal(AssistantBlock block)
+    {
+        var apply = new Button { Style = Res("PrimaryButtonStyle"), Content = UiText.Get("assistant.apply"), HorizontalAlignment = HorizontalAlignment.Left };
+        apply.Click += (_, _) => _vm?.Apply(block);
+        var title = new TextBlock { Text = UiText.Get("assistant.proposedFix"), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Tokens.Brush(this, "SquillFgBrush") };
+        return new Border
+        {
+            Background = Tokens.Brush(this, "SquillBgRaisedBrush"),
+            BorderBrush = Tokens.Brush(this, "SquillAccentBrush"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(10, 8, 10, 8),
+            Child = new StackPanel { Spacing = 8, Children = { title, SqlBox(block), _diff, apply } },
+        };
     }
 }

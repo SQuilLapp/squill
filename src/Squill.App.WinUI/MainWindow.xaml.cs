@@ -143,6 +143,7 @@ public sealed partial class MainWindow : Window
         _accelerators.Add("query.analyze", a => OnAnalyzeAccelerator(null!, a));
         _accelerators.Add("query.commit", a => OnCommitAccelerator(null!, a));
         _accelerators.Add("query.rollback", a => OnRollbackAccelerator(null!, a));
+        _accelerators.Add("assistant.toggle", () => _workspace?.ToggleAssistantCommand.Execute(null));
     }
 
     private void OnSettingsClicked(object sender, RoutedEventArgs e)
